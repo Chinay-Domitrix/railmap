@@ -73,3 +73,44 @@ The browser tests independently measure rendered text boxes, transform nearby ra
 - `src/service.ts` draws a separate foreground for each service on its own centerline. The build puts its levels in one SVG sprite per projection. Each symbol has an ID such as `level-2700`. Keep the symbols in sheet order because `serviceLayers` reads them in one pass. The viewer fetches the sprite on selection and inserts only the visible level. Terminal names have priority over intermediate names. The frame includes the measured label margins and leaves space for the controls.
 - `tests/services.spec.ts` checks the actual selected SVG stroke under each marker in Chromium, checks terminal names at every level, and verifies the G ends at its two labeled markers. Current-view exports include the selected foreground, strip hit paths and embed the font.
 - The default HTML already contains the starting map and controls. Keep the no-JavaScript test when changing the page template. The deployment command runs Ruff, ty, the production build and Playwright before Wrangler can publish.
+
+## Rendering and exports
+
+[scripts/generate.tsx](../scripts/generate.tsx) builds the search catalog, initial HTML, and SVG sheets.
+New York has eight schematic and ten geographic levels. The browser loads the closest sheet to the requested
+scale. Zoom stops at the last useful scale on desktop and three quarters of that scale on mobile.
+The catalog keeps stations searchable even when the current sheet has too little room for their names.
+
+**Full network** uses files built by [scripts/downloads.mjs](../scripts/downloads.mjs). Chromium renders each
+standalone SVG to PNG and JPEG. The libjxl encoder uses the original pixels for lossless JPEG XL. The build
+caches all three files by the contents of the SVG and the encoder script.
+
+**Current view** uses [src/export.ts](../src/export.ts) to clone the displayed SVG with its active layers,
+selection, and optional key. It embeds Inter and removes the invisible click targets. The browser rasterizes
+that vector only for a raster download. A custom JPEG XL export loads its encoder in a
+[Web Worker](../src/jxl.worker.ts). The selection stays in the browser.
+
+## Add a zone
+
+A zone can start with geographic data alone. Use the New York entry in
+[public/zones/index.json](../public/zones/index.json) as a template and the types in
+[src/geo.ts](../src/geo.ts) as the file format reference.
+
+1. Append a zone with a unique URL-safe `id`, a display `name`, a `center`, a `width` in degrees of longitude,
+   and a `boundary` polygon. Optionally give small screens a `mobileCenter`. The first entry opens by default.
+2. Supply `rail`, `coast`, `annotations`, and `sourceNotes` files relative to the index. Use WGS84
+   longitude and latitude pairs, in that order. Each land polygon starts with an exterior ring followed by
+   any holes. The viewer embeds source notes as HTML, so use locally authored markup.
+3. Give each route one or more polylines and ordered `stopSequences` containing station indices. Check that
+   each station's route IDs resolve and that the sequences cover every stop on the route. Keep station order
+   stable across updates to preserve shared URLs.
+4. Use the same geographic anchors on both sides of a zone boundary. The map softens detail outside the
+   boundary. The viewer opens zones individually. Continuous navigation between zones would require shared
+   station identifiers and loading adjacent map data.
+5. To add a schematic, supply both `diagram` and `paper`. The diagram maps geographic station indices to
+   drawn positions and gives each segment a list of services. Paper defines the shorelines, labels, colors,
+   focus, and bounds. See [src/diagram.ts](../src/diagram.ts) and the
+   [New York diagram generator](../scripts/diagram.py).
+6. Run `pnpm build` and `pnpm test`. Open the new zone from the menu, check the zoom levels in each available
+   view, and inspect the downloads. The bundled screenshot script targets New York. For another region, adapt
+   the zone ID and sample coordinates in [scripts/inspect.mjs](../scripts/inspect.mjs).
