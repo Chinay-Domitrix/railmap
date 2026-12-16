@@ -1,0 +1,223 @@
+/** Regression coverage for the station list and the SVG that appears on selection. */
+import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import type { Rail } from "../src/geo";
+import type { Art } from "../src/diagram";
+import type { Catalog } from "../src/viewer";
+import { terminalIds } from "../src/service";
+
+const read = (file: string) => JSON.parse(readFileSync(file, "utf8"));
+const rail: Rail = read("public/zones/ny-rail.json");
+const art: Art = read("public/zones/ny-diagram.json");
+const catalog: Catalog = read("dist/zones/ny-index.json");
+const crosstown = [
+  "Court Sq",
+  "21 St",
+  "Greenpoint Av",
+  "Nassau Av",
+  "Metropolitan Av",
+  "Broadway",
+  "Flushing Av",
+  "Myrtle-Willoughby Avs",
+  "Bedford-Nostrand Avs",
+  "Classon Av",
+  "Clinton-Washington Avs",
+  "Fulton St",
+  "Hoyt-Schermerhorn Sts",
+  "Bergen St",
+  "Carroll St",
+  "Smith-9 Sts",
+  "4 Av-9 St",
+  "7 Av",
+  "15 St-Prospect Park",
+  "Fort Hamilton Pkwy",
+  "Church Av"
+];
+
+function sections(id: string) {
+  return rail.routes.find((r) => r.id === id)!.stopSequences.map((seq) => seq.map((i) => rail.stations[i].name));
+}
+
+test("ordered sections cover every service, keep branches separate and retain loop returns", () => {
+  for (const { id, stopSequences } of rail.routes) {
+    const served = rail.stations.flatMap((s, i) => (s.routes.includes(id) ? [i] : []));
+    expect(new Set(stopSequences.flat()), id).toEqual(new Set(served));
+    expect(
+      stopSequences.every((s) => s.length >= 2 && s.every((station, i) => !i || station !== s[i - 1])),
+      id
+    ).toBe(true);
+  }
+  expect(sections("subway-G")).toEqual([crosstown]);
+  expect(sections("subway-C")[0][0]).toBe("168 St");
+  expect(sections("subway-H")).toEqual([
+    ["Broad Channel", "Beach 90 St", "Beach 98 St", "Beach 105 St", "Rockaway Park-Beach 116 St"]
+  ]);
+  expect(sections("subway-A").map((path) => path.at(-1))).toEqual([
+    "Far Rockaway-Mott Av",
+    "Ozone Park-Lefferts Blvd",
+    "Rockaway Park-Beach 116 St"
+  ]);
+  expect(sections("subway-2")[0].at(-1)).toBe("Flatbush Av-Brooklyn College");
+  expect(sections("njt-14")[0].slice(3, 12)).toEqual([
+    "Teterboro",
+    "Essex Street",
+    "Anderson Street",
+    "New Bridge Landing",
+    "River Edge",
+    "Oradell",
+    "Emerson",
+    "Westwood",
+    "Hillsdale"
+  ]);
+  expect(sections("mnr-2")[0].slice(-7, -3)).toEqual([
+    "Patterson",
+    "Pawling",
+    "Appalachian Trail",
+    "Harlem Valley-Wingdale"
+  ]);
+  expect(sections("jfk-2878")[0]).toEqual([
+    "Jamaica",
+    "Federal Circle",
+    "JFK Terminal 1",
+    "JFK Terminal 4",
+    "JFK Terminal 5",
+    "JFK Terminal 7",
+    "JFK Terminal 8",
+    "Federal Circle",
+    "Jamaica"
+  ]);
+});
+
+test("no service leaves a bare tail beyond its last stop", () => {
+  for (const route of rail.routes) {
+    for (const mode of ["schematic", "geographic"] as const) {
+      const schematic = mode === "schematic";
+      const paths = schematic
+        ? art.segments.filter((s) => s.routes.includes(route.id)).map((s) => s.path)
+        : route.paths;
+      const ids = new Set(route.stopSequences.flat());
+      if (route.continuation && schematic) ids.add(route.continuation.boundary);
+      const stops = [...ids].map((i) => (schematic ? art.stations[i].xy : rail.stations[i].xy));
+      const tolerance = schematic ? 0.05 : 0.000001;
+      for (const path of paths) {
+        // A closed loop has no loose end. The first vertex on the JFK
+        // terminal circuit is a junction on the loop, outside any station.
+        if (path[0][0] === path.at(-1)![0] && path[0][1] === path.at(-1)![1]) continue;
+        for (const [x, y] of [path[0], path.at(-1)!]) {
+          if (stops.some(([u, v]) => Math.hypot(x - u, y - v) < tolerance)) continue;
+          if (route.continuation && !schematic) {
+            const [u, v] = rail.stations[route.continuation.boundary].xy;
+            if (Math.hypot(x - u, y - v) < 0.003) continue;
+          }
+          // A segment may end in the middle of another segment on its own line.
+          // Geographic feed shapes are complete traces between platforms.
+          const junction =
+            schematic &&
+            paths.some(
+              (other) =>
+                other !== path &&
+                other.slice(1).some(([u, v], i) => {
+                  const [a, b] = other[i];
+                  const dx = u - a,
+                    dy = v - b;
+                  const fraction = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy)));
+                  return Math.hypot(a + fraction * dx - x, b + fraction * dy - y) < tolerance;
+                })
+            );
+          expect(junction, `${mode} ${route.id} at ${x},${y}`).toBe(true);
+        }
+      }
+    }
+  }
+});
+
+for (const mode of ["schematic", "geographic"] as const) {
+  test(`${mode} service markers touch their own painted paths and terminal names survive every zoom`, async ({
+    page
+  }) => {
+    const { levels, rail } = catalog[mode]!;
+    await page.setContent('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+    const errors: string[] = [];
+    for (const route of rail.routes) {
+      const sprite = readFileSync(`dist/zones/ny-${mode}-line-${route.id}.svg`, "utf8");
+      const ends = [...terminalIds(route.stopSequences)];
+      const ids = [...new Set(route.stopSequences.flat())];
+      const issues = await page.evaluate(
+        ({ levels, ids, ends, sprite }) => {
+          const root = document.querySelector("svg")!;
+          const doc = new DOMParser().parseFromString(sprite, "image/svg+xml");
+          if (doc.querySelector("parsererror")) return ["Invalid SVG sprite"];
+          const issues: string[] = [];
+          for (const level of levels) {
+            const symbol = doc.getElementById("level-" + level);
+            if (!symbol) return ["Missing symbol for " + level];
+            root.replaceChildren(...symbol.childNodes);
+            const track = root.querySelector<SVGPathElement>('path[stroke-width="5"]')!;
+            const markers = [...root.querySelectorAll<SVGGElement>("g[data-st]")];
+            const labels = new Set(
+              [...root.querySelectorAll<SVGTextElement>("text[data-st]")].map((n) => Number(n.dataset.st))
+            );
+            for (const id of ends) if (!labels.has(id)) issues.push(`${level} missing terminal ${id}`);
+            if (level === levels.at(-1) && labels.size !== ids.length)
+              issues.push(`${level} expected ${ids.length} names, found ${labels.size}`);
+            if (level === levels.at(-1) && markers.length !== ids.length)
+              issues.push(`${level} expected ${ids.length} markers, found ${markers.length}`);
+            for (const marker of markers) {
+              const id = Number(marker.dataset.st);
+              const point = new DOMPoint().matrixTransform(marker.transform.baseVal.consolidate()!.matrix);
+              if (!ids.includes(id) || !track.isPointInStroke(point)) issues.push(`${level} detached marker ${id}`);
+            }
+          }
+          return issues;
+        },
+        { levels, ids, ends, sprite }
+      );
+      errors.push(...issues.map((issue) => route.id + " " + issue));
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const width of [390, 1366]) {
+  test(`G is framed from Court Square to Church Avenue at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    for (const mode of ["schematic", "geographic"]) {
+      await page.goto("/#z=ny&view=" + mode + "&line=subway-G");
+      // Hash-only changes do not reload an existing tab.
+      if (mode === "geographic") await page.reload();
+      const selection = page.locator(`[data-sheet^="ny-${mode}"] #selection[data-service="subway-G"]`);
+      await expect(selection).toBeVisible();
+      await expect(page.locator("#detail ol button")).toHaveText(crosstown);
+      await expect(selection.locator("g[data-st]")).toHaveCount(21);
+      await expect(selection.locator("text[data-st]")).toHaveCount(21);
+      const ends = await selection.evaluate((group) => {
+        const track = group.querySelector<SVGPathElement>('path[stroke-width="5"]')!;
+        const panel = document.querySelector("#detail")!.getBoundingClientRect();
+        const modes = document.querySelector("#modes")!.getBoundingClientRect();
+        return [0, track.getTotalLength()].map((offset) => {
+          const point = track.getPointAtLength(offset).matrixTransform(track.getScreenCTM()!);
+          const marker = [...group.querySelectorAll<SVGGElement>("g[data-st]")].find((el) => {
+            const center = new DOMPoint().matrixTransform(el.getScreenCTM()!);
+            return Math.hypot(point.x - center.x, point.y - center.y) < 0.5;
+          });
+          const label = group.querySelector(`text[data-st="${marker?.dataset.st}"]`);
+          if (!label) return "bare end";
+          const box = label.getBoundingClientRect();
+          if (
+            [panel, modes].some(
+              (rect) =>
+                box.left < rect.right && box.right > rect.left && box.top < rect.bottom && box.bottom > rect.top
+            )
+          )
+            return "obstructed";
+          return label.textContent;
+        });
+      });
+      expect(ends.sort()).toEqual(["Church Av", "Court Sq"]);
+    }
+    await page.getByRole("button", { name: "Bergen St", exact: true }).click();
+    await expect(page.locator("#detail h2")).toHaveText("Bergen St");
+    await page.locator("#detail .back").click();
+    await expect(page.locator("#detail ol button")).toHaveText(crosstown);
+  });
+}

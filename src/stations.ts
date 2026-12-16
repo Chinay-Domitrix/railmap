@@ -1,0 +1,197 @@
+/**
+ * Build-only station layer shared by the two maps. Station IDs are source
+ * array indices, so sorting for layout must never reorder the source data.
+ * Keep the SVG attributes in sync with the viewer's filters and hit testing.
+ */
+import { screen, type Camera, type XY, type ZoneData } from "./geo";
+import type { drawCorridors } from "./corridors";
+import { LabelLayout, type TextWidth } from "./labels";
+import { rectangle } from "./layout-grid";
+
+type Tracks = ReturnType<typeof drawCorridors>;
+type Hints = Record<string, { side: string }>;
+const round = (value: number) => Math.round(value * 10) / 10;
+const ink = "#152338";
+const schematicSides: Record<string, string> = {
+  "Grand Central": "ne",
+  "New Haven": "s",
+  "Port Jervis": "w",
+  Hoboken: "s",
+  "Newark Liberty Airport": "w",
+  Jamaica: "se",
+  "New Rochelle": "se",
+  "Atlantic Terminal": "s",
+  Stamford: "n",
+  Bridgeport: "n",
+  "Princeton Junction": "w",
+  "World Trade Center": "sw"
+};
+
+/**
+ * Rank editorial landmarks, inter-operator transfers, regional stations and
+ * local stops in that order. The original index breaks ties deterministically.
+ * The first 30 landmarks receive hub symbols and the first seven larger text.
+ */
+function stationPriority(data: ZoneData) {
+  const { routes, labels, rail } = data;
+  return rail.stations
+    .map((station, index) => {
+      const networks = [...new Set(station.routes.map((id) => routes.get(id)!.network))];
+      const rank = labels.major.indexOf(station.name);
+      const transfer = networks.length > 1;
+      const hub = rank >= 0 && rank < 30;
+      const local = networks.every((id) => labels.minorNetworks.includes(id));
+      const priority = rank >= 0 ? 2000 - rank : transfer ? 1000 : local ? station.routes.length : 500;
+      return { station, index, networks, rank, transfer, hub, local, priority };
+    })
+    .sort((a, b) => b.priority - a.priority || a.index - b.index);
+}
+type Stop = ReturnType<typeof stationPriority>[number];
+
+/**
+ * Keep quiet local stops available for search at every scale. Drawing every
+ * subway dot at regional scale turns the Manhattan lines into solid ladders.
+ */
+function showName(stop: Stop, scale: number, schematic: boolean) {
+  if (stop.rank >= 0 || stop.transfer) return true;
+  if (stop.networks.includes("subway")) return scale >= (schematic ? 1500 : 2600);
+  if (stop.local) return scale >= (schematic ? 700 : 1500);
+  return scale >= 390;
+}
+
+/**
+ * Suggest label positions in order. A schematic can override crowded hubs
+ * by scale, point edge labels inward and supply a per-platform direction.
+ * LabelLayout still rejects any candidate that collides with a prior claim.
+ */
+function placementHints(stop: Stop, data: ZoneData, scale: number, hints?: Hints) {
+  const { name, xy } = stop.station;
+  const { align } = data.labels;
+  if (!hints) return [align[name]];
+  const side = hints[stop.index].side;
+  const [left, right] = [0, 1.8];
+  const inward = xy[0] < left + 0.09 ? "e" : xy[0] > right - 0.09 ? "w" : "";
+  const preferred: Record<string, string> = {
+    "Secaucus Junction": scale < 1500 ? "sw" : "ne",
+    "Penn Station": scale < 1600 ? "nw" : "sw",
+    "Newark Penn": scale < 1500 ? "w" : "sw"
+  };
+  return [preferred[name], schematicSides[name], inward, side, align[name]];
+}
+
+/**
+ * Reserve all visible symbols before placing any names. This lets a quiet
+ * station keep its dot even beside a high-priority label. Collision tests
+ * use native sheet pixels after shifting each platform to its serving lanes.
+ * Return the occupied layout as well as SVG so place names can fill the gaps.
+ */
+export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, measure: TextWidth, hints?: Hints) {
+  const { width, height, scale } = camera;
+  const schematic = !!data.schematic;
+  const layout = new LabelLayout(width, height, tracks.occupied, measure);
+  const zoom = Math.sqrt(scale / (schematic ? 1000 : 1150));
+  const factor = Math.min(1.32, Math.max(0.65, zoom));
+  const detailed = scale >= (schematic ? 1450 : 2600);
+  const markers: string[] = [];
+  const pending = [];
+  for (const stop of stationPriority(data)) {
+    const { station, index, networks, rank, hub, transfer, local } = stop;
+    if (!detailed && local && networks.includes("subway") && rank < 0) continue;
+    if (scale < 390 && rank < 0 && local) continue;
+    if (!detailed && scale < (schematic ? 700 : 1500) && local && rank < 0 && !transfer) continue;
+    const [px, py] = screen(camera, station.xy);
+    const track = tracks.platform(px, py, station.routes);
+    const x = round(px + (track?.dx ?? 0));
+    const y = round(py + (track?.dy ?? 0));
+    const major = hub || transfer;
+    const radius = round((major ? 5.15 : local ? 2.5 : 3.3) * factor);
+    const interchange = transfer || (hub && station.routes.length > 4);
+    const halfLength = round(Math.max(interchange ? radius * 1.75 : radius, (track?.wide ?? 0) / 2 + 0.8));
+    const angle = round(track?.angle ?? 0);
+    // An interchange is a capsule across the serving stripes. Project its
+    // straight section onto the page axes, then add the circular ends.
+    const radians = (angle * Math.PI) / 180;
+    const rx = radius + (halfLength - radius) * Math.abs(Math.sin(radians));
+    const ry = radius + (halfLength - radius) * Math.abs(Math.cos(radians));
+    const box = rectangle(x, y, rx + 1.4, ry + 1.4);
+    // A subway platform beneath a regional overpass is not a transfer.
+    // Keep its search entry without printing a dot on an unrelated service.
+    if ((local || networks.every((id) => id === "path")) && tracks.mainline.hits(box)) continue;
+    if (layout.markers.hits(box)) continue;
+    layout.markers.add(box);
+    const attributes = `data-st="${index}" data-net="${networks.join(" ")}"`;
+    const outline = major ? 1.85 : local ? 1.1 : 1.4;
+    const symbol =
+      halfLength > radius
+        ? `<rect transform="rotate(${angle})" x="${-radius}" y="${-halfLength}" width="${2 * radius}" height="${2 * halfLength}" rx="${radius}"/>`
+        : `<circle r="${radius}"/>`;
+    markers.push(
+      `<g ${attributes} transform="translate(${x} ${y})"><g fill="white" stroke="${ink}" stroke-width="${outline}">${symbol}</g><circle r="${Math.max(5, radius)}" fill="transparent"/></g>`
+    );
+    if (showName(stop, scale, schematic)) pending.push({ stop, x, y, rx, ry, attributes, major });
+  }
+
+  // Nearby subway platforms can share a street name. Suppress a repeat
+  // only after the first instance has actually found room for its label.
+  const printed = new Map<string, XY[]>();
+  for (const { stop, x, y, rx, ry, attributes, major } of pending) {
+    const { station, local, rank, hub } = stop;
+    const name = station.name;
+    if (local && printed.get(name)?.some(([a, b]) => Math.hypot(a - x, b - y) < 105)) continue;
+    const title =
+      schematic && name === "New Haven-State St"
+        ? "State St"
+        : schematic && name === "Secaucus Junction" && scale < 1350
+          ? "Secaucus"
+          : data.labels.labels[name] || name;
+    const headline = rank >= 0 && rank < 7;
+    const baseSize = headline ? 14 : hub ? 12.8 : major ? 12 : local ? 10.4 : 11.25;
+    const size = round(Math.max(headline ? 11.8 : hub ? 10.5 : 9.25, baseSize * Math.min(1.1, Math.sqrt(factor))));
+    const request = {
+      name: title,
+      attributes,
+      x,
+      y,
+      rx,
+      ry,
+      size,
+      major,
+      preferred: placementHints(stop, data, scale, hints),
+      maxLeader: headline || hub ? 28 : major ? 26 : rank >= 0 ? 22 : detailed ? 20 : 4
+    };
+    const shortName = data.labels.compact?.[name];
+    const compact = {
+      ...request,
+      name: shortName || title,
+      size: major ? Math.min(size, detailed ? 12 : 10.7) : Math.min(size, 10.5)
+    };
+    // Each successful placement commits its boxes immediately. Stop at the
+    // first success so a fallback cannot reserve a second copy of the name.
+    const placed =
+      layout.place(request) ||
+      (headline && !detailed && layout.place({ ...request, size: 9.5, maxLeader: 48 })) ||
+      ((shortName || major || detailed) && layout.place(compact)) ||
+      // At regional scale the Manhattan hubs can be surrounded by track
+      // on every side. Prefer a longer pointer to losing the terminal.
+      (schematic && rank >= 0 && rank < 2 && !detailed && layout.place({ ...request, size: 9.5, maxLeader: 96 })) ||
+      (hub && layout.place({ ...compact, maxLeader: headline ? 68 : 42 }));
+    if (placed) {
+      if (!printed.has(name)) printed.set(name, []);
+      printed.get(name)!.push([x, y]);
+    }
+  }
+  return { layout, markers };
+}
+
+/**
+ * Preserve this order. The viewer uses the sibling before #targets as the
+ * dimmable rail layer and places a selected service directly above it.
+ */
+export function railLayers(tracks: Tracks, { layout, markers }: ReturnType<typeof drawStations>) {
+  return `<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g>${tracks.tracks.join("")}</g><g id="targets">${tracks.targets.join("")}</g>
+  </g>
+  <g>${layout.leaders.join("")}</g>
+  <g>${markers.join("")}</g>
+  <g dominant-baseline="central" fill="${ink}" stroke="white" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${layout.names.join("")}</g>`;
+}

@@ -1,0 +1,557 @@
+/**
+ * Own the camera, active projection and user selections. UI event handlers
+ * change this state, then draw() coalesces updates into one animation frame.
+ * The viewer moves an already drawn sheet. Only changes that affect a control
+ * should cause React to render that control again.
+ */
+import "./style.css";
+import { Sheet, Viewer, type Catalog } from "./viewer";
+import {
+  bounds,
+  loadJSON,
+  project,
+  scaleBar,
+  world,
+  unproject,
+  type Camera,
+  type Route,
+  type Box,
+  type Insets,
+  type XY,
+  type Zone,
+  type View,
+  type ZoneData
+} from "./geo";
+
+import { mountControls, type Panel } from "./ui";
+const $ = (id: string) => document.getElementById(id)!;
+const map = $("map");
+let panel: Panel | undefined,
+  expanded = true,
+  sources = "";
+let redrawUI = () => {};
+const mobile = () => matchMedia("(max-width:700px)").matches;
+const cam: Camera = { center: [0, 0], scale: 1, width: map.clientWidth, height: map.clientHeight };
+let view: View = { visible: new Set(), showNames: true };
+let data: ZoneData, atlas: Sheet, zones: Zone[], geographic: Sheet, schematic: Sheet | undefined;
+let currentLoad = 0,
+  frame = 0,
+  lastUi = "";
+const viewer = new Viewer(map, $("loading"));
+let limit: Box;
+
+/**
+ * Keep the tightest view tied to the last compiled sheet. Smaller screens
+ * need more surrounding track to keep the next station visible.
+ */
+function maxZoom() {
+  const last = atlas.projection.levels.at(-1)!;
+  return mobile() ? last * 0.75 : last;
+}
+
+/** Leave a border around the entire zone even at the smallest allowed viewport scale. */
+const minZoom = () =>
+  Math.min((cam.width - 40) / (limit[2] - limit[0]), (cam.height - 40) / (limit[3] - limit[1])) * 0.55;
+
+/** Apply the same zoom and center limits to gestures, controls, links and programmatic focus. */
+function constrain() {
+  cam.scale = Math.max(minZoom(), Math.min(maxZoom(), cam.scale));
+  cam.center = cam.center.map((n, i) => Math.min(limit[2 + i], Math.max(limit[i], n))) as XY;
+}
+
+/**
+ * Synchronize the SVG, controls and URL after state changes. The control key
+ * omits the exact camera center and scale so a pan normally adjusts only the
+ * viewBox. Write the final URL after rapid movements settle.
+ */
+function render() {
+  if (!atlas) return;
+  constrain();
+  viewer.update(atlas, cam, view);
+  document.querySelector("main")!.classList.toggle("detailed", cam.scale > (data.schematic ? 1450 : 2600));
+  document.querySelector("main")!.classList.toggle("schematic", !!data.schematic);
+  const ui = JSON.stringify([
+    data.zone.id,
+    data.schematic,
+    panel,
+    view.showNames,
+    [...view.visible],
+    cam.scale < maxZoom(),
+    cam.scale > minZoom(),
+    cam.width,
+    cam.height
+  ]);
+  const changed = lastUi !== ui;
+  if (changed) {
+    lastUi = ui;
+    redrawUI();
+  }
+  $("scale").hidden = !!data.schematic;
+  $("north").hidden = !!data.schematic;
+  if (!data.schematic) {
+    const scale = scaleBar(cam);
+    $("scale").style.width = scale.length + "px";
+    $("scale").textContent = scale.label;
+  }
+
+  $("tooltip").hidden = true;
+  clearTimeout(saveTimer);
+  if (changed || !location.hash) savePosition();
+  else saveTimer = window.setTimeout(savePosition, 100);
+}
+let saveTimer = 0;
+
+/**
+ * Replace the current history entry to avoid one entry per pan. The lon and
+ * lat keys hold geographic degrees in geographic mode and diagram world X/Y
+ * in schematic mode. changeZone must decode them after choosing the projection.
+ */
+function savePosition() {
+  const [lon, lat] = data.schematic ? cam.center : unproject(cam.center);
+  const q = new URLSearchParams({
+    z: data.zone.id,
+    lon: lon.toFixed(5),
+    lat: lat.toFixed(5),
+    s: String(Math.round(cam.scale))
+  });
+  q.set("view", data.schematic ? "schematic" : "geographic");
+  if (view.visible.size !== data.networks.size) q.set("networks", [...view.visible].join(","));
+  if (!view.showNames) q.set("labels", "0");
+  if (view.highlight) q.set("line", view.highlight);
+  if (view.selected !== undefined) q.set("station", String(view.selected));
+  history.replaceState(null, "", "#" + q.toString());
+}
+
+/** Schedule at most one render per frame, using the latest mutable camera and selection. */
+function draw() {
+  if (!frame)
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      render();
+    });
+}
+
+/** Move in world coordinates. Clamp immediately so the next pointer event sees the actual scale. */
+function position(center: XY, scale: number) {
+  cam.center = center;
+  cam.scale = scale;
+  constrain();
+  draw();
+}
+
+/** Activate a projection and its bounds together. Geographic-only zones have no schematic sheet. */
+function setMap(mode: string) {
+  atlas = mode === "schematic" && schematic ? schematic : geographic;
+  data = atlas.data;
+  limit = atlas.projection.limit;
+}
+
+/**
+ * Carry station and line IDs across projections. Refit their new geometry
+ * because the schematic has no point-by-point inverse to geographic space.
+ */
+function switchView(mode: string) {
+  if (!data || Boolean(data.schematic) === (mode === "schematic")) return;
+  const { selected, highlight } = view;
+  setMap(mode);
+  if (selected !== undefined) station(selected);
+  else if (highlight) line(highlight);
+  else reset();
+}
+
+/** Restore the landing camera for this projection while retaining layer and label preferences. */
+function reset() {
+  closeDetail();
+  if (data.schematic) {
+    if (mobile()) position(atlas.projection.focus!, Math.max(cam.width / 1.05, cam.height / 0.78));
+    else fitNetwork(true);
+    return;
+  }
+  const { center, width } = data.zone;
+  const s = mobile()
+    ? Math.max(1150 / width, cam.width / (width * 0.38))
+    : Math.max(cam.width / width, cam.height / (width * 0.59));
+  position(project(mobile() ? data.zone.mobileCenter || center : center), s);
+}
+
+/**
+ * Fit the measured paper and lettering. Landing reserves less padding than the explicit Fit action.
+ */
+function fitNetwork(landing = false) {
+  closeDetail();
+  const compact = mobile();
+  // Fit within the unobstructed rectangle. With the panel collapsed
+  // the opposing margins are equal. The open panel reserves its own gutter.
+  const right = compact ? 22 : landing ? 56 : 84;
+  const left = compact || !expanded ? right : landing ? 296 : 306;
+  const top = expanded && !compact ? (landing ? 52 : 70) : 88;
+  const bottom = top;
+  fitArtwork((level) => atlas.projection.fitting[level], [left, top, right, bottom]);
+}
+
+/**
+ * Expand the route bounds by each sheet's measured text overhang. The catalog
+ * stores these margins in native pixels, while fitArtwork expects world units.
+ */
+function fitService(route: Route) {
+  // The desktop detail card is 302px wide. On mobile the card is a bottom
+  // sheet capped at 40dvh. Leave the mode control clear of the last stop.
+  const inset: Insets = mobile() ? [10, 14, 10, window.innerHeight * 0.4 + 28] : [342, 34, 84, 90];
+  const [x, y, u, v] = bounds(route.paths.flat());
+  fitArtwork((level) => {
+    const [left, top, right, bottom] = route.margins![level];
+    return [x - left / level, y - top / level, u + right / level, v + bottom / level];
+  }, inset);
+}
+
+/**
+ * The set of printed names changes with scale. Try each sheet's extents
+ * at its own zoom range, from the most detailed sheet down.
+ */
+function fitArtwork(extent: (level: number) => Box, [left, top, right, bottom]: Insets) {
+  const { levels } = atlas.projection;
+  for (let i = levels.length - 1; i >= 0; i--) {
+    const [l, t, r, b] = extent(levels[i]);
+    // Viewer.update chooses the nearest scale by ratio. The geometric
+    // mean is the switching point. Stay one unit below the upper boundary
+    // so rounding the scale in a copied URL cannot change the fitted sheet.
+    const max = i + 1 < levels.length ? Math.sqrt(levels[i] * levels[i + 1]) - 1 : maxZoom();
+    const scale = Math.max(
+      1,
+      Math.min(max, (cam.width - left - right) / (r - l), (cam.height - top - bottom) / (b - t))
+    );
+    if (i && scale <= Math.sqrt(levels[i - 1] * levels[i])) continue;
+    // Off-center controls shift the usable rectangle. Convert that pixel
+    // displacement back to world units before moving the camera.
+    const centerX = (l + r) / 2 - (left - right) / (2 * scale);
+    const centerY = (t + b) / 2 - (top - bottom) / (2 * scale);
+    position([centerX, centerY], scale);
+    break;
+  }
+}
+
+/** Scale about a screen point. Correct for the world displacement after the zoom limit is applied. */
+function zoom(k: number, p: XY = [cam.width / 2, cam.height / 2]) {
+  const fixed = world(cam, p);
+  cam.scale *= k;
+  constrain();
+  const after = world(cam, p);
+  position([cam.center[0] + fixed[0] - after[0], cam.center[1] + fixed[1] - after[1]], cam.scale);
+}
+
+function toggleLayers(show: boolean) {
+  expanded = show;
+  redrawUI();
+}
+
+/** Clear both focus modes before opening another panel. The scheduled draw sees the final state. */
+function closeDetail() {
+  panel = undefined;
+  delete view.highlight;
+  delete view.selected;
+  draw();
+}
+function showNetwork(id: string) {
+  closeDetail();
+  view.visible.add(id);
+  panel = { type: "network", id };
+}
+
+/** Focus by station index, retaining the route for Back. Pass false to restore a saved camera. */
+function station(i: number, focus = true) {
+  const s = data.rail.stations[i];
+  if (!s) return;
+  if (focus) {
+    for (const r of s.routes) view.visible.add(data.routes.get(r)!.network);
+    const scale = Math.min(maxZoom(), Math.max(cam.scale, data.schematic ? 3600 : 4400));
+    position([s.xy[0] - (mobile() ? 0 : 130) / scale, s.xy[1] + (mobile() ? cam.height * 0.17 : 0) / scale], scale);
+  }
+  const previous = view.highlight;
+  closeDetail();
+  panel = { type: "station", i, previous };
+  view.selected = i;
+}
+
+/** Show the route and its operator. Skip automatic framing when restoring an explicit camera. */
+function line(id: string, focus = true) {
+  const r = data.routes.get(id);
+  if (!r) return;
+  const prev = view.selected;
+  closeDetail();
+  view.visible.add(r.network);
+  view.highlight = id;
+  panel = { type: "line", id, prev };
+  if (focus) fitService(r);
+}
+
+/**
+ * Resolve a click against every visible SVG hit target under the pointer.
+ * A stripe may stand for several services and a corridor for several stripes.
+ * Open a chooser when the topmost painted path alone is ambiguous.
+ */
+function inspectTrack(id: string, p: XY) {
+  const { left, top } = map.getBoundingClientRect();
+  const ids = new Set([id]);
+  for (const el of document.elementsFromPoint(p[0] + left, p[1] + top)) {
+    if (!(el instanceof SVGElement)) continue;
+    const services = el.dataset.corridor || el.dataset.services || el.dataset.route;
+    if (services)
+      for (const r of services.split(" ")) if (view.visible.has(data.routes.get(r)!.network)) ids.add(r);
+  }
+  if (ids.size === 1) {
+    line(id);
+    return;
+  }
+  closeDetail();
+  panel = { type: "corridor", routes: [...ids] };
+}
+document.addEventListener("keydown", (e) => {
+  if (
+    document.querySelector("[role=dialog],[role=menu]") ||
+    e.target instanceof HTMLInputElement ||
+    e.metaKey ||
+    e.ctrlKey ||
+    e.altKey ||
+    !data
+  )
+    return;
+  if (e.key === "Escape") {
+    if (panel) closeDetail();
+    else if (mobile()) toggleLayers(false);
+  }
+  if (["+", "="].includes(e.key)) zoom(1.55);
+  if (e.key === "-") zoom(1 / 1.55);
+  if (e.key.startsWith("Arrow") && !(e.target as Element).closest("[role=group],[role=radiogroup]")) {
+    e.preventDefault();
+    const delta = 90 / cam.scale;
+    const [x, y] = cam.center;
+    position(
+      [
+        x + delta * (Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft")),
+        y + delta * (Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp"))
+      ],
+      cam.scale
+    );
+  }
+});
+
+/** Convert browser client coordinates to map pixels below the header. */
+function local(e: MouseEvent): XY {
+  const { left, top } = map.getBoundingClientRect();
+  return [e.clientX - left, e.clientY - top];
+}
+const touching = new Map<number, XY>();
+
+/** Sample the active drag point or the midpoint and separation of the first two touches. */
+function gesture() {
+  const [a, b] = [...touching.values()];
+  return b
+    ? {
+        point: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as XY,
+        distance: Math.hypot(a[0] - b[0], a[1] - b[1])
+      }
+    : { point: a, distance: 0 };
+}
+let moved = false,
+  down: XY,
+  hit: DOMStringMap | undefined;
+function target(e: MouseEvent) {
+  return (e.target as Element).closest<SVGElement>("[data-st],[data-route]")?.dataset;
+}
+map.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || !data) return;
+  if (!touching.size) {
+    moved = false;
+    down = local(e);
+    // Pointer capture retargets later events to the map. Preserve the
+    // original station or stripe until release decides between tap and drag.
+    hit = target(e);
+  } else moved = true;
+  touching.set(e.pointerId, local(e));
+  map.setPointerCapture(e.pointerId);
+  map.classList.add("dragging");
+  $("tooltip").hidden = true;
+});
+map.addEventListener("pointermove", (e) => {
+  const p = local(e);
+  if (!touching.has(e.pointerId)) {
+    if (e.pointerType !== "mouse" || !data) return;
+    const tooltip = $("tooltip"),
+      d = target(e);
+    const r = d?.route ? data.routes.get(d.route) : null;
+    const title = d?.st
+      ? data.rail.stations[+d.st].name
+      : r
+        ? data.networks.get(r.network)!.name + " · View lines"
+        : "";
+    tooltip.hidden = !title;
+    if (title) {
+      tooltip.textContent = title;
+      tooltip.style.left = Math.max(5, Math.min(p[0] + 12, cam.width - tooltip.offsetWidth - 8)) + "px";
+      tooltip.style.top = (p[1] > 55 ? p[1] - tooltip.offsetHeight - 13 : p[1] + 19) + "px";
+    }
+    return;
+  }
+  if (!moved && Math.hypot(p[0] - down[0], p[1] - down[1]) < 4) return;
+  moved = true;
+  // Apply the pinch ratio at the old midpoint first. Translate by the
+  // midpoint movement at the new scale to combine pan and pinch in one frame.
+  const prev = gesture();
+  touching.set(e.pointerId, p);
+  const next = gesture();
+  if (prev.distance && next.distance) zoom(next.distance / prev.distance, prev.point);
+  position(
+    [
+      cam.center[0] + (prev.point[0] - next.point[0]) / cam.scale,
+      cam.center[1] + (prev.point[1] - next.point[1]) / cam.scale
+    ],
+    cam.scale
+  );
+});
+
+/** Only a final pointerup may select a target. Cancellation and lost capture just end the gesture. */
+function release(e: PointerEvent) {
+  if (!touching.delete(e.pointerId)) return;
+  if (!touching.size) {
+    map.classList.remove("dragging");
+    if (!moved && e.type === "pointerup") {
+      if (hit?.st) station(+hit.st);
+      else if (hit?.route) inspectTrack(hit.route, down);
+      else if (panel) closeDetail();
+      else if (mobile()) toggleLayers(false);
+    }
+  }
+}
+map.addEventListener("pointerup", release);
+map.addEventListener("pointercancel", release);
+map.addEventListener("lostpointercapture", release);
+map.addEventListener("pointerleave", () => {
+  $("tooltip").hidden = true;
+});
+map.addEventListener("dblclick", (e) => {
+  if (!target(e)) zoom(2, local(e));
+});
+map.addEventListener(
+  "wheel",
+  (e) => {
+    e.preventDefault();
+    if (!data) return;
+    const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? cam.height : 1);
+    zoom(Math.exp(-Math.min(240, Math.max(-240, pixels)) * (e.ctrlKey ? 0.009 : 0.0025)), local(e));
+  },
+  { passive: false }
+);
+new ResizeObserver(() => {
+  cam.width = map.clientWidth;
+  cam.height = map.clientHeight;
+  draw();
+}).observe(map);
+
+/** Load both projections from one catalog, then apply optional URL state over the zone defaults. */
+async function changeZone(zone: Zone, params?: URLSearchParams) {
+  // A second region can finish loading first. Only the latest request
+  // may replace the active projection, layer filters and document title.
+  const epoch = ++currentLoad;
+  if (!map.querySelector("svg")) $("loading").hidden = false;
+  const catalog = await loadJSON<Catalog>(zone.id + "-index.json");
+  if (epoch !== currentLoad) return;
+  geographic = new Sheet(zone, catalog, "geographic");
+  schematic = catalog.schematic ? new Sheet(zone, catalog, "schematic") : undefined;
+  sources = catalog.source;
+  setMap(params?.get("view") === "geographic" ? "geographic" : "schematic");
+  view = { visible: new Set(data.networks.keys()), showNames: true };
+  expanded = cam.width > 980 && cam.height > 560;
+  reset();
+  if (params?.has("networks"))
+    view.visible = new Set(
+      params
+        .get("networks")!
+        .split(",")
+        .filter((n) => data.networks.has(n))
+    );
+  if (params?.get("labels") === "0") view.showNames = false;
+  if (params?.has("s")) {
+    const lon = Number(params.get("lon")),
+      lat = Number(params.get("lat")),
+      s = Number(params.get("s"));
+    if ([lon, lat, s].every(Number.isFinite) && Math.abs(lat) < 86 && s > 0)
+      position(data.schematic ? [lon, lat] : project([lon, lat]), s);
+  }
+  // An explicit camera takes precedence over automatic route framing.
+  // A line-only bookmark fits afresh for the device opening the link.
+  if (params?.has("station")) station(Number(params.get("station")), false);
+  else if (params?.has("line")) line(params.get("line")!, !params.has("s"));
+
+  document.title = "Railmap — " + zone.name;
+  $("loading").hidden = true;
+  render();
+}
+
+/**
+ * Bridge between React and the map. The getter reads current state on demand.
+ * It exposes live camera and view objects, so components send mutations through
+ * these actions. The exporter waits on ready() before cloning the active SVG.
+ */
+const controls = {
+  get state() {
+    return {
+      map,
+      cam,
+      data,
+      geographic: geographic.data,
+      view,
+      zones,
+      expanded,
+      panel,
+      sources,
+      canSwitch: !!schematic,
+      canZoomIn: cam.scale < maxZoom(),
+      canZoomOut: cam.scale > minZoom()
+    };
+  },
+  ready: () => viewer.ready(),
+  station,
+  line,
+  showNetwork,
+  closeDetail,
+  switchView,
+  zoom,
+  reset,
+  toggleLayers,
+  home() {
+    view.showNames = true;
+    view.visible = new Set(data.networks.keys());
+    reset();
+  },
+  fit: () => fitNetwork(),
+  labels(on: boolean) {
+    view.showNames = on;
+    draw();
+  },
+  toggle(id: string) {
+    if (view.visible.has(id)) view.visible.delete(id);
+    else view.visible.add(id);
+    draw();
+  },
+  zone(z: Zone) {
+    if (z.id === data.zone.id) reset();
+    else void changeZone(z);
+  }
+};
+
+/** Public interface for the controls. UI code can import the type without starting the map. */
+export type Controls = typeof controls;
+
+/** Resolve the initial hash before mounting controls so saved views render the correct panel. */
+async function start() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  zones = await loadJSON<Zone[]>("index.json");
+  await changeZone(zones.find((z) => z.id === p.get("z")) || zones[0], p);
+  redrawUI = mountControls(controls);
+  map.dataset.ready = "true";
+}
+start().catch((e) => {
+  $("loading").hidden = false;
+  $("loading").textContent = "Could not load the map. Reload to retry.";
+  console.error(e);
+});

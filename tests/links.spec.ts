@@ -1,0 +1,45 @@
+import { test, expect } from "@playwright/test";
+
+// Start shared links on a fresh page. A viewer that is already open
+// periodically saves its own position to the URL fragment.
+test("zoom caps apply to shared links, keyboard, wheel, and both projections", async ({ page }) => {
+  const zoom = () => Number(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("s"));
+  await page.goto("/#z=ny&view=schematic&lon=0.61&lat=0.57&s=43000");
+  await expect(page.locator("#map[data-ready]")).toBeVisible();
+  await expect.poll(zoom).toBe(4400);
+  await expect(page.locator("#in")).toBeDisabled();
+  await page.keyboard.press("+");
+  await page.mouse.move(700, 400);
+  await page.mouse.wheel(0, -1600);
+  await page.waitForTimeout(200);
+  expect(zoom()).toBe(4400);
+  await page.locator("#out").click();
+  await expect(page.locator("#in")).toBeEnabled();
+  await page.locator("#geographic").click();
+  await expect(page.locator('#map svg[data-sheet^="ny-geographic"]')).toHaveCount(1);
+  for (let i = 0; i < 9; i++) await page.keyboard.press("+");
+  await expect(page.locator("#in")).toBeDisabled();
+  await expect.poll(zoom).toBe(11800);
+});
+
+test("selecting an outside stripe lists the entire visible Hudson corridor", async ({ page }) => {
+  await page.goto("/#z=ny&view=schematic&lon=0.68&lat=0.57&s=2700");
+  const sheet = page.locator('#map svg[data-sheet="ny-schematic-2700"]');
+  await expect(sheet).toBeVisible();
+  const stripe = sheet.locator('#targets [data-services~="njt-2"][data-corridor~="amtrak-40751"]');
+  // Pick an unobstructed point between Secaucus and New York Penn.
+  const point = await stripe.evaluateAll((paths: SVGPathElement[]) => {
+    const p = paths.reduce((a, b) => (a.getTotalLength() > b.getTotalLength() ? a : b));
+    const { x, y } = p.getPointAtLength(p.getTotalLength() / 2).matrixTransform(p.getScreenCTM()!);
+    return { x, y };
+  });
+  const details = page.locator("#detail");
+  await page.mouse.click(point.x, point.y);
+  await expect(details).toContainText("Northeast Regional");
+  await expect(details).toContainText("NJ Transit");
+  await page.getByRole("button", { name: "Close details" }).click();
+  await page.getByRole("button", { name: "Hide Amtrak" }).click();
+  await page.mouse.click(point.x, point.y);
+  await expect(details).toContainText("6 nearby services");
+  await expect(details).not.toContainText("Amtrak");
+});

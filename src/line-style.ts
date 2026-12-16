@@ -1,0 +1,68 @@
+/**
+ * Choose the amount of route detail *before* ordering or offsetting lines.
+ *
+ * All dimensions here are CSS pixels at the sheet's native scale. Dividing a
+ * fixed width by the number of services made the busiest trunks a set of
+ * subpixel hairlines. Keep a readable pitch instead. At smaller scales show
+ * the operator or its named route families if the separate colors won't fit.
+ * Every band carries all its service IDs for search, clicks and highlighting.
+ */
+import type { ZoneData } from "./geo";
+import type { Band } from "./line-order";
+
+function serviceColor(data: ZoneData, id: string, scale: number) {
+  const route = data.routes.get(id)!;
+  const operator = data.networks.get(route.network)!;
+  if (route.network === "subway" && scale < (data.schematic ? 1450 : 2600)) {
+    return data.schematic ? "#798496" : operator.color;
+  }
+  if (!data.schematic && scale < 950) return operator.color;
+  return route.color || operator.color;
+}
+
+/** Never merge different operators, even if their displayed colors match. */
+export function displayBands(services: string[], data: ZoneData, scale: number): Band[] {
+  function group(colorFor: (id: string) => string) {
+    const grouped = new Map<string, Band>();
+    for (const id of services) {
+      const { network } = data.routes.get(id)!;
+      const color = colorFor(id);
+      const key = network + "/" + color;
+      if (!grouped.has(key)) grouped.set(key, { network, color, ids: [] });
+      grouped.get(key)!.ids.push(id);
+    }
+    return [...grouped.values()];
+  }
+  const full = group((id) => serviceColor(data, id, scale));
+  const localScale = data.schematic ? scale : scale / 2.4;
+  const capacity = localScale < 480 ? 3 : localScale < 1450 ? 4 : localScale < 2300 ? 7 : Infinity;
+  if (full.length <= capacity || !data.trunks) return full;
+  const families = group((id) => serviceColor(data, data.trunks?.[id] ?? id, scale));
+  if (families.length <= capacity) return families;
+  return group((id) => data.networks.get(data.routes.get(id)!.network)!.color);
+}
+
+/**
+ * Size one cross-section in sheet pixels. bar is the width of one stripe,
+ * pitch is the distance between stripe centers and span includes the outer
+ * half-strokes. The same dimensions drive lane offsets and platform lengths.
+ */
+export function lineDimensions(bands: Band[], scale: number, schematic: boolean) {
+  const factor = Math.max(0.62, Math.min(schematic ? 1.32 : 1.22, Math.sqrt(scale / (schematic ? 1000 : 1150))));
+  const subway = bands.every((band) => band.network === "subway");
+  const light = bands.every((band) => ["light", "air", "sir"].includes(band.network));
+  const overview = scale < (schematic ? 1450 : 2600);
+  const singleWidth = subway ? (overview ? 1.3 : 2.65) : light ? 3.2 : 4.15;
+  if (bands.length === 1) {
+    const width = singleWidth * factor;
+    return { bar: width, pitch: width, span: width };
+  }
+  // A light separator keeps neighboring hues distinct, including diagonal
+  // strokes on a 1x display. Never shrink a stripe to make room for another.
+  const bar = subway
+    ? Math.max(2.1, 2.15 * factor)
+    : Math.max(2.5, Math.min(bands.length > 7 ? 2.95 : 3.32, 2.85 * factor));
+  const separator = factor < 1 ? 0.8 : 0.95;
+  const pitch = bar + separator;
+  return { bar, pitch, span: pitch * (bands.length - 1) + bar };
+}

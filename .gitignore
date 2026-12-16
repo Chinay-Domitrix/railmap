@@ -1,0 +1,91 @@
+# Keep pnpm-lock.yaml, pnpm-workspace.yaml and the compiled source data in
+# public/zones under version control. Only the raw feed cache is machine-local.
+/data/raw/
+/.local/
+
+# Node, pnpm, Vite and TypeScript
+node_modules/
+.pnpm-store/
+.pnpm-debug.log*
+.vite/
+.vite-temp/
+*.tsbuildinfo
+
+# Generated server bundle, browser sheets and full-network exports
+/.generated/
+/dist/
+/build/
+/out/
+
+# Cloudflare state, local configuration and credentials
+.wrangler/
+.npmrc.local
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+!.env.example
+!.env.*.example
+!.dev.vars.example
+!.dev.vars.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.gpg
+*.asc
+*.jks
+*.kdbx
+
+# Python feed tooling and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ty_cache/
+.tox/
+.nox/
+
+# Playwright results, browser downloads and test coverage
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/ms-playwright/
+/coverage/
+.nyc_output/
+.coverage
+.coverage.*
+coverage.xml
+*.lcov
+
+# Local SonarQube analysis. Keep shared analysis settings in the repository.
+.scannerwork/
+.sonar/
+.sonarlint/
+
+# Logs, local inspection artifacts and editor or OS state
+*.log
+*.log.*
+*.pid
+*.pid.lock
+*.tmp
+*.swp
+*.swo
+*~
+/.cache/
+/tmp/
+/.idea/
+/.vscode/
+/.history/
+/.agents/
+/.codex/
+/.aws/
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "railmap",
+  "compatibility_date": "2026-12-16",
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "railmap.chinay.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true, "head_sampling_rate": 0.05 }
+  }
+}

@@ -1,0 +1,257 @@
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { corridors, geographicCorridors } from "../src/rail-graph";
+import { drawCorridors } from "../src/corridors";
+import { orderLines, continuation } from "../src/line-order";
+import type { Rail, ZoneData, Path } from "../src/geo";
+import type { Art } from "../src/diagram";
+
+function fixture(paths: Record<string, Path>, samePaint = false): ZoneData {
+  const rail: Rail = {
+    date: "fixture",
+    networks: [{ id: "test", name: "Test", color: "#444" }],
+    stations: [],
+    routes: Object.entries(paths).map(([id, path], i) => ({
+      id,
+      name: id,
+      network: "test",
+      paths: [path],
+      stopSequences: [],
+      color: samePaint ? "#111" : ["#010101", "#abcdef", "#f00", "#247"][i]
+    }))
+  };
+  return {
+    rail,
+    schematic: true,
+    networks: new Map(rail.networks.map((n) => [n.id, n])),
+    routes: new Map(rail.routes.map((r) => [r.id, r]))
+  } as ZoneData;
+}
+function art(data: ZoneData): Art {
+  return { stations: {}, segments: data.rail.routes.map((r) => ({ path: r.paths[0], routes: [r.id] })) };
+}
+test("fork geometry sets the order across bends, partial overlaps and reversed input", () => {
+  for (const reverse of [false, true]) {
+    const north: Path = [
+      [0, 0],
+      [40, 0],
+      [60, 20],
+      [60, 70],
+      [90, 100]
+    ];
+    const south: Path = [
+      [30, 100],
+      [60, 70],
+      [60, 20],
+      [40, 0],
+      [15, 0]
+    ];
+    const data = fixture({
+      south: reverse ? south.reverse() : south,
+      north: reverse ? north.reverse() : north
+    });
+    const edges = corridors(art(data));
+    const joined = orderLines(edges, data, 2700).find((e) => e.bands.length === 2)!;
+    expect(joined.path).toHaveLength(4);
+    const names = joined.bands.map((b) => b.ids[0]);
+    expect(joined.path[0][0] < joined.path.at(-1)![0] ? names : names.reverse()).toEqual(["north", "south"]);
+    const { targets } = drawCorridors(edges, data, {
+      center: [0, 0],
+      scale: 2700,
+      width: 500,
+      height: 500
+    });
+    expect(targets.join("")).not.toMatch(/NaN|Infinity/);
+  }
+});
+test("two different services with identical paint do not weld at a touching endpoint", () => {
+  const data = fixture(
+    {
+      west: [
+        [0, 0],
+        [10, 0]
+      ],
+      east: [
+        [10, 0],
+        [30, 0]
+      ]
+    },
+    true
+  );
+  const [a, b] = orderLines(corridors(art(data)), data, 4400);
+  expect(a.ends[1].others).toContain(b.ends[0]);
+  expect(continuation(a.ends[1], a.bands[0])).toBeUndefined();
+});
+test("geographic matching follows reverse survey traces but rejects crossings and adjacent lines", () => {
+  const data = fixture({
+    main: [
+      [0, 0],
+      [0.03, 0]
+    ],
+    returning: [
+      [0.024, 0.00022],
+      [0.012, 0.00015],
+      [0.006, 0.00018]
+    ],
+    crossing: [
+      [0.016, -0.025],
+      [0.016, 0.025]
+    ],
+    separate: [
+      [0.005, 0.003],
+      [0.025, 0.003]
+    ]
+  });
+  const edges = geographicCorridors(data.rail);
+  const shared = edges.filter((e) => e.services.length > 1);
+  expect(shared).toHaveLength(1);
+  expect(shared[0].services).toEqual(["main", "returning"]);
+  const [a, b] = [shared[0].path[0], shared[0].path.at(-1)!];
+  expect(Math.abs(a[0] - b[0])).toBeCloseTo(0.018, 3);
+  expect(new Set(edges.flatMap((e) => e.services)).size).toBe(4);
+});
+test("only services stopping at a hub are snapped to the platform", () => {
+  const { rail } = fixture({
+    west: [
+      [-0.02, 0],
+      [-0.0003, 0]
+    ],
+    north: [
+      [0, -0.02],
+      [0, -0.0004]
+    ],
+    through: [
+      [-0.01, 0.0015],
+      [0.01, 0.0015]
+    ]
+  });
+  rail.stations.push({ name: "Hub", xy: [0, 0], routes: ["west", "north"] });
+  const edges = geographicCorridors(rail);
+  const linked = edges.filter((e) => e.path.some(([x, y]) => x === 0 && y === 0));
+  expect(linked.flatMap((e) => e.services).sort()).toEqual(["north", "west"]);
+});
+test("Newark approaches join in blocks before Secaucus and stay separate from the lower level", () => {
+  const diagram: Art = JSON.parse(readFileSync("public/zones/ny-diagram.json", "utf8"));
+  const {
+    schematic: { rail }
+  } = JSON.parse(readFileSync("dist/zones/ny-index.json", "utf8")) as { schematic: { rail: Rail } };
+  const data = {
+    rail,
+    schematic: true,
+    networks: new Map(rail.networks.map((n) => [n.id, n])),
+    routes: new Map(rail.routes.map((r) => [r.id, r]))
+  } as ZoneData;
+  const edges = corridors(diagram);
+  for (const level of [555, 1030, 1650, 2700, 4400]) {
+    const runs = orderLines(edges, data, level);
+    const hudson = runs.find((e) => e.path[0][0] === 0.61 && e.path.at(-1)![0] === 0.755)!;
+    const west = runs.find((e) => e.path[0][0] === 0.54 && e.path.at(-1)![0] === 0.61)!;
+    const order = (e: typeof hudson) => e.bands.map((b) => (b.network === "amtrak" ? "amtrak" : b.ids[0]));
+    expect(order(west)).toEqual(order(hudson));
+    expect(order(hudson).slice(0, 3)).toEqual(["njt-2", "njt-7", "njt-8"]);
+    expect(order(hudson).slice(3).sort()).toEqual(["amtrak", "njt-10", "njt-11", "njt-16"]);
+    const lower = runs.find((e) => e.path[0][0] === 0.61 && e.path.at(-1)![0] === 0.64)!;
+    expect(lower.services.sort()).toEqual(["njt-14", "njt-5", "njt-6", "njt-9"]);
+    expect(
+      runs.filter((e) => e.path.some(([x, y]) => x === 0.64 && y === 0.637)).flatMap((e) => e.services)
+    ).not.toContain("njt-16");
+    expect(new Set(runs.flatMap((r) => r.bands.flatMap((b) => b.ids))).size).toBe(rail.routes.length);
+  }
+});
+
+for (const [mode, scale, sections] of [
+  ["schematic", 2700, [0.58, 0.645]],
+  ["geographic", 11800, [-74.09, -74.063]]
+] as const) {
+  test(`${mode} SVG keeps all seven stripes separate on both sides of Secaucus`, async ({ page }) => {
+    const { center, extent } = JSON.parse(readFileSync("dist/zones/ny-index.json", "utf8"))[mode];
+    await page.setContent(readFileSync(`dist/zones/ny-${mode}-${scale}.svg`, "utf8"));
+    const ids = ["njt-2", "njt-7", "njt-8", "njt-10", "njt-11", "njt-16", "amtrak-40751"];
+    const cuts = sections.map((lon) => (lon - center[0]) * scale + Math.ceil(extent[0] * scale) / 2);
+    // Measure the visible strokes, including the curve through the geographic
+    // junction. Checking the service catalog alone misses overpainted routes.
+    const samples = await page.evaluate(
+      ({ ids, cuts }) => {
+        const targets = document.getElementById("targets")!;
+        const painted = new Map(
+          [
+            ...targets.previousElementSibling!.querySelectorAll<SVGPathElement>(
+              'path[stroke]:not([stroke="white"])'
+            )
+          ].map((p) => [p.getAttribute("d"), p])
+        );
+        return cuts.map((x) =>
+          ids
+            .map((id) => {
+              const target = [
+                ...targets.querySelectorAll<SVGPathElement>(
+                  `[data-corridor~="amtrak-40751"][data-services~="${id}"]`
+                )
+              ].find((p) => {
+                const box = p.getBBox();
+                return x > box.x && x < box.x + box.width;
+              })!;
+              const path = painted.get(target.getAttribute("d"))!;
+              let lo = 0,
+                hi = path.getTotalLength();
+              const east = path.getPointAtLength(0).x < x;
+              for (let i = 0; i < 24; i++) {
+                const mid = (lo + hi) / 2;
+                if (path.getPointAtLength(mid).x < x === east) lo = mid;
+                else hi = mid;
+              }
+              return { id, y: path.getPointAtLength(lo).y, width: +path.getAttribute("stroke-width")! };
+            })
+            .sort((a, b) => a.y - b.y)
+        );
+      },
+      { ids, cuts }
+    );
+    expect(samples[0].map((s) => s.id)).toEqual(samples[1].map((s) => s.id));
+    for (const lanes of samples) {
+      for (const [i, next] of lanes.slice(1).entries()) {
+        const gap = next.y - lanes[i].y;
+        expect(gap).toBeGreaterThan((next.width + lanes[i].width) / 2);
+        expect(gap).toBeLessThan(5);
+      }
+    }
+  });
+}
+
+test("a service taking both arms of a Y shares one join between its neighbours", () => {
+  const data = fixture({
+    north: [
+      [0, 0],
+      [50, 0],
+      [100, -50]
+    ],
+    both: [
+      [0, 0],
+      [100, 0]
+    ],
+    south: [
+      [0, 0],
+      [100, 0]
+    ]
+  });
+  const diagram = art(data);
+  diagram.segments.push({
+    routes: ["both"],
+    path: [
+      [50, 0],
+      [100, -50]
+    ]
+  });
+  const edges = corridors(diagram);
+  const stem = orderLines(edges, data, 2700).find((e) => e.bands.length === 3)!;
+  expect(stem.bands.map((b) => b.ids[0])).toEqual(["north", "both", "south"]);
+  const { targets } = drawCorridors(edges, data, { center: [0, 0], scale: 2700, width: 500, height: 500 });
+  const endpoints = targets
+    .filter((t) => t.includes('data-route="both"'))
+    .map((t) => {
+      const points = t.match(/ d="([^"]+)"/)![1].match(/[\d.]+,[\d.]+/g)!;
+      return [points[0], points.at(-1)];
+    });
+  expect(endpoints).toHaveLength(3);
+  expect(endpoints[0].some((p) => endpoints.every((pair) => pair.includes(p)))).toBe(true);
+});

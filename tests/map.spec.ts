@@ -1,0 +1,189 @@
+import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+test.beforeEach(async ({ page }) => {
+  page.on("pageerror", (e) => console.log(e));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") console.log(msg.text());
+  });
+  await page.goto("/");
+  await expect(page.locator("#map[data-ready]>svg")).toBeVisible();
+});
+
+test("navigate, inspect rail systems and restore a filtered view", async ({ page }, info) => {
+  await page.screenshot({ path: info.outputPath("initial.png") });
+  const map = page.locator("#map");
+  const zoom = () => Number(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("s"));
+  const first = zoom();
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(zoom).toBeGreaterThan(first);
+  await page.getByRole("button", { name: "Fit full network" }).click();
+  await expect.poll(zoom).toBeLessThan(first);
+  await expect(map.locator("text").filter({ hasText: "Montauk" })).toBeVisible();
+  await page.getByRole("button", { name: "Hide Amtrak" }).click();
+  await expect(map.locator('[data-route^="amtrak"]:visible')).toHaveCount(0);
+  await page.getByRole("switch").click();
+  await expect(map.locator("text[data-st]:visible")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Show Amtrak" })).toBeVisible();
+  await page.getByRole("switch").click();
+  await page.getByRole("button", { name: "PATH", exact: true }).click();
+  await page.locator("#detail").getByText("Newark – World Trade Center", { exact: true }).click();
+  await expect(page.locator("#detail")).toContainText("Harrison");
+  await page.getByRole("button", { name: "Close details" }).click();
+  await page.keyboard.press("/");
+  await page.getByRole("combobox").fill("Penn Station");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#detail")).toContainText("Northeast Regional");
+  await expect(page.locator("#detail")).toContainText("Long Island Rail Road");
+  await expect(page.locator("#detail")).toContainText("NJ Transit");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#detail")).toBeHidden();
+});
+test("downloads self-contained vector and correctly encoded raster files", async ({ page }, info) => {
+  await page.getByRole("button", { name: "Fit full network" }).click();
+  await expect(page.locator("#map #coverage")).toHaveCount(1);
+  for (const ext of ["svg", "png", "jpeg", "jxl"]) {
+    await page.locator("#export").click();
+    await page.getByText("Current view", { exact: true }).click();
+    await page.getByRole("radio", { name: ext.toUpperCase() }).click();
+    if (ext !== "svg") await page.locator("select").selectOption("1");
+    const pending = page.waitForEvent("download", { timeout: 20000 });
+    await page.getByRole("button", { name: "Download " + ext.toUpperCase() }).click();
+    const dl = await pending;
+    expect(dl.suggestedFilename()).toBe("railmap-ny." + ext);
+    const path = info.outputPath("map." + ext);
+    await dl.saveAs(path);
+    const bytes = await readFile(path);
+    expect(bytes.length).toBeGreaterThan(10000);
+    if (ext === "svg") {
+      const svg = bytes.toString();
+      expect(svg).toContain("data:font/woff2;base64,");
+      expect(svg).toContain("Montauk");
+      expect(svg).not.toContain('id="targets"');
+      expect(
+        await page.evaluate(
+          (s) => !new DOMParser().parseFromString(s, "image/svg+xml").querySelector("parsererror"),
+          svg
+        )
+      ).toBe(true);
+    } else if (ext === "png") expect(bytes.subarray(0, 8).toString("hex")).toEqual("89504e470d0a1a0a");
+    else if (ext === "jpeg") expect(bytes.subarray(0, 2).toString("hex")).toEqual("ffd8");
+    else expect(bytes.subarray(0, 2).toString("hex")).toEqual("ff0a");
+  }
+});
+test.describe("mobile", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test("search, labels and station card", async ({ page }) => {
+    await expect(page.locator("#layerBody")).toBeHidden();
+    await page.locator("#searchMobile").click();
+    await page.getByRole("combobox").fill("Grand Central");
+    await page.getByRole("option").first().click();
+    await expect(page.locator("#detail h2")).toHaveText("Grand Central");
+    await expect(page.locator("#detail")).toContainText("Metro-North Railroad");
+    await page.getByRole("button", { name: "Close details" }).click();
+    await page.locator("#layers").click();
+    await page.locator("#labels").click();
+    await expect(page.locator("#map text[data-st]:visible")).toHaveCount(0);
+  });
+});
+
+test("map and network key are present without JavaScript", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    baseURL,
+    javaScriptEnabled: false,
+    viewport: { width: 1440, height: 900 }
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto("/");
+    await expect(page.locator("#map>svg")).toBeVisible();
+    await expect(page.locator("#map text").filter({ hasText: "Grand Central" })).toBeVisible();
+    await expect(page.locator("#networks .network")).toHaveCount(9);
+    await expect(page.locator("#loading")).toBeHidden();
+  } finally {
+    await context.close();
+  }
+});
+
+test("full-network maps download directly and geographic mode retains selection", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (req) => requests.push(req.url()));
+  for (const ext of ["svg", "png", "jpeg", "jxl"]) {
+    await page.locator("#export").click();
+    await page.getByRole("radio", { name: ext.toUpperCase() }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download " + ext.toUpperCase() }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("railmap-ny-schematic." + ext);
+    expect(await file.failure()).toBeNull();
+    const bytes = await readFile(await file.path());
+    const built = await readFile("dist/downloads/railmap-ny-schematic." + ext);
+    expect(bytes.equals(built)).toBe(true);
+  }
+  expect(requests.some((url) => url.endsWith(".wasm") || url.includes("jxl.worker-"))).toBe(false);
+  await page.keyboard.press("/");
+  await page.getByRole("combobox").fill("Grand Central");
+  await page.getByRole("option").first().click();
+  await page.locator("#geographic").click();
+  await expect(page.locator('#map svg[data-sheet^="ny-geographic"] #pin')).toHaveCount(1);
+  await expect(page.locator("#detail h2")).toHaveText("Grand Central");
+  await expect(page.locator("#scale")).toBeVisible();
+  await page.locator("#schematic").click();
+  await expect(page.locator('#map svg[data-sheet^="ny-schematic"] #pin')).toHaveCount(1);
+});
+
+test("the networks panel keeps its width and the interchange marker is horizontal", async ({ page }) => {
+  for (const width of [1440, 800, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const panel = page.locator("#panel");
+    const before = (await panel.boundingBox())!.width;
+    await page.locator("#layers").click();
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBe(before);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const marker = await page.locator("#legend .transfer").boundingBox();
+  expect(marker!.width).toBeGreaterThan(marker!.height);
+});
+
+test("full-network framing keeps the ends of rotated station labels visible", async ({ page }) => {
+  for (const [width, height] of [
+    [2560, 1600],
+    [1920, 1080],
+    [1366, 768],
+    [1024, 768],
+    [390, 844]
+  ]) {
+    await page.setViewportSize({ width, height });
+    if (width < 700 && (await page.locator("#layerBody").isVisible())) await page.locator("#layers").click();
+    await page.locator("#fit").click();
+    await page.waitForFunction(() => {
+      const scale = Number(new URLSearchParams(location.hash.slice(1)).get("s"));
+      const levels = [245, 390, 555, 700, 1030, 1650, 2700, 4400];
+      const nearest = levels.reduce((a, b) => (Math.abs(Math.log(a / scale)) < Math.abs(Math.log(b / scale)) ? a : b));
+      return document.querySelector("#map svg")?.getAttribute("data-sheet") === "ny-schematic-" + nearest;
+    });
+    await expect
+      .poll(
+        () =>
+          page.locator("#map").evaluate((el) => {
+            const map = el.getBoundingClientRect();
+            const tools = document.querySelector("#mapTools")!.getBoundingClientRect();
+            const names = [...el.querySelectorAll("text[data-st]")];
+            return names
+              .filter((n) => {
+                const b = n.getBoundingClientRect();
+                return (
+                  b.left < map.left ||
+                  b.right > map.right ||
+                  b.top < map.top ||
+                  b.bottom > map.bottom ||
+                  (b.right > tools.left && b.bottom > tools.top)
+                );
+              })
+              .map((n) => n.textContent);
+          }),
+        { message: "clipped stations at " + width }
+      )
+      .toEqual([]);
+  }
+});
