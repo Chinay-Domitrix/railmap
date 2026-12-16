@@ -22,15 +22,16 @@ pnpm preview
 `pnpm dev` runs a fresh build and starts the preview. Rebuild after editing the drawing or the data. To test a running
 instance, set `RAILMAP_URL` to its origin and run `pnpm test`.
 
-## Continuous integration
+## Code quality
 
-[GitHub Actions](https://github.com/Chinay-Domitrix/railmap/actions/workflows/ci.yml) checks pushes to `main`
-and pull requests. It runs Ruff and ty, regenerates the schematic from the checked-in station data, checks for
-drift, builds both projections and runs the Chromium tests. The workflow has read-only access and never deploys.
-Reproduce the same checks locally with the Python tools below, `pnpm run check:python`, `pnpm build` and `pnpm test`.
+Railmap uses [SonarQube Cloud automatic analysis](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis)
+through the GitHub integration. After importing the repository, keep Automatic Analysis enabled under
+Administration → Analysis Method. The integration reads [`.sonarcloud.properties`](.sonarcloud.properties)
+from the repository root. It analyzes the viewer and build scripts as source and classifies the Playwright
+specifications as tests. No scanner workflow or repository token is needed.
 
-`.sonarcloud.properties` defines the source and test scope for SonarQube Cloud automatic analysis. The GitHub
-integration runs separately from the build, so contributors do not need a Sonar token to run the tests.
+Run `pnpm run check:python`, `pnpm build` and `pnpm test` locally to check Python, compile the maps and exercise
+the browser. These checks also run before deployment. Automatic analysis does not execute the Playwright suite.
 
 ## Rendering and downloads
 
