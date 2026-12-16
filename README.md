@@ -9,8 +9,8 @@ connect across New York, New Jersey, and Connecticut, from the NYC Subway and PA
 
 ## Explore the map
 
-- Follow the G from Court Square to Church Avenue on the [schematic diagram](https://railmap.chinay.dev/#z=ny&view=schematic&line=subway-G)
-  or trace its [geographic route](https://railmap.chinay.dev/#z=ny&view=geographic&line=subway-G) through Queens and Brooklyn.
+- See how lines connect in the [schematic view](https://railmap.chinay.dev/#z=ny&view=schematic)
+  and where they run in the [geographic view](https://railmap.chinay.dev/#z=ny&view=geographic).
 - Select a station to see connections, or click a shared stretch of track to see which services use it.
 - Filter by network and copy the URL to share your view, including the selected station or line.
 - Download the full network or just the area on screen as SVG, PNG, lossless JPEG XL, or lossy JPEG.
