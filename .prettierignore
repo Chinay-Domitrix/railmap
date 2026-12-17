@@ -1,6 +1,8 @@
-# Preserve map data and generated snapshots in their source formats.
+# Preserve map data and generated snapshots, but format hand-written zone pages.
 /data/
-/public/zones/
+/public/zones/**/*
+!/public/zones/**/
+!/public/zones/**/*.html
 
 # Managed by pnpm or distributed verbatim.
 /pnpm-lock.yaml
