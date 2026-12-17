@@ -3,15 +3,16 @@
 
 // Capture each New York sheet at its native scale, including levels that
 // fall outside the desktop viewer's zoom range.
-// Usage after a build: pnpm inspect:maps [.local/<run name>]
+// Usage after a build: pnpm inspect:maps [.local/before | .local/after]
 import { mkdir, readFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 
 // Read only the build output and keep all captures within the local workspace.
 const source = "dist/zones";
-const output = process.argv[2] ?? ".local/inspection";
-if (!/^\.local\/[a-zA-Z0-9_-]+$/.test(output) || process.argv.length > 3) {
-  throw new Error("Expected one output folder such as .local/inspection");
+const runs = [".local/inspection", ".local/before", ".local/after", ".local/coverage"];
+const output = runs.find((folder) => folder === (process.argv[2] ?? runs[0]));
+if (!output || process.argv.length > 3) {
+  throw new Error("Expected one of " + runs.join(", "));
 }
 const index = JSON.parse(await readFile(source + "/ny-index.json", "utf8"));
 const font = await readFile("node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2");

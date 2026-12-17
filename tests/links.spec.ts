@@ -46,3 +46,14 @@ test("selecting an outside stripe lists the entire visible Hudson corridor", asy
   await expect(details).toContainText("6 nearby services");
   await expect(details).not.toContainText("Amtrak");
 });
+
+test("a forged zone link cannot request a different catalog", async ({ page }) => {
+  const catalogs: string[] = [];
+  await page.route("**/*.json", async (route) => {
+    catalogs.push(new URL(route.request().url()).pathname);
+    await route.fulfill({ status: 503, body: "Unavailable" });
+  });
+  await page.goto("/#z=../../unknown");
+  await expect(page.locator("#loading")).toHaveText("Could not load the map. Reload to retry.");
+  expect(catalogs).toEqual(["/zones/ny-index.json"]);
+});

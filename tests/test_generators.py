@@ -52,12 +52,36 @@ class MapTests(unittest.TestCase):
     def test_compile_all_schematic_stations_and_service_ends(self):
         expected = Path("public/zones/ny-diagram.json").read_text()
         with patch.object(Path, "write_text", autospec=True) as write:
-            runpy.run_path("scripts/diagram.py")
+            diagram = runpy.run_path("scripts/diagram.py")
         write.assert_called_once()
         self.assertEqual(json.loads(write.call_args.args[1]), json.loads(expected))
 
+        # A uniquely named interchange can serve as an alignment anchor for
+        # a through service. A second placement must agree with the first.
+        run = diagram["run"]
+        stop = diagram["by_name"]["Trenton"][0]
+        x, y = diagram["stations"][stop]["xy"]
+        run("subway-G", [x, y, x + 1, y], "Trenton|")
+        with self.assertRaises(AssertionError):
+            run("subway-G", [x + 1, y, x + 2, y], "Trenton|")
+
 
 class DownloadTests(unittest.TestCase):
+    def test_fetch_command_reuses_complete_archive_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = root / "data/raw"
+            raw.mkdir(parents=True)
+            for name in fetch.SOURCES:
+                with ZipFile(raw / f"{name}.zip", "w"):
+                    pass
+            with (
+                patch.object(Path, "resolve", return_value=root / "scripts/fetch.py"),
+                patch.object(fetch.subprocess, "run") as download,
+            ):
+                runpy.run_path("scripts/fetch.py", run_name="__main__")
+            download.assert_not_called()
+
     def test_cached_zip_survives_an_invalid_refresh(self):
         with (
             tempfile.TemporaryDirectory() as tmp,

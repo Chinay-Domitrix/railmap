@@ -237,6 +237,8 @@ test("full-network framing keeps the ends of rotated station labels visible", as
       );
       return document.querySelector("#map svg")?.getAttribute("data-sheet") === "ny-schematic-" + nearest;
     });
+    // An empty sheet would also have an empty list of clipped names.
+    await expect(page.locator("#map text[data-st]").first()).toBeVisible();
     await expect
       .poll(
         () =>

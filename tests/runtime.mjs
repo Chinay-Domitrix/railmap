@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
+import { spawnSync } from "node:child_process";
 import { encodeJxl } from "../src/jxl.ts";
 import vite from "../vite.config.ts";
 import playwright from "../playwright.config.ts";
@@ -16,6 +17,33 @@ import playwright from "../playwright.config.ts";
 test("local coverage builds use their own preview and preserve source locations", () => {
   assert.equal(vite.build.sourcemap, true);
   assert.equal(playwright.webServer.url, playwright.use.baseURL);
+});
+
+test("the inspection tool rejects paths outside its capture directories", () => {
+  for (const args of [["../unexpected"], [".local/before", "other"]]) {
+    const child = spawnSync(process.execPath, ["scripts/inspect.mjs", ...args], { encoding: "utf8" });
+    assert.notEqual(child.status, 0);
+    assert.match(child.stderr, /Expected one of/);
+  }
+});
+
+test("release configuration keeps source maps private and forwards relevant build warnings", async () => {
+  const saved = process.env.RAILMAP_COVERAGE;
+  delete process.env.RAILMAP_COVERAGE;
+  try {
+    const { default: release } = await import("../vite.config.ts?release");
+    assert.equal(release.build.sourcemap, false);
+    assert.notEqual(release.build.minify, false);
+    const warnings = [];
+    const warn = (warning) => warnings.push(warning.message);
+    const handle = release.build.rolldownOptions.onwarn;
+    handle({ code: "MODULE_LEVEL_DIRECTIVE", message: "use client" }, warn);
+    handle({ code: "MODULE_LEVEL_DIRECTIVE", message: "unexpected directive" }, warn);
+    handle({ code: "UNRESOLVED_IMPORT", message: "missing import" }, warn);
+    assert.deepEqual(warnings, ["unexpected directive", "missing import"]);
+  } finally {
+    process.env.RAILMAP_COVERAGE = saved;
+  }
 });
 
 test("invalid dimensions are rejected before the encoder allocates memory", async () => {
