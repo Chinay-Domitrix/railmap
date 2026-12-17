@@ -92,8 +92,7 @@ export class Cartography {
         }
       }
     }
-    const sea =
-      '<rect x="-100" y="-100" width="' + (w + 200) + '" height="' + (h + 200) + '" fill="' + water + '"/>';
+    const sea = '<rect x="-100" y="-100" width="' + (w + 200) + '" height="' + (h + 200) + '" fill="' + water + '"/>';
     const landscape = (rings: string[]) =>
       sea + '<path fill="' + land + '" fill-rule="evenodd" d="' + rings.join("") + '"/>';
     const geography = landscape(coast);
@@ -155,12 +154,7 @@ export class Cartography {
       const spacing = fs * 0.24;
       const len = textWidth(name, 640, fs) + spacing * name.length;
       const a = (angle * Math.PI) / 180;
-      const b = rect(
-        x,
-        y,
-        (Math.abs(Math.cos(a)) * len) / 2 + fs * 0.7,
-        (Math.abs(Math.sin(a)) * len) / 2 + fs * 0.65
-      );
+      const b = rect(x, y, (Math.abs(Math.cos(a)) * len) / 2 + fs * 0.7, (Math.abs(Math.sin(a)) * len) / 2 + fs * 0.65);
       if (!layout.clear(b)) return;
       layout.booked.add(b);
       locations.push(

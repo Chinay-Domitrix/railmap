@@ -35,9 +35,7 @@ def points(ring):
 
 # Avoid overlaying coarse land on the detailed counties. Otherwise it would
 # fill narrow channels that the county water polygons cut out below.
-coarse = g.union_all(
-    [geom for rec, geom in rows("county") if rec.GEOID not in codes]
-).intersection(region)
+coarse = g.union_all([geom for rec, geom in rows("county") if rec.GEOID not in codes]).intersection(region)
 counties = [geom for rec, geom in rows("counties") if rec.GEOID in codes]
 print("Detailed land", len(counties), flush=True)
 assert len(counties) == len(codes)
@@ -46,9 +44,7 @@ assert len(counties) == len(codes)
 water = []
 for code in codes:
     water += [
-        geo
-        for rec, geo in rows(code)
-        if rec.AWATER >= 90000 or rec.MTFCC in ("H3010", "H2053") and rec.AWATER > 25000
+        geo for rec, geo in rows(code) if rec.AWATER >= 90000 or rec.MTFCC in ("H3010", "H2053") and rec.AWATER > 25000
     ]
 print("Waterbodies", len(water), flush=True)
 land = g.union_all(counties).difference(g.union_all(water))
@@ -68,13 +64,8 @@ def render(tol, cutoff):
         if p.area < cutoff or p.geom_type != "Polygon":
             continue
         poly = p.simplify(tol)
-        result.append(
-            [points(poly.exterior)]
-            + [points(h) for h in poly.interiors if g.Polygon(h).area > cutoff]
-        )
+        result.append([points(poly.exterior)] + [points(h) for h in poly.interiors if g.Polygon(h).area > cutoff])
     return result
 
 
-(OUT / f"{zone}-coast.json").write_text(
-    json.dumps(render(0.00045, 0.000012), separators=(",", ":"))
-)
+(OUT / f"{zone}-coast.json").write_text(json.dumps(render(0.00045, 0.000012), separators=(",", ":")))

@@ -66,11 +66,7 @@ def run(services, coords, stops="", side="", color=None):
         if name.startswith("@"):
             i = by_code["subway-" + name[1:]]
         else:
-            candidates = [
-                i
-                for i in by_name[name]
-                if any(r in ids for r in rail["stations"][i]["routes"])
-            ]
+            candidates = [i for i in by_name[name] if any(r in ids for r in rail["stations"][i]["routes"])]
             if not candidates and len(by_name[name]) == 1:
                 candidates = by_name[name]
             assert len(candidates) == 1, (name, candidates, ids)
@@ -81,9 +77,7 @@ def run(services, coords, stops="", side="", color=None):
             stations[i] = {
                 "xy": xy,
                 "side": side,
-                "angle": 0
-                if len(coords) > 4
-                else (90 if coords[0] == coords[2] else 0),
+                "angle": 0 if len(coords) > 4 else (90 if coords[0] == coords[2] else 0),
             }
         elif not name.startswith("@"):
             assert stations[i]["xy"] == xy, (name, stations[i]["xy"], xy)
@@ -429,8 +423,7 @@ def amtrak(anchor, pts):
 west = " ".join(
     r["id"]
     for r in rail["routes"]
-    if r["network"] == "amtrak"
-    and r["id"] not in rail["stations"][by_name["Poughkeepsie"][0]]["routes"]
+    if r["network"] == "amtrak" and r["id"] not in rail["stations"][by_name["Poughkeepsie"][0]]["routes"]
 )
 run(
     west,
@@ -597,9 +590,7 @@ subway("4", [835, 337, 835, 440, 811, 464], "401:416")
 subway("6 6X", [912, 393, 912, 414, 865, 461, 811, 461], "601:619")
 subway("6 6X", [811, 461, 811, 464], "")
 subway("4 5 6 6X", [811, 464, 813, 466, 813, 601, 789, 625, 789, 658], "621:640")
-subway(
-    "4 5", [789, 658, 789, 669, 773, 685, 773, 696, 795, 718, 821, 718], "_ 418:423 _"
-)
+subway("4 5", [789, 658, 789, 669, 773, 685, 773, 696, 795, 718, 821, 718], "_ 418:423 _")
 subway(
     "5",
     [*platform("204"), 874, 417, 852, 439, 802, 439, 797, 444, 797, 450, 811, 464],
@@ -643,9 +634,7 @@ subway("N", [786, 818, 824, 818, 824, 866, 810, 880], "_ N02:N10 _")
 subway("W", [786, 818, 824, 818, 824, 866, *platform("N10")], "")
 subway("R", [786, 818, 764, 840, 764, 863], "_ R42:R45")
 # Split the Culver Line at F27, where the set of through services changes.
-subway(
-    "F FX", [796, 637, 819, 637, 836, 654, 836, 677, 804, 709, 804, 728], "_ F14:F18 _"
-)
+subway("F FX", [796, 637, 819, 637, 836, 654, 836, 677, 804, 709, 804, 728], "_ F14:F18 _")
 subway("G", [860, 543, 860, 605, 885, 630, 885, 670, 846, 709, 811, 709], "G22:G36 _")
 subway("G", [811, 709, 811, 721, 804, 728], "")
 subway("F FX G", [804, 728, 804, 748, 834, 778], "F20:F27")
@@ -771,9 +760,7 @@ for name, xy in [
     ("14th Street", [765, 611]),
     ("23rd Street", [773, 595]),
 ]:
-    stations[
-        next(i for i in by_name[name] if "path-BLU" in rail["stations"][i]["routes"])
-    ]["xy"] = xy
+    stations[next(i for i in by_name[name] if "path-BLU" in rail["stations"][i]["routes"])]["xy"] = xy
 for code, x, y in [
     ("R11", 819, 533),
     ("A57", 970, 684),
@@ -871,31 +858,18 @@ def validate_service(uid, route):
     station or an explicit out-of-zone continuation.
     Allow 0.05 diagram units for rounding interpolated positions.
     """
-    alignment = union_all(
-        [LineString(s["path"]) for s in segments if uid in s["routes"]]
-    )
-    served = [
-        Point(stations[i]["xy"])
-        for i, stop in enumerate(rail["stations"])
-        if uid in stop["routes"]
-    ]
+    alignment = union_all([LineString(s["path"]) for s in segments if uid in s["routes"]])
+    served = [Point(stations[i]["xy"]) for i, stop in enumerate(rail["stations"]) if uid in stop["routes"]]
     for point in served:
         assert point.distance(alignment) < 0.05, (uid, "off route", point)
 
     # Noding the union splits intersections and dissolves duplicate edges.
     # Count only degree-one ends, so a bend or a join cannot look like a stub.
-    degree = Counter(
-        vertex
-        for edge in get_parts(alignment)
-        for vertex in (edge.coords[0], edge.coords[-1])
-    )
+    degree = Counter(vertex for edge in get_parts(alignment) for vertex in (edge.coords[0], edge.coords[-1]))
     for vertex, count in degree.items():
         if count != 1:
             continue
-        if any(
-            vertex == tuple(stations[exit["boundary"]]["xy"])
-            for exit in route.get("continuations", [])
-        ):
+        if any(vertex == tuple(stations[exit["boundary"]]["xy"]) for exit in route.get("continuations", [])):
             continue
         assert min(p.distance(Point(vertex)) for p in served) < 0.05, (
             uid,
@@ -906,11 +880,7 @@ def validate_service(uid, route):
 
 def validate_diagram():
     """Reject missing platforms before looking up individual service paths."""
-    missing = [
-        (i, s["name"], s["codes"])
-        for i, s in enumerate(rail["stations"])
-        if i not in stations
-    ]
+    missing = [(i, s["name"], s["codes"]) for i, s in enumerate(rail["stations"]) if i not in stations]
     print(len(stations), "mapped.", len(missing), "missing.", missing[:35])
     assert not missing
     for uid, route in routes.items():
@@ -918,6 +888,4 @@ def validate_diagram():
 
 
 validate_diagram()
-(OUT / "ny-diagram.json").write_text(
-    json.dumps({"stations": stations, "segments": segments}, separators=(",", ":"))
-)
+(OUT / "ny-diagram.json").write_text(json.dumps({"stations": stations, "segments": segments}, separators=(",", ":")))

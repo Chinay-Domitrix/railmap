@@ -54,8 +54,7 @@ function compact(links: Link[], tolerance: number): Corridor[] {
       path.reverse();
     }
     const line = simplify(path, tolerance);
-    if (line.length > 2 || distance(line[0], line[1]) > 1e-9)
-      result.push({ path: line, services: edge.services });
+    if (line.length > 2 || distance(line[0], line[1]) > 1e-9) result.push({ path: line, services: edge.services });
   }
   return result;
 }
@@ -83,8 +82,7 @@ export function corridors(art: Art): Corridor[] {
       if (!axes.has(id))
         axes.set(id, {
           parts: [],
-          position: (s) =>
-            vertical ? [intercept / 1000, s / 1000] : [s / 1000, (s * slope + intercept) / 1000]
+          position: (s) => (vertical ? [intercept / 1000, s / 1000] : [s / 1000, (s * slope + intercept) / 1000])
         });
       const a = vertical ? y : x,
         b = vertical ? v : u;

@@ -43,8 +43,7 @@ type Lane = { band: Band; path: Path; start: Tip; end: Tip; shift: number };
 
 /** A centerline segment with stripe dimensions, kept for station placement after painting. */
 type Span = { a: XY; b: XY; span: number; bands: Band[]; pitch: number };
-const regionalNetwork = (network: string) =>
-  ["amtrak", "njt", "mnr", "lirr", "marc", "vre"].includes(network);
+const regionalNetwork = (network: string) => ["amtrak", "njt", "mnr", "lirr", "marc", "vre"].includes(network);
 const zOrder = [
   "subway",
   "light",
@@ -111,12 +110,8 @@ function weld(t: Tip, u: Tip | undefined, radius: number) {
     b = cross(delta, v) / det;
     if (Math.max(Math.abs(a), Math.abs(b)) > lead * 1.2) a = b = 0;
   }
-  const trimA = span
-    ? Math.min(t.room, Math.max(radius, span))
-    : Math.min(t.room, Math.max(lead * 0.5, a + lead));
-  const trimB = span
-    ? Math.min(u.room, Math.max(radius, span))
-    : Math.min(u.room, Math.max(lead * 0.5, b + lead));
+  const trimA = span ? Math.min(t.room, Math.max(radius, span)) : Math.min(t.room, Math.max(lead * 0.5, a + lead));
+  const trimB = span ? Math.min(u.room, Math.max(radius, span)) : Math.min(u.room, Math.max(lead * 0.5, b + lead));
   const start = add(p, v, trimA),
     end = add(q, w, trimB);
   const control = add(start, v, -Math.max(0, trimA - a) * 0.62);
@@ -333,8 +328,7 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
    */
   function platform(x: number, y: number, services: string[]) {
     let best = Infinity;
-    let match:
-      { wide: number; angle: number; dx: number; dy: number; span: number; regional: boolean } | undefined;
+    let match: { wide: number; angle: number; dx: number; dy: number; span: number; regional: boolean } | undefined;
     for (const { a, b, span, bands, pitch } of spans) {
       const v = sub(b, a),
         p: XY = [x, y],

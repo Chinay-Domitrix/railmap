@@ -9,9 +9,7 @@ from math import dist
 from shapely import LineString, Point
 
 
-def align(
-    paths: list[list[list[float]]], stations: list[list[float]]
-) -> list[list[list[float]]]:
+def align(paths: list[list[list[float]]], stations: list[list[float]]) -> list[list[list[float]]]:
     """Reinsert platform coordinates dropped by simplification or hub merging.
 
     The feeds can disagree by a platform length at a terminal. Replace the
@@ -47,9 +45,7 @@ def align(
         # vertex onto the line would move the return to the start of the trip.
         start, end = 0.0, line.length
         for first, vertex in [(True, path[0]), (False, path[-1])]:
-            distance, idx = min(
-                (p.distance(Point(vertex)), i) for i, p in enumerate(points)
-            )
+            distance, idx = min((p.distance(Point(vertex)), i) for i, p in enumerate(points))
             if distance > tolerance:
                 continue  # A through train may continue past the zone limit.
             measure = 0.0 if first else line.length
@@ -64,9 +60,7 @@ def align(
         for vertex in path:
             measure += dist(vertex, previous)
             previous = vertex
-            if start <= measure <= end and all(
-                abs(measure - at) >= gap for at, gap in gaps
-            ):
+            if start <= measure <= end and all(abs(measure - at) >= gap for at, gap in gaps):
                 vertices.append((measure, vertex))
         # Adjacent duplicates are redundant. A global set would remove a
         # later visit to the same platform on an airport loop.

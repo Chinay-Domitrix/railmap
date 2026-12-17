@@ -179,10 +179,7 @@ for (const zone of zones) {
         } as Controls;
         const html = readFileSync("dist/index.html", "utf8");
         const svg = mapped
-          .replace(
-            /viewBox="[^"]+"/,
-            `viewBox="${(cam.width - 1440) / 2 - 120} ${(cam.height - 828) / 2} 1440 828"`
-          )
+          .replace(/viewBox="[^"]+"/, `viewBox="${(cam.width - 1440) / 2 - 120} ${(cam.height - 828) / 2} 1440 828"`)
           .replace(/width="[^"]+" height="[^"]+"/, 'width="100%" height="100%"');
         const body = html
           .replace("<html ", `<html data-preview-zone="${zone.id}" data-preview-view="${type}" `)
@@ -206,10 +203,7 @@ for (const zone of zones) {
       // These are static vector images. Keep one named symbol per sheet so
       // the viewer can insert just the visible level, including in exports.
       const symbols = levels.map((level) => `<symbol id="level-${level}">${layers[level]}</symbol>`);
-      save(
-        `${zone.id}-${type}-line-${id}.svg`,
-        `<svg xmlns="http://www.w3.org/2000/svg">${symbols.join("")}</svg>`
-      );
+      save(`${zone.id}-${type}-line-${id}.svg`, `<svg xmlns="http://www.w3.org/2000/svg">${symbols.join("")}</svg>`);
     }
   }
   save(zone.id + "-index.json", JSON.stringify(index));

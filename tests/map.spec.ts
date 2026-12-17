@@ -349,9 +349,7 @@ test("full-network framing keeps the ends of rotated station labels visible", as
     await page.waitForFunction(() => {
       const scale = Number(new URLSearchParams(location.hash.slice(1)).get("s"));
       const levels = [245, 390, 555, 700, 1030, 1650, 2700, 4400];
-      const nearest = levels.reduce((a, b) =>
-        Math.abs(Math.log(a / scale)) < Math.abs(Math.log(b / scale)) ? a : b
-      );
+      const nearest = levels.reduce((a, b) => (Math.abs(Math.log(a / scale)) < Math.abs(Math.log(b / scale)) ? a : b));
       return document.querySelector("#map svg")?.getAttribute("data-sheet") === "ny-schematic-" + nearest;
     });
     // An empty sheet would also have an empty list of clipped names.

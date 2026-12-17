@@ -83,8 +83,7 @@ export class Diagram {
     const halfWidth = Math.min(width / 2 - 10, ((right - left) * scale) / 2 + Math.max(68, scale * 0.064));
     const halfHeight = Math.min(height / 2 - 10, ((bottom - top) * scale) / 2 + Math.max(62, scale * 0.04));
     const shape = `x="${cx - halfWidth}" y="${cy - halfHeight}" width="${halfWidth * 2}" height="${halfHeight * 2}" rx="${scale * 0.13}"`;
-    const paths = (polygons: string[], fill: string) =>
-      polygons.map((d) => `<path fill="${fill}" d="${d}"/>`).join("");
+    const paths = (polygons: string[], fill: string) => polygons.map((d) => `<path fill="${fill}" d="${d}"/>`).join("");
     // Keep the filter ID distinct from window.blur. The viewer removes
     // names that could shadow browser APIs when it sanitizes a sheet.
     const halo = scale < 2500 ? `<rect ${shape} fill="white" filter="url(#paperBlur)" opacity=".7"/>` : "";

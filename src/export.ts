@@ -82,11 +82,7 @@ export async function encode(ctx: Snapshot, format: Format, key: boolean, multip
     draw.drawImage(img, 0, 0, canvas.width, canvas.height);
     if (format === "jxl") return jxl(draw.getImageData(0, 0, canvas.width, canvas.height));
     return new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(Error("Could not create image"))),
-        "image/" + format,
-        quality / 100
-      )
+      canvas.toBlob((b) => (b ? resolve(b) : reject(Error("Could not create image"))), "image/" + format, quality / 100)
     );
   } finally {
     URL.revokeObjectURL(url);

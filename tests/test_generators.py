@@ -22,12 +22,8 @@ from scripts.stop_order import Trips, ordered_sections
 
 class ScheduleTests(unittest.TestCase):
     def test_branches_share_one_junction_and_ignore_singletons(self):
-        trips: Trips = Counter(
-            {("1", (0, 1, 2, 3)): 8, ("0", (4, 1, 0)): 3, ("1", (5,)): 9}
-        )
-        self.assertEqual(
-            ordered_sections("subway-A", trips, []), [[0, 1, 2, 3], [1, 4]]
-        )
+        trips: Trips = Counter({("1", (0, 1, 2, 3)): 8, ("0", (4, 1, 0)): 3, ("1", (5,)): 9})
+        self.assertEqual(ordered_sections("subway-A", trips, []), [[0, 1, 2, 3], [1, 4]])
 
     def test_loop_keeps_return_visit(self):
         trips: Trips = Counter({("1", (0, 1, 2, 0)): 1})
@@ -38,9 +34,7 @@ class ScheduleTests(unittest.TestCase):
         names = ["Woodside", "Forest Hills", "Kew Gardens", "Jamaica"]
         self.assertEqual(ordered_sections("lirr-1", east, names), [[0, 1, 2, 3]])
         both: Trips = Counter({("0", (0, 1)): 1, ("0", (1, 0)): 1})
-        self.assertEqual(
-            ordered_sections("amtrak-88", both, ["Trenton", "New Haven"]), [[0, 1]]
-        )
+        self.assertEqual(ordered_sections("amtrak-88", both, ["Trenton", "New Haven"]), [[0, 1]])
 
 
 class MapTests(unittest.TestCase):
@@ -85,9 +79,7 @@ class MapTests(unittest.TestCase):
         # major cross street. Use the distance between avenues as the unit.
         for hub, codes in [(penn, ["128", "A28"]), (central, ["631", "723", "901"])]:
             for code in codes:
-                self.assertLess(
-                    hub.distance(points["subway-" + code]), seventh.x - eighth.x, code
-                )
+                self.assertLess(hub.distance(points["subway-" + code]), seventh.x - eighth.x, code)
 
     def test_station_order_along_each_schematic_run(self):
         """A stop can be on the right track but on the wrong side of a neighbor."""
@@ -102,16 +94,10 @@ class MapTests(unittest.TestCase):
                     # A loop or out-and-back can visit a platform twice.
                     if len(set(route)) != len(route):
                         continue
-                    offsets = [
-                        track.project(stops[i])
-                        for i in route
-                        if track.distance(stops[i]) < 0.05
-                    ]
+                    offsets = [track.project(stops[i]) for i in route if track.distance(stops[i]) < 0.05]
                     if len(offsets) >= 3:
                         reverse = offsets[-1] < offsets[0]
-                        self.assertEqual(
-                            offsets, sorted(set(offsets), reverse=reverse), service
-                        )
+                        self.assertEqual(offsets, sorted(set(offsets), reverse=reverse), service)
 
     def test_platforms_replace_nearby_vertices_without_cutting_another_track(self):
         tracks = [[[0.0, 0.0], [0.1, 0.0], [0.2, 0.0]], [[0.0, 0.1], [0.2, 0.1]]]

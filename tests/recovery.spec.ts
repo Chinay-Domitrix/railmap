@@ -119,9 +119,7 @@ for (const parser of ["native", "fallback"] as const) {
       const probe = map.locator(`[data-caption="${marker}"]`);
       await probe.dispatchEvent("mouseover");
       await expect(
-        probe.locator(
-          "script, svg, foreignObject, [href], [style], [fill], [stroke], [filter], [mask], [clip-path]"
-        )
+        probe.locator("script, svg, foreignObject, [href], [style], [fill], [stroke], [filter], [mask], [clip-path]")
       ).toHaveCount(0);
       await expect(probe).not.toHaveAttribute("onmouseover");
     }

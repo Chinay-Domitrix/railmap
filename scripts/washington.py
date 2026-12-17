@@ -58,16 +58,11 @@ def coordinates(raw: Path, feeds: set[str], wanted: set[str]):
                 )
     # Metro repeats survey points in short reversals beside platforms.
     # These corridors have no loops, so retain only the first visit.
-    shapes = {
-        key: LineString(list(dict.fromkeys(xy for _, xy in sorted(points))))
-        for key, points in vertices.items()
-    }
+    shapes = {key: LineString(list(dict.fromkeys(xy for _, xy in sorted(points)))) for key, points in vertices.items()}
     return stops, shapes
 
 
-def trace(
-    line: LineString, anchors: list[list[float]], clearance: float = 0.00095
-) -> list[list[float]]:
+def trace(line: LineString, anchors: list[list[float]], clearance: float = 0.00095) -> list[list[float]]:
     """Clip a survey between successive platforms, even on a reversed trip.
 
     The station table supplies one location for a transfer complex. Trim a
@@ -86,9 +81,7 @@ def trace(
         if abs(a - b) > left + right:
             sign = 1 if a < b else -1
             part = substring(line, a + sign * left, b - sign * right)
-            result.extend(
-                [round(x, 6), round(y, 6)] for x, y in part.simplify(0.00012).coords
-            )
+            result.extend([round(x, 6), round(y, 6)] for x, y in part.simplify(0.00012).coords)
         result.append(anchors[i + 1])
     return result
 
@@ -122,10 +115,7 @@ def assign_services(routes, ids, stations: list[Station], calls, paths, segments
         for i in sorted({ids[c] for part in patterns for c in part}):
             stations[i]["routes"].append(route["id"])
         if "exits" in route:
-            route["continuations"] = [
-                {"boundary": ids[edge], "stop": ids[stop]}
-                for edge, stop in route.pop("exits")
-            ]
+            route["continuations"] = [{"boundary": ids[edge], "stop": ids[stop]} for edge, stop in route.pop("exits")]
         keys = [key.removeprefix("-") for run in runs for key in run.split()]
         route["paths"] = [paths[key] for key in keys]
         for key in keys:
@@ -142,19 +132,13 @@ def compile_zone(root: Path) -> None:
         rows = list(csv.DictReader(stream))
     ids = {row["code"]: i for i, row in enumerate(rows)}
     wanted = {shape for shape, _ in corridors.values() if isinstance(shape, str)}
-    stops, shapes = coordinates(
-        root / "data/raw", {key.split(":")[0] for key in wanted}, wanted
-    )
+    stops, shapes = coordinates(root / "data/raw", {key.split(":")[0] for key in wanted}, wanted)
     diagram = {}
     stations: list[Station] = []
     for i, row in enumerate(rows):
         # Dulles has no GTFS feed. Its airside platforms have literal coordinates.
         source = row["source"]
-        xy = (
-            stops[source]
-            if not source.startswith("@")
-            else list(map(float, source[1:].split(":")))
-        )
+        xy = stops[source] if not source.startswith("@") else list(map(float, source[1:].split(":")))
         stations.append({"name": row["name"], "xy": xy, "routes": []})
         diagram[i] = {
             "xy": [int(row["x"]), int(row["y"])],
@@ -176,10 +160,7 @@ def compile_zone(root: Path) -> None:
             paths[key] = trace(LineString(shape), anchors)
         segments[key] = {
             "routes": [],
-            "path": [
-                diagram[ids[t]]["xy"] if t in ids else list(map(int, t.split(",")))
-                for t in tokens
-            ],
+            "path": [diagram[ids[t]]["xy"] if t in ids else list(map(int, t.split(","))) for t in tokens],
         }
 
     assign_services(rail["routes"], ids, stations, calls, paths, segments)

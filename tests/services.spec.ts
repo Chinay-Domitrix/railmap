@@ -36,9 +36,7 @@ const crosstown = [
 ];
 
 function sections(id: string) {
-  return rail.routes
-    .find((r) => r.id === id)!
-    .stopSequences.map((seq) => seq.map((i) => rail.stations[i].name));
+  return rail.routes.find((r) => r.id === id)!.stopSequences.map((seq) => seq.map((i) => rail.stations[i].name));
 }
 
 test("ordered sections cover every service, keep branches separate and retain loop returns", () => {
@@ -129,10 +127,7 @@ for (const zone of ["ny", "dc"]) {
                   const [a, b] = other[i];
                   const dx = u - a,
                     dy = v - b;
-                  const fraction = Math.max(
-                    0,
-                    Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy))
-                  );
+                  const fraction = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy)));
                   return Math.hypot(a + fraction * dx - x, b + fraction * dy - y) < tolerance;
                 })
             );
@@ -177,8 +172,7 @@ for (const zone of ["ny", "dc"]) {
               for (const marker of markers) {
                 const id = Number(marker.dataset.st);
                 const point = new DOMPoint().matrixTransform(marker.transform.baseVal.consolidate()!.matrix);
-                if (!ids.includes(id) || !track.isPointInStroke(point))
-                  issues.push(`${level} detached marker ${id}`);
+                if (!ids.includes(id) || !track.isPointInStroke(point)) issues.push(`${level} detached marker ${id}`);
               }
             }
             return issues;
@@ -219,11 +213,7 @@ for (const width of [390, 1366]) {
           const box = label.getBoundingClientRect();
           if (
             [panel, modes].some(
-              (rect) =>
-                box.left < rect.right &&
-                box.right > rect.left &&
-                box.top < rect.bottom &&
-                box.bottom > rect.top
+              (rect) => box.left < rect.right && box.right > rect.left && box.top < rect.bottom && box.bottom > rect.top
             )
           )
             return "obstructed";

@@ -1,64 +1,63 @@
 # Maintaining Railmap
 
-The [local build](../README.md#run-locally) reads the snapshots in [public/zones](../public/zones).
-Refresh a snapshot when the underlying service or geographic data changes.
+The [local build](../README.md#run-locally) reads the snapshots in [public/zones](../public/zones). Refresh a snapshot
+when the underlying service or geographic data changes.
 
 ## New York data sources and coverage
 
-The December 16, 2026 snapshot covers commuter rail to its outer terminals and Amtrak as far as Trenton,
-Poughkeepsie, and New Haven. Lines represent passenger services. Each line can combine several stopping
-patterns, and a station complex can have multiple platform records.
+The December 16, 2026 snapshot covers commuter rail to its outer terminals and Amtrak as far as Trenton, Poughkeepsie,
+and New Haven. Lines represent passenger services. Each line can combine several stopping patterns, and a station
+complex can have multiple platform records.
 
-| Source | Use |
-| --- | --- |
-| [MTA](https://www.mta.info/developers) | NYC Subway, Staten Island Railway, Long Island Rail Road, and Metro-North |
-| [NJ Transit](https://www.njtransit.com/rail_data.zip) | Commuter rail and light rail |
-| [Amtrak](https://content.amtrak.com/content/gtfs/GTFS.zip) | Intercity services within the zone |
-| [PATH](https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/14843/PATHGTFS.zip) | PATH routes and stations |
-| [511NY archive](https://s3.amazonaws.com/datatools-511ny/public/Airtrain_JFK.zip) | JFK AirTrain |
-| © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) | Newark AirTrain stops |
-| [U.S. Census Bureau](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html) | County boundaries and water polygons for geographic shorelines |
+| Source                                                                                                      | Use                                                                       |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [MTA](https://www.mta.info/developers)                                                                      | NYC Subway, Staten Island Railway, Long Island Rail Road, and Metro-North |
+| [NJ Transit](https://www.njtransit.com/rail_data.zip)                                                       | Commuter rail and light rail                                              |
+| [Amtrak](https://content.amtrak.com/content/gtfs/GTFS.zip)                                                  | Intercity services within the zone                                        |
+| [PATH](https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/14843/PATHGTFS.zip)                | PATH routes and stations                                                  |
+| [511NY archive](https://s3.amazonaws.com/datatools-511ny/public/Airtrain_JFK.zip)                           | JFK AirTrain                                                              |
+| © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)                                     | Newark AirTrain stops                                                     |
+| [U.S. Census Bureau](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html) | County boundaries and water polygons for geographic shorelines            |
 
-The Meadowlands spur, Waterbury branch, and Newark AirTrain have approximate alignments. The JFK feed is
-archived. Verify airport stops against current operator information when refreshing the data.
+The Meadowlands spur, Waterbury branch, and Newark AirTrain have approximate alignments. The JFK feed is archived.
+Verify airport stops against current operator information when refreshing the data.
 
 ## Washington data sources and coverage
 
-The December 17, 2026 snapshot covers all six Metrorail lines, MARC and Virginia Railway Express to
-their outer terminals, Baltimore's two local rail systems, and the Dulles AeroTrain. Amtrak coverage
-extends to Perryville, Martinsburg, Culpeper, and Spotsylvania. A route combines its stopping patterns,
-so individual trains can skip stations. The Lorton Auto Train terminal and Lorton VRE station are separate.
+The December 17, 2026 snapshot covers all six Metrorail lines, MARC and Virginia Railway Express to their outer
+terminals, Baltimore's two local rail systems, and the Dulles AeroTrain. Amtrak coverage extends to Perryville,
+Martinsburg, Culpeper, and Spotsylvania. A route combines its stopping patterns, so individual trains can skip stations.
+The Lorton Auto Train terminal and Lorton VRE station are separate.
 
-| Source | Use |
-| --- | --- |
-| [WMATA](https://developer.wmata.com/) via [Mobility Database](https://mobilitydatabase.org/feeds/gtfs/mdb-1847) | Station locations and track geometry from the 2024 rail archive. Service patterns follow the [Metro system map](https://www.wmata.com/schedules/maps/). |
-| [Maryland Transit Administration](https://www.mta.maryland.gov/developer-resources) | MARC, including the [Brunswick–Camden through train](https://www.mta.maryland.gov/Brunswick-Camden), Metro SubwayLink, and Light RailLink |
-| [VRE schedules](https://www.vre.org/schedule/) and [feed](https://gtfs.vre.org/containercdngtfsupload/google_transit.zip) | Manassas and Fredericksburg lines |
-| [Amtrak](https://content.amtrak.com/content/gtfs/GTFS.zip) | Intercity stops, the Auto Train approach, and the route to Culpeper. Trains on MARC or VRE tracks use the corresponding commuter rail geometry. |
-| [Metropolitan Washington Airports Authority](https://www.flydulles.com/travel-information/services-amenities/aerotrain-washington-dulles-international-airport) | Approximate AeroTrain alignment and airside stops |
-| [U.S. Census Bureau](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html) | County and water polygons |
+| Source                                                                                                                                                          | Use                                                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [WMATA](https://developer.wmata.com/) via [Mobility Database](https://mobilitydatabase.org/feeds/gtfs/mdb-1847)                                                 | Station locations and track geometry from the 2024 rail archive. Service patterns follow the [Metro system map](https://www.wmata.com/schedules/maps/). |
+| [Maryland Transit Administration](https://www.mta.maryland.gov/developer-resources)                                                                             | MARC, including the [Brunswick–Camden through train](https://www.mta.maryland.gov/Brunswick-Camden), Metro SubwayLink, and Light RailLink               |
+| [VRE schedules](https://www.vre.org/schedule/) and [feed](https://gtfs.vre.org/containercdngtfsupload/google_transit.zip)                                       | Manassas and Fredericksburg lines                                                                                                                       |
+| [Amtrak](https://content.amtrak.com/content/gtfs/GTFS.zip)                                                                                                      | Intercity stops, the Auto Train approach, and the route to Culpeper. Trains on MARC or VRE tracks use the corresponding commuter rail geometry.         |
+| [Metropolitan Washington Airports Authority](https://www.flydulles.com/travel-information/services-amenities/aerotrain-washington-dulles-international-airport) | Approximate AeroTrain alignment and airside stops                                                                                                       |
+| [U.S. Census Bureau](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html)                                                     | County and water polygons                                                                                                                               |
 
 ## Python setup
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run these commands from the
-repository root. uv selects Python 3.11 or later and creates a project environment in `.venv`.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run these commands from the repository root.
+uv selects Python 3.11 or later and creates a project environment in `.venv`.
 
 ```sh
 uv sync --locked
 pnpm run check:python
 ```
 
-`uv sync --locked` installs the versions recorded in [uv.lock](../uv.lock) and removes unrelated
-packages from the project environment. `uv run --locked` selects that environment automatically and
-fails if the lockfile needs updating. To run either check independently, use `uv run --locked ruff check`
-or `uv run --locked ty check`.
+`uv sync --locked` installs the versions recorded in [uv.lock](../uv.lock) and removes unrelated packages from the
+project environment. `uv run --locked` selects that environment automatically and fails if the lockfile needs updating.
+To run either check independently, use `uv run --locked ruff check` or `uv run --locked ty check`.
 
 ## Refresh the Washington data
 
-The [corridor plan](cartography.md#washington-corridor-plan) specifies which scheduled services and
-stop patterns appear on the map. The importer reads coordinates and traces from the cached GTFS feeds.
-Check the plan against operator schedules when updating a snapshot. Shape and platform IDs can change
-between releases. The Metro archive supplies geometry only.
+The [corridor plan](cartography.md#washington-corridor-plan) specifies which scheduled services and stop patterns appear
+on the map. The importer reads coordinates and traces from the cached GTFS feeds. Check the plan against operator
+schedules when updating a snapshot. Shape and platform IDs can change between releases. The Metro archive supplies
+geometry only.
 
 ```sh
 uv run --locked python scripts/fetch.py --dc --refresh
@@ -68,16 +67,15 @@ pnpm build
 pnpm test
 ```
 
-Omit `--refresh` to reuse cached archives. Both regions share the Amtrak and national county files.
-Review the changes in `public/zones/dc-*.json` and update the snapshot date in
-[services.json](../data/dc/services.json) when the service review is complete.
+Omit `--refresh` to reuse cached archives. Both regions share the Amtrak and national county files. Review the changes
+in `public/zones/dc-*.json` and update the snapshot date in [services.json](../data/dc/services.json) when the service
+review is complete.
 
 ## Refresh the New York data
 
-Install `curl` and run the following from the repository root.
-The first command replaces cached archives in `data/raw/`. Omit `--refresh` to reuse existing archives
-and fetch only missing ones. The remaining scripts rewrite the shoreline, rail catalog, and schematic
-in `public/zones/`.
+Install `curl` and run the following from the repository root. The first command replaces cached archives in
+`data/raw/`. Omit `--refresh` to reuse existing archives and fetch only missing ones. The remaining scripts rewrite the
+shoreline, rail catalog, and schematic in `public/zones/`.
 
 ```sh
 uv run --locked python scripts/fetch.py --refresh
@@ -88,93 +86,87 @@ uv run --locked python scripts/diagram.py
 
 Review the generated changes before publishing.
 
-- Compare operator IDs, station indices, and route membership with the preceding snapshot. Saved links
-  identify a station by its index.
-- Review the [stop ordering rules](../scripts/stop_order.py) when timetables change. LIRR express trips
-  use physical station order to resolve ties. Northeast Regional trips use station order to determine
-  direction. JFK AirTrain and Hudson–Bergen Light Rail retain complete trips to represent loops and turnbacks.
-- Assign new or moved stops in [the diagram generator](../scripts/diagram.py) and rerun it. The generator
-  validates segment angles, station positions, and route endpoints.
-- Update the snapshot date above, [in-app source notes](../public/zones/ny-sources.html), and temporary
-  service annotations. Run the [visual checks](cartography.md#inspecting-a-build) and inspect the downloads.
+- Compare operator IDs, station indices, and route membership with the preceding snapshot. Saved links identify a
+  station by its index.
+- Review the [stop ordering rules](../scripts/stop_order.py) when timetables change. LIRR express trips use physical
+  station order to resolve ties. Northeast Regional trips use station order to determine direction. JFK AirTrain and
+  Hudson–Bergen Light Rail retain complete trips to represent loops and turnbacks.
+- Assign new or moved stops in [the diagram generator](../scripts/diagram.py) and rerun it. The generator validates
+  segment angles, station positions, and route endpoints.
+- Update the snapshot date above, [in-app source notes](../public/zones/ny-sources.html), and temporary service
+  annotations. Run the [visual checks](cartography.md#inspecting-a-build) and inspect the downloads.
 
 ## Dependency review
 
-[Dependabot](../.github/dependabot.yml) combines scheduled pnpm, uv and GitHub Actions updates in one
-weekly pull request. [A push to `main` that changes a dependency file](../.github/workflows/dependency-updates.yml)
-also requests the same batch. GitHub runs one resolver per ecosystem and combines the proposed changes
-in the `railmap` group. Editing the Dependabot configuration triggers a native refresh. Security updates
-can arrive separately between scheduled checks.
+[Dependabot](../.github/dependabot.yml) combines scheduled pnpm, uv and GitHub Actions updates in one weekly pull
+request. [A push to `main` that changes a dependency file](../.github/workflows/dependency-updates.yml) also requests
+the same batch. GitHub runs one resolver per ecosystem and combines the proposed changes in the `railmap` group. Editing
+the Dependabot configuration triggers a native refresh. Security updates can arrive separately between scheduled checks.
 
-Review breaking changes, check that workflow actions retain full commit pins, and verify both lockfiles
-install in frozen or locked mode.
+Review breaking changes, check that workflow actions retain full commit pins, and verify both lockfiles install in
+frozen or locked mode.
 
-Use `pnpm list --depth Infinity` to review the resolved packages and `pnpm why <package>` to trace
-which dependency brings one in. Check registry deprecations, upstream support and release activity,
-and adoption before adding or upgrading a package. Review the [JPEG XL encoder](../vendor/libjxl/README.md)
-separately from the package registries.
+Use `pnpm list --depth Infinity` to review the resolved packages and `pnpm why <package>` to trace which dependency
+brings one in. Check registry deprecations, upstream support and release activity, and adoption before adding or
+upgrading a package. Review the [JPEG XL encoder](../vendor/libjxl/README.md) separately from the package registries.
 
-[pyproject.toml](../pyproject.toml) declares the map generators' dependencies and the `dev` group
-for Ruff, ty and coverage.py. Use `uv tree --locked` to inspect the dependency tree and `uv audit --locked` to
-check for known vulnerabilities. To update a single package, run `uv lock --upgrade-package <name>`.
-Review the changes to the resolved versions and SHA-256 hashes in `uv.lock`, then repeat the
-[Python setup](#python-setup) checks.
+[pyproject.toml](../pyproject.toml) declares the map generators' dependencies and the `dev` group for Ruff, ty and
+coverage.py. Use `uv tree --locked` to inspect the dependency tree and `uv audit --locked` to check for known
+vulnerabilities. To update a single package, run `uv lock --upgrade-package <name>`. Review the changes to the resolved
+versions and SHA-256 hashes in `uv.lock`, then repeat the [Python setup](#python-setup) checks.
 
 Run `pnpm install --frozen-lockfile` and `pnpm audit` after a lockfile change. The
-[pnpm settings](../pnpm-workspace.yaml) limit install scripts, enforce a one-day release delay,
-block non-registry transitive sources, and reject downgrades in publisher trust.
+[pnpm settings](../pnpm-workspace.yaml) limit install scripts, enforce a one-day release delay, block non-registry
+transitive sources, and reject downgrades in publisher trust.
 
-Wrangler loads the Cloudflare SDK's web runtime. Its pinned SDK also imports a fallback for older
-Node versions that pulls in an archived DOMException polyfill. The [SDK patch](../patches/cloudflare@5.2.0.patch)
-selects the web runtime for both module formats. The matching pnpm overrides omit the unused polyfills.
-When upgrading Wrangler, check whether the patch and overrides can be removed together, then run
-`pnpm exec wrangler deploy --dry-run` against a fresh build.
+Wrangler loads the Cloudflare SDK's web runtime. Its pinned SDK also imports a fallback for older Node versions that
+pulls in an archived DOMException polyfill. The [SDK patch](../patches/cloudflare@5.2.0.patch) selects the web runtime
+for both module formats. The matching pnpm overrides omit the unused polyfills. When upgrading Wrangler, check whether
+the patch and overrides can be removed together, then run `pnpm exec wrangler deploy --dry-run` against a fresh build.
 
 ## Coverage and SonarQube Cloud
 
-Run `pnpm run coverage` with Chromium and the locked Python environment installed. This builds the maps,
-captures every sheet level, runs the test suites and writes `coverage/lcov.info` and `coverage/python.xml`.
-The browser and Node report V8 execution ranges. [The reporter](../tests/report.mjs) merges them and maps
-the bundles back to source files. The [test builds](../tests/scenarios.mjs) in `.generated/` exercise
-the compiler with small inputs and the browser with an extra zone. They never enter `dist/`.
-Python uses coverage.py with branch measurement. Run a normal
-`pnpm build` before serving a release so that the browser bundles are minified and contain no source maps.
+Run `pnpm run coverage` with Chromium and the locked Python environment installed. This builds the maps, captures every
+sheet level, runs the test suites and writes `coverage/lcov.info` and `coverage/python.xml`. The browser and Node report
+V8 execution ranges. [The reporter](../tests/report.mjs) merges them and maps the bundles back to source files. The
+[test builds](../tests/scenarios.mjs) in `.generated/` exercise the compiler with small inputs and the browser with an
+extra zone. They never enter `dist/`. Python uses coverage.py with branch measurement. Run a normal `pnpm build` before
+serving a release so that the browser bundles are minified and contain no source maps.
 
-[GitHub Actions](../.github/workflows/quality.yml) runs tests and checks line and branch coverage on
-pull requests. The coverage check requires every source file and rejects any missed line or branch.
-Report generation runs independently of that threshold so a failing check still produces diagnostics.
+[GitHub Actions](../.github/workflows/quality.yml) runs tests and checks line and branch coverage on pull requests. The
+coverage check requires every source file and rejects any missed line or branch. Report generation runs independently of
+that threshold so a failing check still produces diagnostics.
 
 On `main`, a separate job uploads both reports to
-[SonarQube Cloud](https://sonarcloud.io/project/overview?id=Chinay-Domitrix_railmap).
-Once Sonar has processed the commit and both checks have finished, the workflow deletes that run's
-two coverage artifacts, even if a threshold failed. Pull request reports and reports from interrupted
-uploads expire after one day. To regenerate deleted reports, rerun all jobs.
-[Scanner settings](../sonar-project.properties) define the project, source roots and report locations.
-Leave automatic analysis disabled under **Administration → Analysis Method** to avoid competing scans.
-The scanner reads `SONAR_TOKEN` from the GitHub environment `sonar`, restricted to the `main` branch.
-To rotate the token, replace that environment secret, confirm a successful upload, then revoke the old token.
+[SonarQube Cloud](https://sonarcloud.io/project/overview?id=Chinay-Domitrix_railmap). Once Sonar has processed the
+commit and both checks have finished, the workflow deletes that run's two coverage artifacts, even if a threshold
+failed. Pull request reports and reports from interrupted uploads expire after one day. To regenerate deleted reports,
+rerun all jobs. [Scanner settings](../sonar-project.properties) define the project, source roots and report locations.
+Leave automatic analysis disabled under **Administration → Analysis Method** to avoid competing scans. The scanner reads
+`SONAR_TOKEN` from the GitHub environment `sonar`, restricted to the `main` branch. To rotate the token, replace that
+environment secret, confirm a successful upload, then revoke the old token.
 
-The Free plan uses the built-in Sonar way gate. The [Sonar policy check](../tests/quality.py)
-verifies the analysis revision and applies these stricter limits to both new and overall code.
+The Free plan uses the built-in Sonar way gate. The [Sonar policy check](../tests/quality.py) verifies the analysis
+revision and applies these stricter limits to both new and overall code.
 
-| Measure | Required result |
-| --- | --- |
-| Overall and condition coverage | 100% with no uncovered lines or conditions |
-| Duplication | 0% with no duplicated lines |
-| Security, reliability and maintainability | A in each category |
-| Open issues | 0 |
+| Measure                                   | Required result                            |
+| ----------------------------------------- | ------------------------------------------ |
+| Overall and condition coverage            | 100% with no uncovered lines or conditions |
+| Duplication                               | 0% with no duplicated lines                |
+| Security, reliability and maintainability | A in each category                         |
+| Open issues                               | 0                                          |
 
-The check reads raw counts alongside percentages so rounding cannot hide a miss. Changes with no new
-executable lines have no new coverage percentage. To check the latest analysis from its exact commit, run
+The check reads raw counts alongside percentages so rounding cannot hide a miss. Changes with no new executable lines
+have no new coverage percentage. To check the latest analysis from its exact commit, run
 `GITHUB_SHA=$(git rev-parse HEAD) uv run --locked python tests/quality.py sonar`.
 
 ## Publish to Cloudflare
 
 [wrangler.jsonc](../wrangler.jsonc) configures the Worker to serve `dist/` at `railmap.chinay.dev`.
 
-Authenticate Wrangler with access to the Cloudflare account that owns the domain. If you have multiple
-accounts, set `CLOUDFLARE_ACCOUNT_ID` in the ignored `.env` file. After a build, check the package with
+Authenticate Wrangler with access to the Cloudflare account that owns the domain. If you have multiple accounts, set
+`CLOUDFLARE_ACCOUNT_ID` in the ignored `.env` file. After a build, check the package with
 `pnpm exec wrangler deploy --dry-run`.
 
-With [uv installed](#python-setup), run `pnpm run deploy`. The command runs the locked versions of
-Ruff and ty, builds the maps, and runs Playwright. Wrangler publishes only after all checks pass.
+With [uv installed](#python-setup), run `pnpm run deploy`. The command runs the locked versions of Ruff and ty, builds
+the maps, and runs Playwright. Wrangler publishes only after all checks pass.

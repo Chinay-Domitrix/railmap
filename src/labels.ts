@@ -136,9 +136,7 @@ function* positions(stop: LabelRequest, choices: Lettering[]) {
           if (!direction) continue;
           const tilted = direction === "up" || direction === "down";
           if (tilted && (text.lines.length > 1 || extra)) continue;
-          const position = tilted
-            ? diagonal(stop, text, direction === "up")
-            : horizontal(stop, text, direction, extra);
+          const position = tilted ? diagonal(stop, text, direction === "up") : horizontal(stop, text, direction, extra);
           yield { text, position };
         }
       if (extra >= 4) for (const position of around(stop, text, extra)) yield { text, position };

@@ -71,10 +71,7 @@ function fitBands(services: string[], data: ZoneData, scale: number, capacity: n
  * half-strokes. The same dimensions drive lane offsets and platform lengths.
  */
 export function lineDimensions(bands: Band[], scale: number, schematic: boolean, print: boolean) {
-  const factor = Math.max(
-    0.62,
-    Math.min(schematic ? 1.32 : 1.22, Math.sqrt(scale / (schematic ? 1000 : 1150)))
-  );
+  const factor = Math.max(0.62, Math.min(schematic ? 1.32 : 1.22, Math.sqrt(scale / (schematic ? 1000 : 1150))));
   const subway = bands.every((band) => band.network === "subway");
   const light = bands.every((band) => ["light", "air", "sir"].includes(band.network));
   if (print && bands.length > 1) {

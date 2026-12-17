@@ -12,9 +12,9 @@ import type { Rail, ZoneData } from "../src/geo";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const catalog: Catalog = JSON.parse(read("dist/zones/ny-index.json"));
-const inter = readFileSync(
-  "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"
-).toString("base64");
+const inter = readFileSync("node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2").toString(
+  "base64"
+);
 
 /**
  * The last map is tens of thousands of pixels wide. Repaint only the obstacles
@@ -175,8 +175,7 @@ for (const zone of ["ny", "dc"]) {
                 ctx.lineWidth = line.width + box.width;
                 const half = (box.height - box.width) / 2;
                 for (let j = -half; j <= half + 0.001; j += 0.5) {
-                  if (ctx.isPointInStroke(line.ink, matrix.e + matrix.c * j, matrix.f + matrix.d * j))
-                    return true;
+                  if (ctx.isPointInStroke(line.ink, matrix.e + matrix.c * j, matrix.f + matrix.d * j)) return true;
                 }
                 return false;
               });
@@ -206,37 +205,32 @@ for (const zone of ["ny", "dc"]) {
         expect(result.narrowest).toBeGreaterThanOrEqual(3);
         expect(result.services).toEqual(edges.flatMap((e) => e.services).sort());
         expect(result.markers).toEqual(source.stations.map((_, i) => i));
-        expect(result.labels).toEqual(
-          source.stations.map((s, i) => [i, catalog.labels.labels[s.name] || s.name])
-        );
+        expect(result.labels).toEqual(source.stations.map((s, i) => [i, catalog.labels.labels[s.name] || s.name]));
       }
     );
 
-    test(
-      zone + " " + mode + " names clear markers, text and painted tracks on every sheet",
-      async ({ page }) => {
-        const projection = catalog[mode]!;
-        await page.setContent(
-          `<style>@font-face{font-family:Inter;src:url(data:font/woff2;base64,${inter});font-weight:100 900}body{margin:0}svg{display:block}</style><main></main>`
-        );
-        await page.evaluate(() => document.fonts.load("570 12px Inter").then(() => true));
-        for (const level of projection.levels) {
-          const file = zone + "-" + mode + "-" + level;
-          const markup = read("dist/zones/" + file + ".svg");
-          expect(markup, file).not.toMatch(/<use\b|\bhref=/i);
-          const audit = await page.evaluate(inspectSheet, markup);
-          expect(audit.railCount, file).toBe(audit.targets);
-          expect(audit.services, file).toEqual(projection.rail.routes.map((route) => route.id).sort());
-          expect(audit.narrowest, file).toBeGreaterThanOrEqual(2.5);
-          expect(audit.count, file).toBeGreaterThan(25);
-          expect.soft(audit.collisions, file).toEqual([]);
-          if (mode === "schematic") {
-            expect(audit.leaked, file).toBe(false);
-            for (const error of audit.imbalance!) expect(Math.abs(error), file).toBeLessThan(0.01);
-          }
+    test(zone + " " + mode + " names clear markers, text and painted tracks on every sheet", async ({ page }) => {
+      const projection = catalog[mode]!;
+      await page.setContent(
+        `<style>@font-face{font-family:Inter;src:url(data:font/woff2;base64,${inter});font-weight:100 900}body{margin:0}svg{display:block}</style><main></main>`
+      );
+      await page.evaluate(() => document.fonts.load("570 12px Inter").then(() => true));
+      for (const level of projection.levels) {
+        const file = zone + "-" + mode + "-" + level;
+        const markup = read("dist/zones/" + file + ".svg");
+        expect(markup, file).not.toMatch(/<use\b|\bhref=/i);
+        const audit = await page.evaluate(inspectSheet, markup);
+        expect(audit.railCount, file).toBe(audit.targets);
+        expect(audit.services, file).toEqual(projection.rail.routes.map((route) => route.id).sort());
+        expect(audit.narrowest, file).toBeGreaterThanOrEqual(2.5);
+        expect(audit.count, file).toBeGreaterThan(25);
+        expect.soft(audit.collisions, file).toEqual([]);
+        if (mode === "schematic") {
+          expect(audit.leaked, file).toBe(false);
+          for (const error of audit.imbalance!) expect(Math.abs(error), file).toBeLessThan(0.01);
         }
       }
-    );
+    });
   }
 }
 
@@ -446,9 +440,7 @@ test("geographic zoom has room beyond Fit and remembers both frames across rotat
             zone.x + zone.width <= view.x + view.width &&
             zone.y + zone.height <= view.y + view.height;
           return (
-            inside &&
-            size > 0.68 &&
-            Math.abs(view.width / view.height - svg.clientWidth / svg.clientHeight) < 0.001
+            inside && size > 0.68 && Math.abs(view.width / view.height - svg.clientWidth / svg.clientHeight) < 0.001
           );
         })
       )

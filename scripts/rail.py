@@ -139,9 +139,7 @@ def place(name, xy, line, code=None):
             if code:
                 old.setdefault("codes", set()).add(code)
             return
-    stations.setdefault(name, []).append(
-        {"name": name, "xy": xy, "routes": {line}, "codes": {code} if code else set()}
-    )
+    stations.setdefault(name, []).append({"name": name, "xy": xy, "routes": {line}, "codes": {code} if code else set()})
 
 
 def simplify(lines):
@@ -159,9 +157,7 @@ def simplify(lines):
         if seen and len(keys - seen) < max(2, len(keys) * 0.025):
             continue
         seen |= keys
-        result.append(
-            [[round(x, 5), round(y, 5)] for x, y in line.simplify(0.00018).coords]
-        )
+        result.append([[round(x, 5), round(y, 5)] for x, y in line.simplify(0.00018).coords])
     return result
 
 
@@ -194,9 +190,7 @@ def read_feed(key):
 
     def read(table):
         """Stream one table, accepting archives with a UTF-8 byte order mark."""
-        yield from csv.DictReader(
-            io.TextIOWrapper(z.open(table + ".txt"), encoding="utf-8-sig")
-        )
+        yield from csv.DictReader(io.TextIOWrapper(z.open(table + ".txt"), encoding="utf-8-sig"))
 
     # Map raw route IDs to public service IDs before reading trips. This
     # also consolidates NJ Transit variants and separates light rail layers.
@@ -298,11 +292,7 @@ def read_feed(key):
                     float(r["shape_pt_lat"]),
                 )
             )
-    track = {
-        sid: g.LineString([(x, y) for _, x, y in sorted(pts)])
-        for sid, pts in points.items()
-        if len(pts) > 1
-    }
+    track = {sid: g.LineString([(x, y) for _, x, y in sorted(pts)]) for sid, pts in points.items() if len(pts) > 1}
     for uid, ids in valid.items():
         candidates = []
         for sid in ids:
@@ -310,9 +300,7 @@ def read_feed(key):
                 continue
             line = track[sid]
             if key == "amtrak":
-                anchors = set.union(
-                    *(served[t] for t in served if trips[t][:2] == (uid, sid))
-                )
+                anchors = set.union(*(served[t] for t in served if trips[t][:2] == (uid, sid)))
                 line = clip_amtrak(line, anchors, stops)
                 if line is None:
                     continue
@@ -448,9 +436,7 @@ routes["amtrak-40751"]["continuations"] = [
         "stop": names.index("Metropark"),
     }
 ]
-routes["amtrak-40751"]["note"] = (
-    "Acela continues south beyond the map. It passes through Trenton without stopping."
-)
+routes["amtrak-40751"]["note"] = "Acela continues south beyond the map. It passes through Trenton without stopping."
 
 data = {
     "date": date.today().isoformat(),
@@ -466,7 +452,5 @@ data = {
         if shapes[k]
     ],
 }
-(OUT / "ny-rail.json").write_text(
-    json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-)
+(OUT / "ny-rail.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 print(len(result), "stations", len(data["routes"]), "routes")

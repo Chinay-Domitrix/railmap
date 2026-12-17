@@ -179,8 +179,7 @@ export function orderLines(edges: Corridor[], data: ZoneData, scale: number, pri
         slot = 0;
       for (let j = 0; j <= stack.length; j++) {
         let cost = 0;
-        for (const [k, other] of stack.entries())
-          cost += Math.max(0, votes.get(band)!.get(other)! * (k < j ? -1 : 1));
+        for (const [k, other] of stack.entries()) cost += Math.max(0, votes.get(band)!.get(other)! * (k < j ? -1 : 1));
         if (cost <= best) {
           best = cost;
           slot = j;

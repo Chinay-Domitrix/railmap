@@ -3,6 +3,7 @@
 /public/zones/**/*
 !/public/zones/**/
 !/public/zones/**/*.html
+!/public/zones/**/index.json
 
 # Managed by pnpm or distributed verbatim.
 /pnpm-lock.yaml

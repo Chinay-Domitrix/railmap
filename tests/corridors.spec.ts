@@ -179,9 +179,7 @@ test("Queens shares one LIRR alignment through Hunterspoint and one fork toward 
   // Two offset survey junctions used to leave three extra sides of a
   // triangle here. Exactly two LIRR runs should meet where Amtrak diverges.
   const [x, y] = project([-73.91001, 40.75159]);
-  const fork = edges.filter(({ path }) =>
-    [path[0], path.at(-1)!].some(([u, v]) => Math.hypot(x - u, y - v) < 0.002)
-  );
+  const fork = edges.filter(({ path }) => [path[0], path.at(-1)!].some(([u, v]) => Math.hypot(x - u, y - v) < 0.002));
   expect(fork).toHaveLength(2);
   for (const edge of fork) expect(edge.services.filter((id) => id.startsWith("lirr-"))).toEqual(branches);
 });
@@ -190,9 +188,7 @@ test("the PATH platform on a shared regional corridor remains visible", () => {
   const { geographic } = JSON.parse(readFileSync("dist/zones/ny-index.json", "utf8")) as {
     geographic: { rail: Rail };
   };
-  const harrison = geographic.rail.stations.findIndex(
-    (s) => s.name === "Harrison" && s.routes.includes("path-RED")
-  );
+  const harrison = geographic.rail.stations.findIndex((s) => s.name === "Harrison" && s.routes.includes("path-RED"));
   const svg = readFileSync("dist/zones/ny-geographic-11800.svg", "utf8");
   expect(svg).toContain(`data-st="${harrison}" data-net="path"`);
 });
@@ -206,9 +202,7 @@ for (const [mode, scale, sections] of [
   ["geographic", 7200, approaches],
   ["geographic", 11800, approaches]
 ] as const) {
-  test(`${mode} SVG at ${scale} keeps all seven stripes in order through the Secaucus approaches`, async ({
-    page
-  }) => {
+  test(`${mode} SVG at ${scale} keeps all seven stripes in order through the Secaucus approaches`, async ({ page }) => {
     const { center, extent } = JSON.parse(readFileSync("dist/zones/ny-index.json", "utf8"))[mode];
     await page.setContent(readFileSync(`dist/zones/ny-${mode}-${scale}.svg`, "utf8"));
     const ids = ["njt-2", "njt-7", "njt-8", "njt-10", "njt-11", "njt-16", "amtrak-40751"];
@@ -220,18 +214,14 @@ for (const [mode, scale, sections] of [
         const targets = document.getElementById("targets")!;
         const painted = new Map(
           [
-            ...targets.previousElementSibling!.querySelectorAll<SVGPathElement>(
-              'path[stroke]:not([stroke="white"])'
-            )
+            ...targets.previousElementSibling!.querySelectorAll<SVGPathElement>('path[stroke]:not([stroke="white"])')
           ].map((p) => [p.getAttribute("d"), p])
         );
         return cuts.map((x) =>
           ids
             .map((id) => {
               const target = [
-                ...targets.querySelectorAll<SVGPathElement>(
-                  `[data-corridor~="amtrak-40751"][data-services~="${id}"]`
-                )
+                ...targets.querySelectorAll<SVGPathElement>(`[data-corridor~="amtrak-40751"][data-services~="${id}"]`)
               ].find((p) => {
                 const box = p.getBBox();
                 return x > box.x && x < box.x + box.width;

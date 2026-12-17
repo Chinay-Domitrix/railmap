@@ -105,9 +105,7 @@ DC_SOURCES = {
 }
 for sources, counties in [(SOURCES, WATER), (DC_SOURCES, DC_WATER)]:
     for code in counties:
-        sources[code] = (
-            f"https://www2.census.gov/geo/tiger/TIGER2025/AREAWATER/tl_2025_{code}_areawater.zip"
-        )
+        sources[code] = f"https://www2.census.gov/geo/tiger/TIGER2025/AREAWATER/tl_2025_{code}_areawater.zip"
 
 
 def fetch(item):

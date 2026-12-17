@@ -39,9 +39,7 @@ test("Washington station records agree with the local, express and branch patter
     "Laurel",
     "Camden Station"
   ]);
-  expect(calls("amtrak-40751")).toEqual([
-    ["Washington Union Station", "BWI Rail Station", "Baltimore Penn Station"]
-  ]);
+  expect(calls("amtrak-40751")).toEqual([["Washington Union Station", "BWI Rail Station", "Baltimore Penn Station"]]);
 });
 
 test("switch regions, search by airport code and retain the selection in both DC views", async ({ page }) => {
@@ -59,9 +57,7 @@ test("switch regions, search by airport code and retain the selection in both DC
   await page.locator("#detail").getByText("Silver Line", { exact: true }).click();
   await expect(page.locator("#detail ol button")).toHaveText(calls("metro-silver").flat());
   await page.locator("#geographic").click();
-  await expect(
-    page.locator('svg[data-sheet^="dc-geographic-"] #selection[data-service="metro-silver"]')
-  ).toBeVisible();
+  await expect(page.locator('svg[data-sheet^="dc-geographic-"] #selection[data-service="metro-silver"]')).toBeVisible();
   await expect(page).toHaveURL(/line=metro-silver/);
   await page.reload();
   await expect(page.locator("#detail h2")).toHaveText("Silver Line");

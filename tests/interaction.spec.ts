@@ -49,9 +49,7 @@ test("returning to either map reuses its parsed sheet and current filters offlin
   expect(requests).toEqual([]);
 });
 
-test("a selected service survives repeat projection changes without fetching its artwork again", async ({
-  page
-}) => {
+test("a selected service survives repeat projection changes without fetching its artwork again", async ({ page }) => {
   await openMap(page, "#line=subway-G");
   const selection = (mode: string) => page.locator(`#map > svg[data-sheet^="ny-${mode}-"] #selection`);
   await expect(selection("schematic")).toHaveAttribute("data-service", "subway-G");
@@ -64,9 +62,7 @@ test("a selected service survives repeat projection changes without fetching its
   }
 });
 
-test("search ranks aliases, street names, operators and train codes and releases focus on Tab", async ({
-  page
-}) => {
+test("search ranks aliases, street names, operators and train codes and releases focus on Tab", async ({ page }) => {
   await openMap(page);
   const input = page.getByRole("combobox");
   await input.click();

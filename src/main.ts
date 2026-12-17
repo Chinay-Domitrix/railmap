@@ -369,8 +369,7 @@ function inspectTrack(id: string, p: XY) {
   for (const el of document.elementsFromPoint(p[0] + left, p[1] + top)) {
     if (!(el instanceof SVGElement) || !viewer.active.contains(el)) continue;
     const services = el.dataset.corridor || el.dataset.services || el.dataset.route;
-    if (services)
-      for (const r of services.split(" ")) if (view.visible.has(data.routes.get(r)!.network)) ids.add(r);
+    if (services) for (const r of services.split(" ")) if (view.visible.has(data.routes.get(r)!.network)) ids.add(r);
   }
   if (ids.size === 1) {
     line(id);

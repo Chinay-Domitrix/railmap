@@ -99,11 +99,10 @@ test("the poster build rejects a bad digest and reuses verified raster files", a
   const cwd = await mkdtemp(join(tmpdir(), "railmap-exports-"));
   t.after(() => rm(cwd, { recursive: true, force: true }));
   const render = () =>
-    spawnSync(
-      process.execPath,
-      ["--import", resolve("tests/build-browser.mjs"), resolve("scripts/downloads.mjs")],
-      { cwd, encoding: "utf8" }
-    );
+    spawnSync(process.execPath, ["--import", resolve("tests/build-browser.mjs"), resolve("scripts/downloads.mjs")], {
+      cwd,
+      encoding: "utf8"
+    });
   const vendor = join(cwd, "vendor/libjxl");
   await mkdir(vendor, { recursive: true });
   await cp("vendor/libjxl/encoder.wasm", join(vendor, "encoder.wasm"));

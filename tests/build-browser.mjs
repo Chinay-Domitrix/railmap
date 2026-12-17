@@ -40,10 +40,7 @@ async function record(page, callbacks) {
     if (functions.length) result.push({ scriptId: String(result.length), url: url.href, functions });
   }
   if (!result.length) throw new Error("No build callback matched a Chromium coverage range");
-  await writeFile(
-    join(process.env.NODE_V8_COVERAGE, `build-browser-${randomUUID()}.json`),
-    JSON.stringify({ result })
-  );
+  await writeFile(join(process.env.NODE_V8_COVERAGE, `build-browser-${randomUUID()}.json`), JSON.stringify({ result }));
 }
 
 const launch = chromium.launch.bind(chromium);

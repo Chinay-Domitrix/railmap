@@ -60,9 +60,7 @@ def orient_trips(uid: str, trips: Trips, names: list[str]) -> Counter[Pattern]:
             continue
         # Northeast Regional trips use both direction IDs for the same heading.
         if uid == "amtrak-88":
-            reverse = NORTHEAST.index(names[stops[0]]) > NORTHEAST.index(
-                names[stops[-1]]
-            )
+            reverse = NORTHEAST.index(names[stops[0]]) > NORTHEAST.index(names[stops[-1]])
         else:
             reverse = trip_direction != direction
         patterns[stops[::-1] if reverse else stops] += count
@@ -88,9 +86,7 @@ def ordered_sections(uid: str, trips: Trips, names: list[str]) -> list[list[int]
     # all edges would invent through trips from Tonnelle Avenue to 8th Street.
     if uid.startswith("jfk-") or uid == "njt-4":
         while remaining:
-            path = max(
-                patterns, key=lambda p: (len(remaining.intersection(p)), patterns[p])
-            )
+            path = max(patterns, key=lambda p: (len(remaining.intersection(p)), patterns[p]))
             sections.append(list(path))
             remaining.difference_update(path)
         return sections
@@ -119,9 +115,7 @@ def ordered_sections(uid: str, trips: Trips, names: list[str]) -> list[list[int]
         # stops, then all visits, then the station tuple for a stable tie.
         best: dict[int, tuple[int, int, Pattern]] = {}
         for i in order:
-            additional, total, tail = max(
-                (best[j] for j in onward[i]), default=(0, 0, ())
-            )
+            additional, total, tail = max((best[j] for j in onward[i]), default=(0, 0, ()))
             score = visits[i]
             best[i] = (
                 additional + (score if i in remaining else 0),

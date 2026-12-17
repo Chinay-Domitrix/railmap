@@ -182,9 +182,7 @@ export function drawService(data: ZoneData, route: Route, camera: Camera, measur
     if (layout.names.length < pending.length) {
       const compact = placeLabels([
         ...ends,
-        ...local
-          .sort((a, b) => Number(missed.has(b)) - Number(missed.has(a)))
-          .map((stop) => ({ ...stop, size: 10.5 }))
+        ...local.sort((a, b) => Number(missed.has(b)) - Number(missed.has(a))).map((stop) => ({ ...stop, size: 10.5 }))
       ]);
       if (compact.names.length > layout.names.length) layout = compact;
     }

@@ -68,18 +68,14 @@ def sonar_api(endpoint: str, **params):
 def check_revision(sha: str) -> None:
     result = sonar_api("project_analyses/search", project=PROJECT, ps=1)
     if result["analyses"][0]["revision"] != sha:
-        raise RuntimeError(
-            "The latest Sonar analysis does not match the checked-out commit"
-        )
+        raise RuntimeError("The latest Sonar analysis does not match the checked-out commit")
 
 
 def sonar_policy(sha: str) -> list[str]:
     """Bracket the reads so a newer scan cannot give this commit a passing result."""
     check_revision(sha)
     keys = [*METRICS, *map(new_key, METRICS), "new_lines"]
-    result = sonar_api(
-        "measures/component", component=PROJECT, metricKeys=",".join(keys)
-    )
+    result = sonar_api("measures/component", component=PROJECT, metricKeys=",".join(keys))
     values = {}
     for measure in result["component"]["measures"]:
         record = measure if "value" in measure else measure["periods"][0]
@@ -138,10 +134,7 @@ if __name__ == "__main__":
             failures = sonar_policy(os.environ["GITHUB_SHA"])
             # The analysis belongs to this revision even if a threshold failed.
             # Require the scanner's upload receipt before releasing the reports.
-            if (
-                "GITHUB_OUTPUT" in os.environ
-                and Path(".scannerwork/report-task.txt").is_file()
-            ):
+            if "GITHUB_OUTPUT" in os.environ and Path(".scannerwork/report-task.txt").is_file():
                 with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
                     print("processed=true", file=output)
         case ["coverage"]:

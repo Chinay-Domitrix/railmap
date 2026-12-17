@@ -459,14 +459,14 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
                 Snapshot from {data.rail.date}.
               </p>
               <p>
-                Drag to pan. Scroll, pinch or double-click to zoom. Select a station for connections or choose a
-                line to trace it. The eye beside each network toggles its visibility.
+                Drag to pan. Scroll, pinch or double-click to zoom. Select a station for connections or choose a line to
+                trace it. The eye beside each network toggles its visibility.
               </p>
               <h3>Map data</h3>
               <div dangerouslySetInnerHTML={{ __html: sources }} />
               <p>
-                The schematic spaces stations for readability. The geographic view shows approximate route
-                alignments. Shading marks areas outside the mapped region.
+                The schematic spaces stations for readability. The geographic view shows approximate route alignments.
+                Shading marks areas outside the mapped region.
               </p>
               <p>Railmap is independent. Check with the operator for schedules, closures, and accessible trips.</p>
               <p className="license-links">

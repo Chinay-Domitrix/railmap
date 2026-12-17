@@ -61,12 +61,7 @@ export class Occupied {
     for (let i = 0; i < pieces; i++) {
       const t = (i + 0.5) / pieces;
       this.add(
-        rectangle(
-          x + t * dx,
-          y + t * dy,
-          radius + Math.abs(dx) / (2 * pieces),
-          radius + Math.abs(dy) / (2 * pieces)
-        )
+        rectangle(x + t * dx, y + t * dy, radius + Math.abs(dx) / (2 * pieces), radius + Math.abs(dy) / (2 * pieces))
       );
     }
   }

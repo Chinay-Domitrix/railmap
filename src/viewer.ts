@@ -170,13 +170,7 @@ function serviceLayers(sprite: SVGSVGElement, levels: number[]) {
  * matching service artwork is available. Rebuild the pin or highlight last
  * so a station hidden by the overview can still be selected by search.
  */
-function applyFilters(
-  root: SVGSVGElement,
-  sheet: Sheet,
-  level: number,
-  view: View,
-  foreground?: SVGSymbolElement
-) {
+function applyFilters(root: SVGSVGElement, sheet: Sheet, level: number, view: View, foreground?: SVGSymbolElement) {
   const { visible, showNames, selected } = view;
   const highlight = foreground ? view.highlight : undefined;
   const key = [[...visible].join(","), showNames, selected, highlight].join("|");

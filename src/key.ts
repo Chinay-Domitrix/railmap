@@ -10,9 +10,7 @@ import type { Snapshot } from "./export";
  */
 export function swatches(data: ZoneData, id: string) {
   const colors = [
-    ...new Set(
-      data.rail.routes.filter((r) => r.network === id && r.color && id !== "subway").map((r) => r.color!)
-    )
+    ...new Set(data.rail.routes.filter((r) => r.network === id && r.color && id !== "subway").map((r) => r.color!))
   ].slice(0, 4);
   return colors.length ? colors : [data.networks.get(id)!.color];
 }
@@ -22,12 +20,7 @@ export function swatches(data: ZoneData, id: string) {
  * already translated below the map. Add its height once to the outer SVG
  * and leave the map's viewBox unchanged. Only geographic exports have a scale.
  */
-export function footer({
-  cam,
-  data,
-  view,
-  heading
-}: Pick<Snapshot, "cam" | "data" | "view"> & { heading?: string }) {
+export function footer({ cam, data, view, heading }: Pick<Snapshot, "cam" | "data" | "view"> & { heading?: string }) {
   const width = cam.width;
   const nets = data.rail.networks.filter((n) => view.visible.has(n.id));
   const scale = scaleBar(cam);

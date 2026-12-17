@@ -69,11 +69,7 @@ class FeedTests(unittest.TestCase):
         self.out.mkdir(parents=True)
         self.enterContext(patch.object(fetch, "RAW", self.raw))
         # Mirror imports when the command-line entry points run from scripts/.
-        self.enterContext(
-            patch.dict(
-                sys.modules, fetch=fetch, alignment=alignment, stop_order=stop_order
-            )
-        )
+        self.enterContext(patch.dict(sys.modules, fetch=fetch, alignment=alignment, stop_order=stop_order))
 
     def test_county_water_cuts_holes_and_preserves_small_channels(self):
         county = [(box(-76, 40, -75, 41), 0, "")]
@@ -107,9 +103,7 @@ class FeedTests(unittest.TestCase):
         with patch.object(shapefile, "Reader") as reader:
             from types import SimpleNamespace
 
-            reader.return_value.__enter__.return_value.iterShapeRecords.return_value = [
-                SimpleNamespace(shape=None)
-            ]
+            reader.return_value.__enter__.return_value.iterShapeRecords.return_value = [SimpleNamespace(shape=None)]
             self.assertEqual(list(module["rows"]("empty")), [])
 
     def test_shared_track_and_express_calls(self):
@@ -252,9 +246,7 @@ class FeedTests(unittest.TestCase):
         names = [station["name"] for station in data["stations"]]
         acela = routes["amtrak-40751"]
         self.assertEqual(names[acela["continuations"][0]["boundary"]], "Trenton")
-        self.assertEqual(
-            [names[i] for i in acela["stopSequences"][0]], ["Penn Station", "Metropark"]
-        )
+        self.assertEqual([names[i] for i in acela["stopSequences"][0]], ["Penn Station", "Metropark"])
         self.assertEqual(acela["paths"][0][0], [-74.75, 40.22])
         self.assertEqual(routes["njt-4"]["network"], "light")
         self.assertEqual(routes["subway-SI"]["network"], "sir")

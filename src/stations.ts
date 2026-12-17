@@ -119,13 +119,7 @@ export function printPosition(
  * use native sheet pixels after shifting each platform to its serving lanes.
  * Return the occupied layout as well as SVG so place names can fill the gaps.
  */
-export function drawStations(
-  data: ZoneData,
-  camera: Camera,
-  tracks: Tracks,
-  measure: TextWidth,
-  hints?: Hints
-) {
+export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, measure: TextWidth, hints?: Hints) {
   const { width, height, scale, printStation } = camera;
   const schematic = !!data.schematic;
   const layout = new LabelLayout(width, height, tracks.occupied, measure);
@@ -199,9 +193,7 @@ export function drawStations(
           : data.labels.labels[name] || name;
     const headline = rank >= 0 && rank < 7;
     const baseSize = headline ? 14 : hub ? 12.8 : major ? 12 : local ? 10.4 : 11.25;
-    const size = round(
-      Math.max(headline ? 11.8 : hub ? 10.5 : 9.25, baseSize * Math.min(1.1, Math.sqrt(factor)))
-    );
+    const size = round(Math.max(headline ? 11.8 : hub ? 10.5 : 9.25, baseSize * Math.min(1.1, Math.sqrt(factor))));
     const request = {
       name: title,
       attributes,
@@ -237,11 +229,7 @@ export function drawStations(
       ((shortName || major || detailed) && layout.place(compact)) ||
       // Allow a longer leader for the two highest-priority stations when
       // the surrounding tracks leave no room for a nearby label.
-      (schematic &&
-        rank >= 0 &&
-        rank < 2 &&
-        !detailed &&
-        layout.place({ ...request, size: 9.5, maxLeader: 96 })) ||
+      (schematic && rank >= 0 && rank < 2 && !detailed && layout.place({ ...request, size: 9.5, maxLeader: 96 })) ||
       (hub && layout.place({ ...compact, maxLeader: headline ? 68 : 42 }));
     if (placed) {
       if (!printed.has(name)) printed.set(name, []);
