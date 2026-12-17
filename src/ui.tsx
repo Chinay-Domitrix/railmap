@@ -43,6 +43,7 @@ import {
   TrainFront,
   Route as LineIcon
 } from "lucide-react";
+import { description, search, searchIndex, type Destination, type ResultGroup } from "./search";
 import type { Controls } from "./main";
 import type { ZoneData } from "./geo";
 import type { Format } from "./export";
@@ -256,170 +257,130 @@ function ExportMap({ ctrl }: Props) {
     </Dialog.Root>
   );
 }
-const normalize = (s: string) =>
-  s
-    .normalize("NFKD")
-    .toLowerCase()
-    .replace(/[–·.\-\/]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-/** Disambiguate repeated station names with their operators and subway service letters or numbers. */
-function description(data: ZoneData, ids: string[]) {
-  const names = [...new Set(ids.map((id) => data.networks.get(data.routes.get(id)!.network)!.name))];
-  const subway = ids.filter((id) => id.startsWith("subway-")).map((id) => id.slice(7));
-  return [...names, ...(subway.length ? [subway.join(" ")] : [])].join(" · ");
-}
-
-interface SearchResult {
-  id: string;
-  name: string;
-  desc: string;
-  rank: number;
-  select(): void;
-}
-
-// Keep the visible option and the combobox's accessible text in sync.
-const resultLabel = (item: SearchResult) => item.name;
-
-/**
- * Search the catalog, including hidden layers and stations omitted at the
- * current scale. Empty input shows the first eight editorial landmarks.
- * Exact matches outrank prefixes, word starts and substrings. An operator
- * match carries a penalty so its services follow direct station matches.
- */
+/** Base UI owns popup placement, focus, selection, scrolling, and dismissal.
+ * Railmap supplies ranked destinations and the global slash shortcut. */
 function SearchBox({ ctrl }: Props) {
   const { data } = ctrl.state;
-  const [open, setOpen] = useState(false),
-    [term, setTerm] = useState("");
+  const [open, setOpen] = useState(false);
+  const [term, setTerm] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const results = useMemo<SearchResult[]>(() => {
-    if (!open) return [];
-    const q = normalize(term);
-    function score(name: string) {
-      const candidate = normalize(name);
-      if (candidate === q) return 0;
-      if (candidate.startsWith(q)) return 1;
-      if (candidate.includes(" " + q)) return 2;
-      return candidate.includes(q) ? 3 : 9;
-    }
-    const items = data.rail.stations.flatMap((s, i) => {
-      const rank = q
-        ? Math.min(
-            score(s.name),
-            score(data.labels.labels[s.name] || s.name),
-            ...(data.labels.aliases?.[s.name] || []).map(score)
-          )
-        : data.labels.major.indexOf(s.name);
-      return rank >= 0 && rank < 8
-        ? [
-            {
-              name: s.name,
-              desc: description(data, s.routes),
-              rank,
-              id: "s" + i,
-              select: () => ctrl.station(i)
-            }
-          ]
-        : [];
-    });
-    if (q)
-      for (const r of data.rail.routes) {
-        const desc = data.networks.get(r.network)!.name;
-        const rank = Math.min(score(r.name), score(desc) + 2);
-        if (rank < 8) items.push({ name: r.name, desc, rank, id: "r" + r.id, select: () => ctrl.line(r.id) });
-      }
-    return items.sort((a, b) => a.rank - b.rank || a.name.length - b.name.length).slice(0, 15);
-  }, [open, term, data]);
-  function finishSearch(item?: SearchResult | null) {
-    item?.select();
-    setOpen(false);
-    setTerm("");
-    input.current?.blur();
-  }
+  const index = useMemo(() => open && searchIndex(data), [open, data]);
+  const groups = useMemo(() => (index ? search(index, term) : []), [index, term]);
+
   function show() {
     setOpen(true);
+    // The narrow layout reveals its input only when the picker opens.
     requestAnimationFrame(() => input.current?.focus());
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && e.target instanceof Element && e.target.closest("#searchbox")) finishSearch();
       if (e.key === "/" && e.target !== input.current && !document.querySelector("[role=dialog]")) {
         e.preventDefault();
         show();
       }
     };
-    const outside = (e: PointerEvent) => {
-      if (!(e.target as Element).closest("#searchbox,#searchMobile")) finishSearch();
-    };
     document.addEventListener("keydown", key);
-    // Map gestures need no search listener while the results are closed.
-    if (open) document.addEventListener("pointerdown", outside);
-    return () => {
-      document.removeEventListener("keydown", key);
-      document.removeEventListener("pointerdown", outside);
-    };
-  }, [open]);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
+
   return (
     <>
       <div id="searchbox" data-open={open}>
-        {/* The map ranks aliases and service names together. A second text
-            filter would discard results whose visible name differs from the alias. */}
-        <Combobox.Root<SearchResult>
-          inline
-          items={results}
+        <Combobox.Root<Destination>
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next);
+            if (!next) setTerm("");
+          }}
+          items={groups}
           autoHighlight
           filter={null}
           inputValue={term}
           onInputValueChange={setTerm}
-          itemToStringLabel={resultLabel}
+          itemToStringLabel={(item) => item.name}
           value={null}
-          onValueChange={finishSearch}
+          onValueChange={(item) => {
+            if (!item) return;
+            if (typeof item.target === "number") ctrl.station(item.target);
+            else ctrl.line(item.target);
+            input.current?.blur();
+          }}
         >
-          <div className="input">
+          <Combobox.InputGroup className="input">
             <Search />
             <Combobox.Input
               ref={input}
-              onFocus={() => setOpen(true)}
-              aria-expanded={open}
               aria-label="Search stations or lines"
               placeholder="Search stations or lines"
+              autoCapitalize="none"
+              enterKeyHint="search"
               spellCheck={false}
             />
-            {!open ? (
-              <kbd>/</kbd>
-            ) : (
-              <button
-                id="clear"
-                aria-label="Clear search"
-                className="icon"
-                onClick={() => (term ? (setTerm(""), show()) : finishSearch())}
-              >
+            {!open && <kbd>/</kbd>}
+            {term ? (
+              <Combobox.Clear keepMounted id="clear" className="icon" aria-label="Clear search">
                 <X />
-              </button>
+              </Combobox.Clear>
+            ) : (
+              open && (
+                <Combobox.Trigger id="clear" className="icon" aria-label="Close search">
+                  <X />
+                </Combobox.Trigger>
+              )
             )}
-          </div>
-          {open && (
-            <Combobox.List className="card popover" aria-label="Search results">
-              {!term && <div className="subhead">Major stations</div>}
-              {!results.length && <p>No stations or lines found.</p>}
-              {results.map((item) => (
-                <Combobox.Item key={item.id} value={item}>
-                  {item.id.startsWith("s") ? <TrainFront /> : <LineIcon />}
-                  <span>
-                    {resultLabel(item)}
-                    <small>{item.desc}</small>
-                  </span>
-                </Combobox.Item>
-              ))}
-            </Combobox.List>
-          )}
+          </Combobox.InputGroup>
+          <Combobox.Portal>
+            <Combobox.Positioner className="searchPositioner" sideOffset={9} collisionPadding={12}>
+              <Combobox.Popup className="card searchPopup">
+                <Combobox.Empty>No stations or lines found.</Combobox.Empty>
+                <Combobox.List aria-label="Search results">
+                  {(group: ResultGroup) => (
+                    <Combobox.Group key={group.label} items={group.items}>
+                      <Combobox.GroupLabel className="subhead">{group.label}</Combobox.GroupLabel>
+                      <Combobox.Collection>
+                        {(item: Destination) => <SearchOption key={item.target} data={data} item={item} />}
+                      </Combobox.Collection>
+                    </Combobox.Group>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
         </Combobox.Root>
       </div>
       <button id="searchMobile" className="icon" aria-label="Open search" onClick={show}>
         <Search />
       </button>
     </>
+  );
+}
+
+/** Show the operator for a route and connecting services for a station. */
+function SearchOption({ data, item }: { data: ZoneData; item: Destination }) {
+  const target = item.target;
+  let icon, detail;
+  if (typeof target === "number") {
+    icon = <TrainFront />;
+    detail = description(data, data.rail.stations[target].routes);
+  } else {
+    const route = data.routes.get(target)!;
+    const network = data.networks.get(route.network)!;
+    icon = (
+      <span className="lineSample" style={cssColor(route.color || network.color)}>
+        <LineIcon />
+      </span>
+    );
+    detail = network.name;
+  }
+  return (
+    <Combobox.Item value={item}>
+      {icon}
+      <span>
+        {item.name}
+        <small>{detail}</small>
+      </span>
+      <ChevronRight />
+    </Combobox.Item>
   );
 }
 
@@ -480,7 +441,7 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
           </Menu.Portal>
         </Menu.Root>
       </div>
-      <SearchBox ctrl={ctrl} />
+      <SearchBox key={data.zone.id} ctrl={ctrl} />
       <div className="actions">
         <Dialog.Root open={about} onOpenChange={setAbout}>
           <Dialog.Trigger id="info" className="icon" aria-label="About Railmap" title="About Railmap">

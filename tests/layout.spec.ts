@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
 import type { Catalog } from "../src/viewer";
 import type { Paper } from "../src/diagram";
+import type { Rail, ZoneData } from "../src/geo";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const catalog: Catalog = JSON.parse(read("dist/zones/ny-index.json"));
@@ -172,6 +173,32 @@ test("geographic land, water and blur fade out before every sheet edge", async (
   }
 });
 
+test("the same stations lie on Manhattan in both projections", async ({ page }) => {
+  const { stations }: Rail = JSON.parse(read("public/zones/ny-rail.json"));
+  const coast: ZoneData["coast"] = JSON.parse(read("public/zones/ny-coast.json"));
+  const { islands }: Paper = JSON.parse(read("public/zones/ny-paper.json"));
+  const diagram = catalog.schematic!.rail.stations;
+  const misplaced = await page.evaluate(
+    ({ stations, coast, islands, diagram }) => {
+      const context = document.createElement("canvas").getContext("2d")!;
+      // Locate each island by a known interior station. Array order can change
+      // when rebuilding the shoreline or adding a new island to the diagram.
+      const penn = stations.findIndex((station) => station.name === "Penn Station");
+      const onIsland = (path: Path2D, i: number) => context.isPointInPath(path, ...stations[i].xy, "evenodd");
+      const onPaper = (path: Path2D, i: number) => {
+        const [x, y] = diagram[i].xy;
+        return context.isPointInPath(path, x * 1000, y * 1000);
+      };
+      const land = coast.map((rings) => new Path2D(rings.map((ring) => "M" + ring.join("L") + "Z").join("")));
+      const actual = land.find((path) => onIsland(path, penn))!;
+      const drawn = islands.map((path) => new Path2D(path)).find((path) => onPaper(path, penn))!;
+      return stations.filter((_, i) => onIsland(actual, i) !== onPaper(drawn, i)).map((s) => s.name);
+    },
+    { stations, coast, islands, diagram }
+  );
+  expect(misplaced).toEqual([]);
+});
+
 test("the schematic rivers reach the sea and the five drawn islands stay separate", async ({ page }) => {
   const paper: Paper = JSON.parse(read("public/zones/ny-paper.json"));
   const result = await page.evaluate(({ coast, islands }) => {
@@ -244,33 +271,45 @@ test("the schematic rivers reach the sea and the five drawn islands stay separat
   expect(result.separate).toEqual([true, true, true, true, true, true, true]);
 });
 
-test("geographic zoom stops at the full-network fit across screen and panel changes", async ({ page }) => {
+test("geographic zoom has room beyond Fit and remembers both frames across rotation", async ({ page }) => {
   // Start with a stale, off-center link well below the zoom floor.
   await page.goto("/#view=geographic&s=1&lon=-75&lat=41.9");
   const sheet = page.locator('#map[data-ready] > svg[data-sheet^="ny-geographic-"]');
   const out = page.locator("#out");
   await expect(sheet).toBeVisible();
   await expect(out).toBeDisabled();
-  const fitted = await sheet.getAttribute("viewBox");
+  const minimum = await sheet.getAttribute("viewBox");
   await page.reload();
   await expect(out).toBeDisabled();
-  await expect(sheet).toHaveAttribute("viewBox", fitted!);
+  await expect(sheet).toHaveAttribute("viewBox", minimum!);
   await page.locator("#fit").click();
-  await expect(sheet).toHaveAttribute("viewBox", fitted!);
-  await page.locator("#in").click();
   await expect(out).toBeEnabled();
+  await expect(sheet).not.toHaveAttribute("viewBox", minimum!);
   await page.mouse.move(1050, 300);
-  await page.mouse.wheel(0, 1600);
+  await page.mouse.wheel(0, 240);
+  await page.mouse.wheel(0, 240);
   await expect(out).toBeDisabled();
-  await expect(sheet).toHaveAttribute("viewBox", fitted!);
+  await expect(sheet).toHaveAttribute("viewBox", minimum!);
 
   await page.locator("#layers").click();
-  for (const [width, height] of [
+  const sizes = [
     [1366, 840],
     [390, 844],
     [844, 390],
     [2040, 1270]
-  ]) {
+  ];
+  const [west, north, east, south] = catalog.geographic.limit;
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    const map = await page.locator("#map").boundingBox();
+    const expected = 0.55 * Math.min((width - 40) / (east - west), (map!.height - 40) / (south - north));
+    await expect
+      .poll(() => Number(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("s")))
+      .toBe(Math.floor(expected));
+    await expect(out).toBeDisabled();
+  }
+  await page.locator("#fit").click();
+  for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     await expect
       .poll(() =>
@@ -291,7 +330,31 @@ test("geographic zoom stops at the full-network fit across screen and panel chan
         })
       )
       .toBe(true);
-    await expect(out).toBeDisabled();
+    await expect(out).toBeEnabled();
+  }
+});
+
+test("a landscape phone can fit either map above the floating switch", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/");
+  await page.locator("#map[data-ready]").waitFor();
+  for (const mode of ["schematic", "geographic"]) {
+    await page.locator("#" + mode).click();
+    await page.locator("#fit").click();
+    const sheet = page.locator(`#map > svg[data-sheet^="ny-${mode}-"]`);
+    await expect(page.locator("#out")).toBeEnabled();
+    const outline = sheet.locator("#coverage rect, #zoneBoundary");
+    await expect
+      .poll(() =>
+        outline.evaluate((element: SVGGraphicsElement) => {
+          const box = element.getBBox();
+          const svg = element.ownerSVGElement!;
+          const view = svg.viewBox.baseVal;
+          const y = ((box.y + box.height - view.y) * svg.clientHeight) / view.height;
+          return svg.getBoundingClientRect().top + y;
+        })
+      )
+      .toBeLessThan((await page.locator("#modes").boundingBox())!.y);
   }
 });
 

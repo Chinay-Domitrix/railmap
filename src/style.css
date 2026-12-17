@@ -534,21 +534,43 @@ main {
   font-weight: 600;
   max-width: 250px;
 }
-.popover {
-  position: absolute;
-  top: calc(100% + 10px);
-  left: 0;
-  right: 0;
-  padding: 7px;
-  max-height: min(62dvh, 510px);
-  overflow: auto;
+.searchPositioner {
+  z-index: 20;
+  width: min(max(var(--anchor-width), 360px), var(--available-width));
 }
-#areas {
-  left: 15px;
-  right: auto;
-  min-width: 215px;
+.searchPopup {
+  padding: 6px;
+  overflow: hidden;
 }
-.popover [role="option"],
+.searchPopup [role="listbox"] {
+  max-height: min(58dvh, 492px, calc(var(--available-height) - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 5px;
+}
+.searchPopup [role="group"] + [role="group"] {
+  border-top: 1px solid var(--line);
+  margin-top: 5px;
+}
+.searchPopup [role="option"] > svg:first-child {
+  color: var(--grey);
+}
+.searchPopup [role="option"] > svg:last-child {
+  margin-left: auto;
+  width: 15px;
+  color: #8794a6;
+}
+.searchPopup [role="option"] span {
+  overflow-wrap: anywhere;
+}
+.searchPopup .lineSample {
+  display: flex;
+  color: var(--color);
+}
+.searchPopup [role="option"] {
+  scroll-margin-block: 5px;
+}
+.searchPopup [role="option"],
 .list button {
   display: flex;
   align-items: center;
@@ -563,10 +585,10 @@ main {
   font-size: 13px;
   line-height: 1.4;
 }
-.popover [role="option"][data-highlighted] {
+.searchPopup [role="option"][data-highlighted] {
   background: #edf3fa;
 }
-.popover [role="option"] small,
+.searchPopup [role="option"] small,
 .list small {
   display: block;
   font-weight: 430;
@@ -574,7 +596,7 @@ main {
   font-size: 12px;
   margin-top: 3px;
 }
-.popover p,
+.searchPopup [role="status"]:not(:empty),
 .list p {
   padding: 12px;
   font-size: 13px;
@@ -938,9 +960,6 @@ form .primary {
     margin-left: 10px;
     padding-left: 7px;
   }
-  #areas {
-    left: -70px;
-  }
   #home {
     font-size: 20px;
   }
@@ -990,9 +1009,6 @@ form .primary {
   }
   .input input {
     font-size: 16px;
-  }
-  .popover {
-    max-height: 55dvh;
   }
   #detail {
     top: auto;
@@ -1194,9 +1210,6 @@ form .primary {
 }
 .check {
   cursor: pointer;
-}
-#searchbox [role="listbox"] {
-  max-height: min(58dvh, 480px);
 }
 main.schematic #scale {
   display: none;

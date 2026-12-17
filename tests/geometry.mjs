@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { measureFont } from "../scripts/measure-font";
+import { drawCorridors } from "../src/corridors";
 import { Cartography } from "../src/map";
 import { corridors } from "../src/rail-graph";
 import { drawService } from "../src/service";
@@ -25,6 +26,27 @@ test("repeated vertices do not add tracks and an off-axis section fails compilat
       ]),
     /Invalid schematic angle/
   );
+});
+
+test("a subpixel approach keeps its corner and the exact terminal position", () => {
+  const route = { id: "local", network: "light" };
+  const data = {
+    schematic: true,
+    rail: { stations: [] },
+    routes: new Map([[route.id, route]]),
+    networks: new Map([["light", { color: "#123456" }]])
+  };
+  const edge = {
+    services: [route.id],
+    path: [
+      [0, 0],
+      [0.01, 0],
+      [0.01, 0.00025]
+    ]
+  };
+  const camera = { center: [0, 0], scale: 1000, width: 100, height: 100 };
+  const drawing = drawCorridors([edge], data, camera);
+  assert.match(drawing.targets[0], /d="M50,50L60,50L60,50\.25"/);
 });
 
 test("font measurement rejects missing strings as well as unmeasured weights", async () => {

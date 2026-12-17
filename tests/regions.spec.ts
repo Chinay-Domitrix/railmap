@@ -67,4 +67,11 @@ test("a geographic-only zone can start on mobile, export, and cancel a slow zone
   await page.evaluate(() => new Promise(requestAnimationFrame));
   await expect(page).toHaveTitle("Railmap — Sample Coast");
   await expect(page.locator("#zone")).toContainText("Sample Coast");
+
+  // A completed zone change replaces the picker and its shortcut listener.
+  await choose("New York Metro");
+  await expect(page.locator("#zone")).toContainText("New York Metro");
+  await page.keyboard.press("/");
+  await page.getByRole("combobox").fill("Grand Central");
+  await expect(page.getByRole("option").first()).toContainText("Grand Central");
 });

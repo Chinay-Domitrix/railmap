@@ -11,6 +11,73 @@ async function openMap(page: Page, hash = "") {
   await expect(page.locator("#map[data-ready] > svg")).toBeVisible();
 }
 
+test("returning to either map reuses its parsed sheet and current filters offline", async ({ page }) => {
+  await openMap(page);
+  const map = page.locator("#map > svg");
+  const schematic = await map.elementHandle();
+  await page.locator("#geographic").click();
+  await expect(map).toHaveAttribute("data-sheet", /^ny-geographic-/);
+  const geographic = await map.elementHandle();
+  await page.getByRole("switch", { name: "Station labels" }).click();
+  const requests: string[] = [];
+  await page.route("**/zones/*.svg", (route) => {
+    requests.push(route.request().url());
+    return route.abort();
+  });
+  for (const [mode, original] of [
+    ["schematic", schematic],
+    ["geographic", geographic]
+  ] as const) {
+    await page.locator("#" + mode).click();
+    await expect.poll(() => original.evaluate((node) => node === document.querySelector("#map > svg"))).toBe(true);
+    await expect(map.locator("text[data-st]:visible")).toHaveCount(0);
+    await expect(page.locator("#loading")).toBeHidden();
+  }
+  expect(requests).toEqual([]);
+});
+
+test("a selected service survives repeat projection changes without fetching its artwork again", async ({
+  page
+}) => {
+  await openMap(page, "#line=subway-G");
+  const selection = (mode: string) => page.locator(`#map > svg[data-sheet^="ny-${mode}-"] #selection`);
+  await expect(selection("schematic")).toHaveAttribute("data-service", "subway-G");
+  await page.locator("#geographic").click();
+  await expect(selection("geographic")).toHaveAttribute("data-service", "subway-G");
+  await page.route("**/zones/*.svg", (route) => route.abort());
+  for (const mode of ["schematic", "geographic"]) {
+    await page.locator("#" + mode).click();
+    await expect(selection(mode)).toHaveAttribute("data-service", "subway-G");
+  }
+});
+
+test("search ranks aliases, street names, operators and train codes and releases focus on Tab", async ({
+  page
+}) => {
+  await openMap(page);
+  const input = page.getByRole("combobox");
+  await input.click();
+  const first = page.getByRole("option").first();
+  await expect(page.getByRole("group", { name: "Major stations" })).toBeVisible();
+  await input.fill("Moynihan");
+  await expect(first).toContainText("Penn Station");
+  await input.fill("34th Street Penn Station");
+  await expect(first).toHaveAccessibleName(/34 St-Penn Station.*NYC Subway/);
+  await input.fill("PATH");
+  await expect(first).toContainText("PATH");
+  await input.press("Tab");
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(page.locator("#info")).toBeFocused();
+  await page.keyboard.press("/");
+  for (const phrase of ["G train", "subway G", "G"]) {
+    await input.fill(phrase);
+    await expect(first).toHaveAccessibleName(/G · Brooklyn-Queens Crosstown/);
+  }
+  await input.press("Enter");
+  await expect(page.locator("#detail h2")).toContainText("Brooklyn-Queens Crosstown");
+  await expect(input).toHaveValue("");
+});
+
 test("pan, drag, and double-click update the camera without selecting a station", async ({ page }) => {
   await openMap(page);
   const initial = scale(page);
@@ -69,8 +136,8 @@ test("home restores filters, search can be cleared, and the zone menu opens Abou
 });
 
 test("failed sheet requests give a retry message and never replace the previous map", async ({ page }) => {
-  await openMap(page);
   await page.route("**/zones/ny-geographic-*.svg", (route) => route.fulfill({ status: 503 }));
+  await openMap(page);
   await page.locator("#geographic").click();
   await expect(page.locator("#loading")).toContainText("Move the map to retry");
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);

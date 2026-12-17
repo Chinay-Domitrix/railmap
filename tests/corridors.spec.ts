@@ -145,9 +145,10 @@ test("Newark approaches join in blocks before Secaucus and stay separate from th
     routes: new Map(rail.routes.map((r) => [r.id, r]))
   } as ZoneData;
   const edges = corridors(diagram);
+  const penn = rail.stations.find((station) => station.name === "Penn Station")!.xy[0];
   for (const level of [555, 1030, 1650, 2700, 4400]) {
     const runs = orderLines(edges, data, level);
-    const hudson = runs.find((e) => e.path[0][0] === 0.61 && e.path.at(-1)![0] === 0.755)!;
+    const hudson = runs.find((e) => e.path[0][0] === 0.61 && e.path.at(-1)![0] === penn)!;
     const west = runs.find((e) => e.path[0][0] === 0.54 && e.path.at(-1)![0] === 0.61)!;
     const order = (e: typeof hudson) => e.bands.map((b) => (b.network === "amtrak" ? "amtrak" : b.ids[0]));
     expect(order(west)).toEqual(order(hudson));

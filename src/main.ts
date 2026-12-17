@@ -47,6 +47,7 @@ let currentLoad = 0,
 const viewer = new Viewer(map, $("loading"));
 type Framing = Pick<Camera, "center" | "scale">;
 let overview: Framing;
+let minimum: Framing;
 
 /**
  * Keep the tightest view tied to the last compiled sheet. Smaller screens
@@ -57,20 +58,26 @@ function maxZoom() {
   return mobile() ? last * 0.75 : last;
 }
 
-/** The schematic has its own paper border. Geography stops at the full-network fit. */
-function minZoom() {
-  if (!data.schematic) return overview.scale;
+/**
+ * Both projections allow space around the zone beyond Fit. Measure the
+ * outermost view against the zone itself, independent of label overhang
+ * and the layer panel. Keep the whole zone centered at this limit.
+ */
+function minimumFrame(): Framing {
   const [left, top, right, bottom] = atlas.projection.limit;
-  return Math.min((cam.width - 40) / (right - left), (cam.height - 40) / (bottom - top)) * 0.55;
+  const width = (cam.width - 40) / (right - left);
+  const height = (cam.height - 40) / (bottom - top);
+  return {
+    center: [(left + right) / 2, (top + bottom) / 2],
+    scale: Math.max(1, Math.min(width, height) * 0.55)
+  };
 }
 
 /** Apply the same zoom and center limits to gestures, controls, links and programmatic focus. */
 function constrain() {
-  cam.scale = Math.max(minZoom(), Math.min(maxZoom(), cam.scale));
-  // A wheel or pinch can end far from the center. At full extent, return
-  // the entire zone to the same unobstructed rectangle as the Fit button.
-  if (!data.schematic && cam.scale === overview.scale) {
-    cam.center = overview.center;
+  cam.scale = Math.max(minimum.scale, Math.min(maxZoom(), cam.scale));
+  if (cam.scale === minimum.scale) {
+    cam.center = minimum.center;
     return;
   }
   const { limit } = atlas.projection;
@@ -95,7 +102,7 @@ function render() {
     view.showNames,
     [...view.visible],
     cam.scale < maxZoom(),
-    cam.scale > minZoom(),
+    cam.scale > minimum.scale,
     cam.width,
     cam.height
   ]);
@@ -130,8 +137,8 @@ function savePosition() {
     z: data.zone.id,
     lon: lon.toFixed(5),
     lat: lat.toFixed(5),
-    // The saved overview must reopen at the zoom floor after integer rounding.
-    s: String(cam.scale === minZoom() ? Math.floor(cam.scale) : Math.round(cam.scale))
+    // A saved minimum must reopen at the limit after integer rounding.
+    s: String(cam.scale === minimum.scale ? Math.floor(cam.scale) : Math.round(cam.scale))
   });
   q.set("view", data.schematic ? "schematic" : "geographic");
   if (view.visible.size !== data.networks.size) q.set("networks", [...view.visible].join(","));
@@ -163,6 +170,7 @@ function setMap(mode: string) {
   atlas = mode === "schematic" && schematic ? schematic : geographic;
   data = atlas.data;
   overview = networkFrame();
+  minimum = minimumFrame();
 }
 
 /**
@@ -187,11 +195,16 @@ function reset() {
     else fitNetwork(true);
     return;
   }
-  const { center, width } = data.zone;
-  const s = mobile()
+  const { center, mobileCenter } = data.zone;
+  position(project(mobile() ? mobileCenter || center : center), geographicScale());
+}
+
+/** Use the same responsive zoom for preloading and opening the geographic map. */
+function geographicScale() {
+  const { width } = data.zone;
+  return mobile()
     ? Math.max(1150 / width, cam.width / (width * 0.38))
     : Math.max(cam.width / width, cam.height / (width * 0.59));
-  position(project(mobile() ? data.zone.mobileCenter || center : center), s);
 }
 
 /**
@@ -211,19 +224,22 @@ function networkFrame(landing = false) {
   const right = compact ? 22 : landing ? 56 : 84;
   const left = compact || !expanded ? right : landing ? 296 : 306;
   const padding = expanded && !compact ? (landing ? 52 : 70) : 88;
-  // On a landscape phone, two desktop gutters can consume half the map.
-  // Reserve room below for the floating switch before padding the top.
-  const vertical = data.schematic ? 2 * padding : Math.min(2 * padding, cam.height * 0.3);
+  // On a landscape phone two desktop gutters can push Fit below the
+  // minimum scale. Reserve the bottom switch first on these short screens.
+  const vertical = Math.min(2 * padding, cam.height / 4);
   const bottom = Math.min(padding, vertical, Math.max(vertical / 2, 66));
   const top = vertical - bottom;
   return frameArtwork((level) => atlas.projection.fitting[level], [left, top, right, bottom]);
 }
 
-/** Keep a fitted map fitted through rotation and panel changes. Preserve a closer view. */
+/** Preserve both overview choices across rotation, without resetting a closer view. */
 function refreshOverview() {
-  const fitted = !data.schematic && cam.scale === overview.scale;
+  const atMinimum = cam.scale === minimum.scale;
+  const fitted = cam.scale === overview.scale;
   overview = networkFrame();
-  if (fitted) position(overview.center, overview.scale);
+  minimum = minimumFrame();
+  if (atMinimum) position(minimum.center, minimum.scale);
+  else if (fitted) position(overview.center, overview.scale);
 }
 
 /**
@@ -502,6 +518,11 @@ async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
   if (epoch !== currentLoad) return;
   geographic = new Sheet(zone, catalog, "geographic");
   schematic = catalog.schematic ? new Sheet(zone, catalog, "schematic") : undefined;
+  // The initial HTML already contains one parsed sheet. Keep it available
+  // even when the URL opens directly on the other projection.
+  const initial = schematic ?? geographic;
+  const embedded = map.querySelector<SVGSVGElement>(`svg[data-sheet^="${initial.prefix}"]`);
+  if (embedded) initial.remember(embedded);
   sources = catalog.source;
   expanded = cam.width > 980 && cam.height > 560;
   setMap(params?.get("view") === "geographic" ? "geographic" : "schematic");
@@ -530,6 +551,7 @@ async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
   document.title = "Railmap — " + zone.name;
   $("loading").hidden = true;
   render();
+  if (data.schematic && !view.highlight && view.selected === undefined) void geographic.prepare(geographicScale());
 }
 
 /**
@@ -551,7 +573,7 @@ const controls = {
       sources,
       canSwitch: !!schematic,
       canZoomIn: cam.scale < maxZoom(),
-      canZoomOut: cam.scale > minZoom()
+      canZoomOut: cam.scale > minimum.scale
     };
   },
   ready: () => viewer.ready(),

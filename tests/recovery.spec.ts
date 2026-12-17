@@ -68,10 +68,10 @@ test("wheel deltas in lines and pages zoom without opening a panel", async ({ pa
 });
 
 test("the original sheet survives mislabeled replacements and truncated service sprites", async ({ page }) => {
-  await visit(page);
   await page.route("**/ny-geographic-*.svg", (route) =>
     route.fulfill({ body: '<svg data-sheet="unexpected"></svg>' })
   );
+  await visit(page);
   await page.locator("#geographic").click();
   await expect(page.locator("#loading")).toContainText("Move the map to retry");
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
@@ -226,18 +226,36 @@ test("a second form submission while encoding cannot start a second download", a
 });
 
 test("empty responses do not silently replace a working map", async ({ page }) => {
-  await visit(page);
   await page.route("**/ny-geographic-*.svg", (route) => route.fulfill({ body: "" }));
+  await visit(page);
   await page.locator("#geographic").click();
   await expect(page.locator("#loading")).toContainText("Move the map to retry");
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
 });
 
+test("reversing a zoom during the gesture delay cancels the intermediate sheet", async ({ page }) => {
+  await visit(page, "#s=1030&lon=0.8&lat=0.5");
+  const map = page.locator("#map > svg");
+  await expect(map).toHaveAttribute("data-sheet", "ny-schematic-1030");
+  const requested: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("ny-schematic-")) requested.push(request.url());
+  });
+  const start = Date.now();
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(start + 1000);
+  await page.keyboard.press("+");
+  await page.clock.runFor(32);
+  await page.keyboard.press("-");
+  await page.clock.runFor(250);
+  await expect(map).toHaveAttribute("data-sheet", "ny-schematic-1030");
+  expect(requested).toEqual([]);
+});
+
 test("a completed response cannot paint a sheet after the user switches back", async ({ page }) => {
-  await visit(page);
   // Model a response already read from the network. Aborting a fetch can no
   // longer reject its body promise once the browser has finished reading it.
-  await page.evaluate(() => {
+  await page.addInitScript(() => {
     const text = Response.prototype.text;
     Response.prototype.text = async function () {
       const body = await text.call(this);
@@ -251,8 +269,10 @@ test("a completed response cannot paint a sheet after the user switches back", a
     };
     document.addEventListener("sheet-read", () => (document.body.dataset.read = "true"), { once: true });
   });
-  await page.locator("#geographic").click();
+  await visit(page);
   await expect(page.locator("body")).toHaveAttribute("data-read", "true");
+  await page.locator("#geographic").click();
+  await expect(page.locator("#geographic")).toHaveAttribute("aria-pressed", "true");
   await page.locator("#schematic").click();
   await expect(page.locator("#loading")).toBeHidden();
   await page.evaluate(async () => {

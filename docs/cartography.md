@@ -28,6 +28,12 @@ A station's index in `rail.stations` identifies it in the diagram, route lists, 
 indices of existing stations when updating data. To move a station on the diagram, edit its schematic
 coordinates. Its geographic position and the services that call there are independent of that placement.
 
+On the Manhattan grid, anchor the avenues and cross streets before interpolating local stops. A shared row
+keeps parallel services level even when they make different numbers of stops. Place a terminal between
+its connecting lines and leave clearance for the widest corridor. The diagram generator uses the same
+terminal coordinates for every approach. Check both the order of stops along each run and the island
+that contains each station. A marker can touch the correct route and still be on the wrong bank.
+
 ## Stops, branches, and terminals
 
 The rail importer reads each trip's `stop_sequence` from the General Transit Feed Specification (GTFS) feed.
@@ -89,6 +95,15 @@ name to its marker. The [collision grid](../src/layout-grid.ts) indexes occupied
 A series of short rectangles follows each curve or diagonal, leaving nearby space available for text. Place
 and water names use the space left after station labels. Stations omitted at a given scale remain searchable.
 
+## Finding stations and lines
+
+The [search index](../src/search.ts) reads the full catalog, including services on hidden layers. Keep
+alternate station names in the zone's `aliases` and use `labels` for printed names. The index normalizes
+punctuation, ordinals, and common street suffixes. It ranks exact matches ahead of prefixes, whole word
+starts, and substrings. A station result carries its catalog index and a line result carries its route ID.
+The [Base UI combobox](../src/ui.tsx) manages keyboard navigation, dismissal, and focus. Check duplicate
+station names using the operator and subway service codes announced for each result.
+
 ## Shorelines and boundaries
 
 The [geographic renderer](../src/map.ts) draws land polygons over water. The first ring of each polygon is
@@ -132,10 +147,15 @@ Panning changes the SVG `viewBox`. After zooming, the [viewer](../src/viewer.ts)
 by scale ratio. It switches sheets at the geometric mean of adjacent scales. Check both sides of a transition
 when changing the levels or label priorities.
 
-In geographic mode the furthest zoom out is the full-network fit. The build measures each level's
-zone outline, routes, symbols and lettering. The viewer fits those bounds between the controls and
-reuses the resulting camera until the viewport, panel or projection changes. A fitted map stays fitted
-when the screen rotates. A closer view keeps its focus.
+Fit frames the measured outline, routes, symbols, and lettering between the controls. Both projections
+allow further zooming out. At the minimum, the viewer centers the zone and uses 55% of the scale that
+fits its bounds within a 20-pixel viewport inset. Rotating the screen preserves a fitted or minimum view.
+
+The initial HTML includes a parsed SVG. When the schematic opens without a selection, the viewer
+prepares the geographic landing sheet at low priority. A switch during that download shares its request.
+Each projection keeps two recently displayed sheets and one selected service sprite in memory. Only
+the active SVG is mounted, so references to masks and hit targets stay local to one drawing. Restoring
+a sheet reapplies the current camera and filters. Changing zones releases both projection caches.
 
 | SVG element or attribute | Purpose |
 | --- | --- |

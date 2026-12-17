@@ -13,6 +13,8 @@ from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from shapely import LineString, Point
+
 from scripts import fetch
 from scripts.alignment import align
 from scripts.stop_order import Trips, ordered_sections
@@ -42,6 +44,58 @@ class ScheduleTests(unittest.TestCase):
 
 
 class MapTests(unittest.TestCase):
+    def test_midtown_terminals_follow_their_street_and_avenue_grid(self):
+        """Check relative placement so the entire island can move or be rescaled."""
+        rail = json.loads(Path("public/zones/ny-rail.json").read_text())
+        art = json.loads(Path("public/zones/ny-diagram.json").read_text())
+        points = {
+            code: Point(art["stations"][str(i)]["xy"])
+            for i, station in enumerate(rail["stations"])
+            for code in station["codes"]
+        }
+        penn = points["amtrak-NYP"]
+        central = points["mnr-1"]
+        eighth = points["subway-A28"]
+        seventh = points["subway-128"]
+        self.assertLess(eighth.x, penn.x)
+        self.assertLess(penn.x, seventh.x)
+        self.assertLess(points["subway-D17"].x, central.x)
+        self.assertLess(central.x, points["subway-631"].x)
+        self.assertLess(central.y, penn.y)
+        self.assertLess(penn.y - central.y, (central.x - penn.x) / 2)
+
+        # A terminal must be nearer its own subway platforms than the next
+        # major cross street. Use the distance between avenues as the unit.
+        for hub, codes in [(penn, ["128", "A28"]), (central, ["631", "723", "901"])]:
+            for code in codes:
+                self.assertLess(
+                    hub.distance(points["subway-" + code]), seventh.x - eighth.x, code
+                )
+
+    def test_station_order_along_each_schematic_run(self):
+        """A stop can be on the right track but on the wrong side of a neighbor."""
+        rail = json.loads(Path("public/zones/ny-rail.json").read_text())
+        art = json.loads(Path("public/zones/ny-diagram.json").read_text())
+        stops = {int(i): Point(s["xy"]) for i, s in art["stations"].items()}
+        sequences = {r["id"]: r["stopSequences"] for r in rail["routes"]}
+        for segment in art["segments"]:
+            track = LineString(segment["path"])
+            for service in segment["routes"]:
+                for route in sequences[service]:
+                    # A loop or out-and-back can visit a platform twice.
+                    if len(set(route)) != len(route):
+                        continue
+                    offsets = [
+                        track.project(stops[i])
+                        for i in route
+                        if track.distance(stops[i]) < 0.05
+                    ]
+                    if len(offsets) >= 3:
+                        reverse = offsets[-1] < offsets[0]
+                        self.assertEqual(
+                            offsets, sorted(set(offsets), reverse=reverse), service
+                        )
+
     def test_platforms_replace_nearby_vertices_without_cutting_another_track(self):
         tracks = [[[0.0, 0.0], [0.1, 0.0], [0.2, 0.0]], [[0.0, 0.1], [0.2, 0.1]]]
         stops = [[0.001, 0.0], [0.1, 0.001], [0.199, 0.0]]

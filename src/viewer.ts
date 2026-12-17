@@ -49,6 +49,12 @@ export class Sheet {
   readonly data: ZoneData;
   readonly projection: Projection;
   readonly prefix: string;
+  // Keep the two most recent native levels and the active line per projection.
+  // Detached SVGs retain their layout and filter state without duplicating IDs
+  // in the document. Changing zones releases the whole cache with this Sheet.
+  private readonly drawings = new Map<string, SVGSVGElement>();
+  private warming?: { id: string; ready: Promise<SVGSVGElement> };
+  service?: { id: string; levels: Record<number, string> };
   constructor(
     zone: Zone,
     readonly catalog: Catalog,
@@ -68,6 +74,44 @@ export class Sheet {
       routes: new Map(rail.routes.map((r) => [r.id, r]))
     };
   }
+  /** Match the geometric midpoints used by the camera's fit calculation. */
+  drawingId(scale: number) {
+    const levels = this.projection.levels;
+    const level = levels.reduce((a, b) => (Math.abs(Math.log(scale / a)) < Math.abs(Math.log(scale / b)) ? a : b));
+    return this.prefix + level;
+  }
+
+  remember(svg: SVGSVGElement) {
+    const id = svg.dataset.sheet!;
+    this.drawings.delete(id);
+    this.drawings.set(id, svg);
+    if (this.drawings.size > 2) this.drawings.delete(this.drawings.keys().next().value!);
+  }
+
+  cached(id: string) {
+    return this.drawings.get(id);
+  }
+
+  /** Prepare one alternate landing view at low priority. A rapid first switch
+   * joins the request. A failed speculative fetch never replaces the live map
+   * or prevents a normal foreground retry. */
+  async prepare(scale: number) {
+    const id = this.drawingId(scale);
+    const ready = readDrawing(id, { priority: "low" });
+    this.warming = { id, ready };
+    try {
+      this.remember(await ready);
+    } catch {
+      // The foreground loader owns error reporting and retry.
+    } finally {
+      this.warming = undefined;
+    }
+  }
+
+  load(id: string, signal: AbortSignal) {
+    return this.warming?.id === id ? this.warming.ready : readDrawing(id, { signal });
+  }
+
   /**
    * Recreate the compiler's native SVG dimensions, including the upward
    * rounding of fractional sizes. The live viewport has its own width and height.
@@ -78,6 +122,21 @@ export class Sheet {
   }
 }
 const svgNS = "http://www.w3.org/2000/svg";
+
+async function asset(id: string, options: RequestInit) {
+  const response = await fetch("/zones/" + id + ".svg", options);
+  if (!response.ok) throw Error("Map unavailable");
+  return response.text();
+}
+
+/** Validate the native level before caching a response, including speculative loads. */
+async function readDrawing(id: string, options: RequestInit) {
+  const staging = document.createElement("template");
+  staging.innerHTML = await asset(id, options);
+  const svg = staging.content.querySelector("svg");
+  if (svg?.dataset.sheet !== id) throw Error("Unexpected sheet");
+  return svg;
+}
 
 /**
  * Read the flat sequence of symbols emitted by generate.tsx in level order.
@@ -155,11 +214,10 @@ function applyFilters(root: SVGSVGElement, sheet: Sheet, level: number, view: Vi
 }
 
 /**
- * Own the visible sheet, one cached service sprite and one cancellable load.
+ * Own the visible sheet and one cancellable foreground load.
  * Zone catalog changes are handled separately by changeZone in main.ts.
  */
 export class Viewer {
-  private service?: { id: string; levels: Record<number, string> };
   private pending?: { id: string; abort: AbortController; done: Promise<void> };
   constructor(
     private map: HTMLElement,
@@ -178,12 +236,7 @@ export class Viewer {
    * in-flight download. Movement alone must never trigger a new layout.
    */
   update(sheet: Sheet, cam: Camera, view: View) {
-    const levels = sheet.projection.levels;
-    const level = levels.reduce(
-      (a, b) => (Math.abs(Math.log(cam.scale / a)) < Math.abs(Math.log(cam.scale / b)) ? a : b),
-      levels[0]
-    );
-    const id = sheet.prefix + level;
+    const id = sheet.drawingId(cam.scale);
     const serviceId = view.highlight ? sheet.prefix + "line-" + view.highlight : "";
     const request = id + ":" + serviceId;
     const root = this.map.querySelector("svg");
@@ -203,52 +256,44 @@ export class Viewer {
         sheet,
         current,
         view,
-        this.service?.id === serviceId ? this.service.levels[current] : undefined
+        sheet.service?.id === serviceId ? sheet.service.levels[current] : undefined
       );
     };
     if (sameMode) place(root!);
     if (this.pending?.id === request) return;
     this.pending?.abort.abort();
     this.pending = undefined;
-    this.loading.hidden = !!sameMode;
-    const needSheet = root?.dataset.sheet !== id;
-    const needService = serviceId && this.service?.id !== serviceId;
-    if (!needSheet && !needService) return;
+    const cached = sheet.cached(id);
+    const needService = serviceId && sheet.service?.id !== serviceId;
+    this.loading.hidden = !!sameMode || !!cached;
+
+    // A warm switch is synchronous. Reapply the current filters and camera,
+    // then move the actual node back into the viewport without parsing XML.
+    const display = (svg: SVGSVGElement) => {
+      place(svg);
+      sheet.remember(svg);
+      if (svg !== root) this.map.replaceChildren(svg);
+      this.loading.hidden = true;
+    };
+    if (cached && !needService) {
+      if (cached !== root) display(cached);
+      return;
+    }
     const abort = new AbortController();
     const done = (async () => {
-      // A short delay avoids downloading each intermediate level during a
-      // pinch. Never delay the initial sheet or a change of projection.
-      if (sameMode && needSheet) await new Promise((resolve) => setTimeout(resolve, 110));
+      // A short delay avoids downloading each intermediate level during a pinch.
+      if (sameMode && !cached) await new Promise((resolve) => setTimeout(resolve, 110));
       if (abort.signal.aborted) return;
       try {
-        // Fetch both parts under one cancellation token. A late response
-        // must never paint the previous service on a newly selected sheet.
-        async function asset(name: string) {
-          const response = await fetch("/zones/" + name, { signal: abort.signal });
-          if (!response.ok) throw Error("Map unavailable");
-          return response.text();
-        }
-        const [markup, detail] = await Promise.all([
-          needSheet ? asset(id + ".svg") : undefined,
-          needService ? asset(serviceId + ".svg") : undefined
+        const [svg, detail] = await Promise.all([
+          cached ?? sheet.load(id, abort.signal),
+          needService ? asset(serviceId, { signal: abort.signal }) : undefined
         ]);
+        // A background download may have finished after a newer selection.
         if (abort.signal.aborted) return;
-        // Only undefined means the mounted asset can be reused. An empty
-        // response is a broken asset and must go through validation too.
         if (detail !== undefined)
-          this.service = { id: serviceId, levels: serviceLayers(detail, sheet.projection.levels) };
-        if (markup !== undefined) {
-          const staging = document.createElement("template");
-          staging.innerHTML = markup;
-          const svg = staging.content.querySelector("svg");
-          if (svg?.dataset.sheet !== id) throw Error("Unexpected sheet");
-          place(svg);
-          this.map.replaceChildren(svg);
-        } else {
-          // No sheet was requested, so the mounted sheet already matched id.
-          place(root!);
-        }
-        this.loading.hidden = true;
+          sheet.service = { id: serviceId, levels: serviceLayers(detail, sheet.projection.levels) };
+        display(svg);
       } catch (e) {
         if (!abort.signal.aborted) {
           this.loading.textContent = "Could not load this view. Move the map to retry.";
