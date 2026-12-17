@@ -24,7 +24,7 @@ live departures and service changes.
 
 ## Run locally
 
-Railmap requires Node.js 26.15.0 or later and the version of [pnpm](https://pnpm.io/installation) pinned in
+Railmap requires Node.js 26.15.1 or later and the version of [pnpm](https://pnpm.io/installation) pinned in
 [package.json](package.json). The repository includes the map data.
 
 ```sh
