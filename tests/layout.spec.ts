@@ -116,6 +116,62 @@ for (const mode of ["schematic", "geographic"] as const) {
   });
 }
 
+test("geographic land, water and blur fade out before every sheet edge", async ({ page }) => {
+  await page.goto("/#view=geographic&s=1&lon=-73.54&lat=40.97");
+  const map = page.locator("#map");
+  await expect(map.locator('svg[data-sheet^="ny-geographic-"]')).toBeVisible();
+  const background = await map.evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(background).toBe("rgb(233, 238, 241)");
+
+  for (const scale of catalog.geographic.levels) {
+    const markup = read(`dist/zones/ny-geographic-${scale}.svg`);
+    const result = await page.evaluate(
+      async ({ markup, background }) => {
+        const svg = new DOMParser().parseFromString(markup, "image/svg+xml").querySelector("svg")!;
+        // Isolate the geography. Labels can legitimately extend into the margin.
+        svg.replaceChildren(svg.querySelector("#coverage")!.closest("g")!);
+        const { width, height } = svg.viewBox.baseVal;
+        // Use a viewBox twice as wide and tall as the native drawing. Painting
+        // the entire view catches both overflows and a seam just inside the edge.
+        svg.setAttribute("viewBox", [-width / 2, -height / 2, width * 2, height * 2].join(" "));
+        svg.setAttribute("preserveAspectRatio", "none");
+        const canvas = document.createElement("canvas");
+        canvas.width = 720;
+        canvas.height = 600;
+        svg.setAttribute("width", String(canvas.width));
+        svg.setAttribute("height", String(canvas.height));
+        const context = canvas.getContext("2d")!;
+        context.fillStyle = background;
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        const image = new Image();
+        image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.outerHTML);
+        await image.decode();
+        context.drawImage(image, 0, 0);
+        const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+        const edgeX = canvas.width / 4;
+        const edgeY = canvas.height / 4;
+        let leaks = 0,
+          land = 0,
+          water = 0;
+        for (let y = 0; y < canvas.height; y++) {
+          for (let x = 0; x < canvas.width; x++) {
+            const i = (y * canvas.width + x) * 4;
+            if (x <= edgeX || x >= canvas.width - edgeX - 1 || y <= edgeY || y >= canvas.height - edgeY - 1) {
+              if (data[i] !== 233 || data[i + 1] !== 238 || data[i + 2] !== 241) leaks++;
+            } else if (data[i] === 250) land++;
+            else if (data[i] === 190) water++;
+          }
+        }
+        return { leaks, land, water };
+      },
+      { markup, background }
+    );
+    expect(result.leaks, "geographic-" + scale).toBe(0);
+    expect(result.land).toBeGreaterThan(1000);
+    expect(result.water).toBeGreaterThan(1000);
+  }
+});
+
 test("the schematic rivers reach the sea and the five drawn islands stay separate", async ({ page }) => {
   const paper: Paper = JSON.parse(read("public/zones/ny-paper.json"));
   const result = await page.evaluate(({ coast, islands }) => {
@@ -186,6 +242,57 @@ test("the schematic rivers reach the sea and the five drawn islands stay separat
   }, paper);
   expect(result.disconnected).toEqual([]);
   expect(result.separate).toEqual([true, true, true, true, true, true, true]);
+});
+
+test("geographic zoom stops at the full-network fit across screen and panel changes", async ({ page }) => {
+  // Start with a stale, off-center link well below the zoom floor.
+  await page.goto("/#view=geographic&s=1&lon=-75&lat=41.9");
+  const sheet = page.locator('#map[data-ready] > svg[data-sheet^="ny-geographic-"]');
+  const out = page.locator("#out");
+  await expect(sheet).toBeVisible();
+  await expect(out).toBeDisabled();
+  const fitted = await sheet.getAttribute("viewBox");
+  await page.reload();
+  await expect(out).toBeDisabled();
+  await expect(sheet).toHaveAttribute("viewBox", fitted!);
+  await page.locator("#fit").click();
+  await expect(sheet).toHaveAttribute("viewBox", fitted!);
+  await page.locator("#in").click();
+  await expect(out).toBeEnabled();
+  await page.mouse.move(1050, 300);
+  await page.mouse.wheel(0, 1600);
+  await expect(out).toBeDisabled();
+  await expect(sheet).toHaveAttribute("viewBox", fitted!);
+
+  await page.locator("#layers").click();
+  for (const [width, height] of [
+    [1366, 840],
+    [390, 844],
+    [844, 390],
+    [2040, 1270]
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        sheet.evaluate((svg: SVGSVGElement) => {
+          const view = svg.viewBox.baseVal;
+          const zone = svg.querySelector<SVGPathElement>("#zoneBoundary")!.getBBox();
+          const size = Math.max(zone.width / view.width, zone.height / view.height);
+          const inside =
+            zone.x >= view.x &&
+            zone.y >= view.y &&
+            zone.x + zone.width <= view.x + view.width &&
+            zone.y + zone.height <= view.y + view.height;
+          return (
+            inside &&
+            size > 0.68 &&
+            Math.abs(view.width / view.height - svg.clientWidth / svg.clientHeight) < 0.001
+          );
+        })
+      )
+      .toBe(true);
+    await expect(out).toBeDisabled();
+  }
 });
 
 test("fit and minimum zoom center the paper with the panel collapsed", async ({ page }) => {

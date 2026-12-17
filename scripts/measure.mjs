@@ -46,8 +46,11 @@ try {
       if (!meta) continue;
       meta.fitting = {};
       const pts = meta.rail.routes.flatMap((r) => r.paths.flat()).concat(meta.rail.stations.map((s) => s.xy));
-      const xs = pts.map((p) => p[0]),
-        ys = pts.map((p) => p[1]);
+      // The geographic outline can extend past the last stop in any direction.
+      // Include its projected bounds even when the coastline paths are omitted.
+      const [left, top, right, bottom] = meta.limit;
+      const xs = [left, right, ...pts.map((p) => p[0])],
+        ys = [top, bottom, ...pts.map((p) => p[1])];
       for (const level of meta.levels) {
         const svg = await readFile(folder + zone.id + "-" + mode + "-" + level + ".svg", "utf8");
         // Preserve text transforms and station symbols, discarding the

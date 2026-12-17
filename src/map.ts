@@ -94,16 +94,33 @@ export class Cartography {
       return Math.max(x, u) > -10 && Math.min(x, u) < w + 10 && Math.max(y, z) > -10 && Math.min(y, z) < h + 10;
     });
     if (!outside) return geography;
+    // A zoomed-out viewBox can extend well beyond the native sheet. Coast
+    // polygons reach farther still. Bound the muted copy and its filter
+    // output together so neither can paint outside the sheet.
+    const sheet = `x="0" y="0" width="${w}" height="${h}"`;
     const blur = s < 2000 ? 'filter="url(#unmapped)"' : "";
-    return `<defs>
+    // Posters have tighter margins than interactive sheets. The outer half
+    // of the stroke uses 40% of the smallest margin, leaving room for four
+    // standard deviations of blur before the edge. Cap the cost on close-ups.
+    const [left, top, right, bottom] = bounds(maskArea);
+    const margin = Math.max(0, Math.min(left, top, w - right, h - bottom));
+    const feather = Math.min(margin / 8, 24);
+    return `<rect ${sheet} fill="#e9eef1"/>
+    <defs>
       <g id="landscape">${geography}</g>
-      <clipPath id="coverage"><path d="${mask}"/></clipPath>
-      <filter id="unmapped" x="-10%" y="-10%" width="120%" height="120%">
+      <clipPath id="coverage"><path id="zoneBoundary" d="${mask}"/></clipPath>
+      <filter id="unmapped" filterUnits="userSpaceOnUse" ${sheet}>
         <feGaussianBlur stdDeviation="6"/>
       </filter>
+      <filter id="feather" filterUnits="userSpaceOnUse" ${sheet}>
+        <feGaussianBlur stdDeviation="${feather}"/>
+      </filter>
+      <mask id="surround" maskUnits="userSpaceOnUse" ${sheet}>
+        <use href="#zoneBoundary" fill="white" stroke="white" stroke-width="${margin * 0.8}"
+          stroke-linejoin="round" filter="url(#feather)"/>
+      </mask>
     </defs>
-    <use href="#landscape" ${blur}/>
-    <rect width="${w}" height="${h}" fill="#e2e8ed" opacity=".7"/>
+    <g mask="url(#surround)" opacity=".3"><use href="#landscape" ${blur}/></g>
     <use href="#landscape" clip-path="url(#coverage)"/>`;
   }
 

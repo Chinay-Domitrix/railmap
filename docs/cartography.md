@@ -92,7 +92,10 @@ and water names use the space left after station labels. Stations omitted at a g
 ## Shorelines and boundaries
 
 The [geographic renderer](../src/map.ts) draws land polygons over water. The first ring of each polygon is
-its exterior and subsequent rings cut holes. A mask follows the zone boundary and mutes the surrounding area.
+its exterior and subsequent rings cut holes. The same zone outline clips the sharp map and masks the muted
+surround. The mask fades to the neutral background within the narrowest sheet margin. Keep the mask and
+its filter output in sheet coordinates. At minimum zoom the viewport can extend past all four edges,
+exposing any unmasked land or water in the source data.
 
 The [schematic renderer](../src/diagram.ts) draws water from the paper's `coast` paths, then fills the
 `islands` paths with land. The paper clips both layers to a common outline. A separate rectangle supplies the
@@ -128,6 +131,11 @@ at several scales and check that each name is easy to associate with the right m
 Panning changes the SVG `viewBox`. After zooming, the [viewer](../src/viewer.ts) chooses the closest sheet
 by scale ratio. It switches sheets at the geometric mean of adjacent scales. Check both sides of a transition
 when changing the levels or label priorities.
+
+In geographic mode the furthest zoom out is the full-network fit. The build measures each level's
+zone outline, routes, symbols and lettering. The viewer fits those bounds between the controls and
+reuses the resulting camera until the viewport, panel or projection changes. A fitted map stays fitted
+when the screen rotates. A closer view keeps its focus.
 
 | SVG element or attribute | Purpose |
 | --- | --- |

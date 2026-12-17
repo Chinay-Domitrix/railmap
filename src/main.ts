@@ -45,7 +45,8 @@ let currentLoad = 0,
   frame = 0,
   lastUi = "";
 const viewer = new Viewer(map, $("loading"));
-let limit: Box;
+type Framing = Pick<Camera, "center" | "scale">;
+let overview: Framing;
 
 /**
  * Keep the tightest view tied to the last compiled sheet. Smaller screens
@@ -56,13 +57,23 @@ function maxZoom() {
   return mobile() ? last * 0.75 : last;
 }
 
-/** Leave a border around the entire zone even at the smallest allowed viewport scale. */
-const minZoom = () =>
-  Math.min((cam.width - 40) / (limit[2] - limit[0]), (cam.height - 40) / (limit[3] - limit[1])) * 0.55;
+/** The schematic has its own paper border. Geography stops at the full-network fit. */
+function minZoom() {
+  if (!data.schematic) return overview.scale;
+  const [left, top, right, bottom] = atlas.projection.limit;
+  return Math.min((cam.width - 40) / (right - left), (cam.height - 40) / (bottom - top)) * 0.55;
+}
 
 /** Apply the same zoom and center limits to gestures, controls, links and programmatic focus. */
 function constrain() {
   cam.scale = Math.max(minZoom(), Math.min(maxZoom(), cam.scale));
+  // A wheel or pinch can end far from the center. At full extent, return
+  // the entire zone to the same unobstructed rectangle as the Fit button.
+  if (!data.schematic && cam.scale === overview.scale) {
+    cam.center = overview.center;
+    return;
+  }
+  const { limit } = atlas.projection;
   cam.center = cam.center.map((n, i) => Math.min(limit[2 + i], Math.max(limit[i], n))) as XY;
 }
 
@@ -119,7 +130,8 @@ function savePosition() {
     z: data.zone.id,
     lon: lon.toFixed(5),
     lat: lat.toFixed(5),
-    s: String(Math.round(cam.scale))
+    // The saved overview must reopen at the zoom floor after integer rounding.
+    s: String(cam.scale === minZoom() ? Math.floor(cam.scale) : Math.round(cam.scale))
   });
   q.set("view", data.schematic ? "schematic" : "geographic");
   if (view.visible.size !== data.networks.size) q.set("networks", [...view.visible].join(","));
@@ -150,7 +162,7 @@ function position(center: XY, scale: number) {
 function setMap(mode: string) {
   atlas = mode === "schematic" && schematic ? schematic : geographic;
   data = atlas.data;
-  limit = atlas.projection.limit;
+  overview = networkFrame();
 }
 
 /**
@@ -187,54 +199,72 @@ function reset() {
  */
 function fitNetwork(landing = false) {
   closeDetail();
+  const frame = landing ? networkFrame(true) : overview;
+  position(frame.center, frame.scale);
+}
+
+/** Measure the usable rectangle only when the map or its controls change size. */
+function networkFrame(landing = false) {
   const compact = mobile();
   // Fit within the unobstructed rectangle. With the panel collapsed
   // the opposing margins are equal. The open panel reserves its own gutter.
   const right = compact ? 22 : landing ? 56 : 84;
   const left = compact || !expanded ? right : landing ? 296 : 306;
-  const top = expanded && !compact ? (landing ? 52 : 70) : 88;
-  const bottom = top;
-  fitArtwork((level) => atlas.projection.fitting[level], [left, top, right, bottom]);
+  const padding = expanded && !compact ? (landing ? 52 : 70) : 88;
+  // On a landscape phone, two desktop gutters can consume half the map.
+  // Reserve room below for the floating switch before padding the top.
+  const vertical = data.schematic ? 2 * padding : Math.min(2 * padding, cam.height * 0.3);
+  const bottom = Math.min(padding, vertical, Math.max(vertical / 2, 66));
+  const top = vertical - bottom;
+  return frameArtwork((level) => atlas.projection.fitting[level], [left, top, right, bottom]);
+}
+
+/** Keep a fitted map fitted through rotation and panel changes. Preserve a closer view. */
+function refreshOverview() {
+  const fitted = !data.schematic && cam.scale === overview.scale;
+  overview = networkFrame();
+  if (fitted) position(overview.center, overview.scale);
 }
 
 /**
  * Expand the route bounds by each sheet's measured text overhang. The catalog
- * stores these margins in native pixels, while fitArtwork expects world units.
+ * stores these margins in native pixels, while frameArtwork expects world units.
  */
 function fitService(route: Route) {
   // The desktop detail card is 302px wide. On mobile the card is a bottom
   // sheet capped at 40dvh. Leave the mode control clear of the last stop.
   const inset: Insets = mobile() ? [10, 14, 10, window.innerHeight * 0.4 + 28] : [342, 34, 84, 90];
   const [x, y, u, v] = bounds(route.paths.flat());
-  fitArtwork((level) => {
+  const frame = frameArtwork((level) => {
     const [left, top, right, bottom] = route.margins![level];
     return [x - left / level, y - top / level, u + right / level, v + bottom / level];
   }, inset);
+  position(frame.center, frame.scale);
 }
 
 /**
  * The set of printed names changes with scale. Try each sheet's extents
  * at its own zoom range, from the most detailed sheet down.
  */
-function fitArtwork(extent: (level: number) => Box, [left, top, right, bottom]: Insets) {
+function frameArtwork(extent: (level: number) => Box, [left, top, right, bottom]: Insets): Framing {
   const { levels } = atlas.projection;
-  for (let i = levels.length - 1; i >= 0; i--) {
-    const [l, t, r, b] = extent(levels[i]);
+  // Sheet validates that there is at least one level. The first level
+  // has no lower switching point and fits even on a very small viewport.
+  for (let i = levels.length - 1; ; i--) {
+    const [x1, y1, x2, y2] = extent(levels[i]);
     // Viewer.update chooses the nearest scale by ratio. The geometric
     // mean is the switching point. Stay one unit below the upper boundary
     // so rounding the scale in a copied URL cannot change the fitted sheet.
     const max = i + 1 < levels.length ? Math.sqrt(levels[i] * levels[i + 1]) - 1 : maxZoom();
     const scale = Math.max(
       1,
-      Math.min(max, (cam.width - left - right) / (r - l), (cam.height - top - bottom) / (b - t))
+      Math.min(max, (cam.width - left - right) / (x2 - x1), (cam.height - top - bottom) / (y2 - y1))
     );
-    if (i && scale <= Math.sqrt(levels[i - 1] * levels[i])) continue;
-    // Off-center controls shift the usable rectangle. Convert that pixel
-    // displacement back to world units before moving the camera.
-    const centerX = (l + r) / 2 - (left - right) / (2 * scale);
-    const centerY = (t + b) / 2 - (top - bottom) / (2 * scale);
-    position([centerX, centerY], scale);
-    break;
+    if (i > 0 && scale <= Math.sqrt(levels[i - 1] * levels[i])) continue;
+    // Convert asymmetric screen gutters to an offset in world units.
+    const centerX = (x1 + x2) / 2 - (left - right) / (2 * scale);
+    const centerY = (y1 + y2) / 2 - (top - bottom) / (2 * scale);
+    return { center: [centerX, centerY], scale };
   }
 }
 
@@ -249,6 +279,7 @@ function zoom(k: number, p: XY = [cam.width / 2, cam.height / 2]) {
 
 function toggleLayers(show: boolean) {
   expanded = show;
+  refreshOverview();
   redrawUI();
 }
 
@@ -455,6 +486,7 @@ map.addEventListener(
 new ResizeObserver(() => {
   cam.width = map.clientWidth;
   cam.height = map.clientHeight;
+  if (atlas) refreshOverview();
   draw();
 }).observe(map);
 
@@ -471,9 +503,9 @@ async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
   geographic = new Sheet(zone, catalog, "geographic");
   schematic = catalog.schematic ? new Sheet(zone, catalog, "schematic") : undefined;
   sources = catalog.source;
+  expanded = cam.width > 980 && cam.height > 560;
   setMap(params?.get("view") === "geographic" ? "geographic" : "schematic");
   view = { visible: new Set(data.networks.keys()), showNames: true };
-  expanded = cam.width > 980 && cam.height > 560;
   reset();
   if (params?.has("networks"))
     view.visible = new Set(

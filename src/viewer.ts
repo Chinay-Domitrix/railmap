@@ -173,7 +173,7 @@ export class Viewer {
   /**
    * Move the existing sheet immediately, then load missing artwork as needed.
    * The closest native scale minimizes the ratio between camera and sheet
-   * scales in either direction. fitArtwork uses the same transition points.
+   * scales in either direction. frameArtwork uses the same transition points.
    * Requests are keyed by sheet and service, allowing a pan to reuse an
    * in-flight download. Movement alone must never trigger a new layout.
    */

@@ -246,7 +246,8 @@ main {
   user-select: none;
   touch-action: none;
   cursor: grab;
-  background: #c0e3ef;
+  /* Match the margin of both SVG projections and current-view exports. */
+  background: #e9eef1;
 }
 #map.dragging,
 #map.dragging * {
@@ -1196,9 +1197,6 @@ form .primary {
 }
 #searchbox [role="listbox"] {
   max-height: min(58dvh, 480px);
-}
-main.schematic #map {
-  background: #e9eef1;
 }
 main.schematic #scale {
   display: none;
