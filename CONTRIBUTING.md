@@ -43,7 +43,7 @@ This runs Ruff and ty with the versions in [uv.lock](uv.lock). Commit dependency
 
 To reproduce the [CI coverage checks](docs/maintenance.md#coverage-and-sonarqube-cloud), run
 `pnpm run coverage` followed by `uv run --locked python tests/quality.py coverage`. Both line and branch
-coverage must reach 100%. GitHub retains the reports for 14 days.
+coverage must reach 100%. Pull request reports expire after one day.
 
 Choose widely used, actively maintained libraries. For dependency changes, include the lockfile and
 describe any new transitive dependencies or install scripts. See [dependency review](docs/maintenance.md#dependency-review).

@@ -39,7 +39,7 @@ jobs:
           name: coverage-web
           path: coverage/lcov.info
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
 
   python:
     name: Python checks
@@ -68,7 +68,7 @@ jobs:
           name: coverage-python
           path: coverage/python.xml
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
 
   coverage:
     name: Coverage policy
@@ -92,6 +92,8 @@ jobs:
     # personal token to PR code or run the build in the scanner's job.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     environment: sonar
+    outputs:
+      processed: ${{ steps.policy.outputs.processed }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -112,5 +114,30 @@ jobs:
         with:
           args: -Dsonar.qualitygate.wait=true
       - name: Check new and overall code
+        id: policy
         if: "!cancelled() && steps.scan.outcome != 'skipped'"
         run: python3 tests/quality.py sonar
+
+  cleanup:
+    name: Remove coverage reports
+    needs: [coverage, sonar]
+    # A failed threshold still leaves a valid analysis. Wait for both readers
+    # and keep the reports if the scanner never delivered this revision.
+    if: >-
+      always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      needs.sonar.outputs.processed == 'true'
+    permissions:
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Delete this run's LCOV and Python artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions"
+          ids=$(gh api --paginate "$api/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name == "coverage-web" or .name == "coverage-python") | .id')
+          for id in $ids; do
+            gh api --method DELETE "$api/artifacts/$id"
+          done

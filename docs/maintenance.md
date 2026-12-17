@@ -109,6 +109,9 @@ Report generation runs independently of that threshold so a failing check still 
 
 On `main`, a separate job uploads both reports to
 [SonarQube Cloud](https://sonarcloud.io/project/overview?id=Chinay-Domitrix_railmap).
+Once Sonar has processed the commit and both checks have finished, the workflow deletes that run's
+two coverage artifacts, even if a threshold failed. Pull request reports and reports from interrupted
+uploads expire after one day. To regenerate deleted reports, rerun all jobs.
 [Scanner settings](../sonar-project.properties) define the project, source roots and report locations.
 Leave automatic analysis disabled under **Administration → Analysis Method** to avoid competing scans.
 The scanner reads `SONAR_TOKEN` from the GitHub environment `sonar`, restricted to the `main` branch.
