@@ -16,8 +16,8 @@
         if ((link.get("z") || previewZone) !== previewZone || (link.get("view") || previewView) !== previewView) {
           root.classList.add("restoring");
         } else {
-          // Give the header and network controls a frame before laying out
-          // the full drawing. The preview works independently of the app bundle.
+          // Paint the header first. The map and its controls can then appear
+          // together, even while the application bundle is still in flight.
           root.classList.add("preview-pending");
           requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("preview-pending")));
         }
@@ -30,6 +30,13 @@
       content="Explore passenger rail in New York and Washington, DC. Find stations, follow lines and download maps."
     />
     <title>Railmap — New York Metro</title>
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"
+    />
     <link rel="icon" type="image/svg+xml" href="/railmap.svg" />
   </head>
   <body>

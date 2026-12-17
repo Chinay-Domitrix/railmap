@@ -214,7 +214,8 @@ to fit the line around the map controls.
 ## Rendering and exports
 
 [The build](../scripts/build.mjs) inlines the compiled stylesheet, and [sheet generation](../scripts/generate.tsx)
-embeds the first zone's map and controls in the HTML. The browser can paint the header before it lays out the SVG.
+embeds the first zone's map and controls in the HTML. The browser preloads the same font for the header and map.
+It paints the header first, then lays out the drawing and its controls together.
 The viewer loads the controls and the selected catalog in parallel. The catalog includes station coordinates and
 route bounds so the browser can frame a selection without loading the source polylines.
 

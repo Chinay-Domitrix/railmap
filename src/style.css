@@ -268,8 +268,7 @@ main {
   visibility: hidden;
 }
 /* Hidden SVGs still incur path and text layout with visibility: hidden. */
-:is(.preview-pending, .restoring) #map > svg,
-.restoring #controls {
+:is(.preview-pending, .restoring) :is(#map > svg, #controls) {
   display: none;
 }
 #map [data-st],

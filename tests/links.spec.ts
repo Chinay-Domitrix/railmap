@@ -25,6 +25,10 @@ test("the first paint and map preview need only the document", async ({ page }) 
   await expect(page.locator("#map > svg")).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint").length > 0);
   await expect(page.locator('link[rel="stylesheet"]')).toHaveCount(0);
+  // Vite must resolve the preload and the CSS to one fingerprinted asset.
+  const font = await page.locator('link[rel="preload"][as="font"]').getAttribute("href");
+  expect(font).toMatch(/^\/assets\/inter-.*\.woff2$/);
+  expect(await page.locator("head style").textContent()).toContain(font);
   startApp();
   await expect(page.locator("#map[data-ready]")).toBeVisible();
 });
