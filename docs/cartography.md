@@ -213,11 +213,13 @@ to fit the line around the map controls.
 
 ## Rendering and exports
 
-[Sheet generation](../scripts/generate.tsx) embeds the first zone's map and controls in the HTML. The catalog includes
-station coordinates and route bounds so the browser can frame a selection without loading the source polylines.
+[The build](../scripts/build.mjs) inlines the compiled stylesheet, and [sheet generation](../scripts/generate.tsx)
+embeds the first zone's map and controls in the HTML. The browser can paint the header before it lays out the SVG.
+The viewer loads the controls and the selected catalog in parallel. The catalog includes station coordinates and
+route bounds so the browser can frame a selection without loading the source polylines.
 
 The browser keeps the URL fragment local. Before the first paint, [the page](../index.html) compares `z` and `view`
-with the embedded zone and projection. Matching links show the preview immediately. For other links, the page hides
+with the embedded zone and projection. Matching links show the preview on the next frame. For other links, the page hides
 the preview until the controls mount. The viewer detaches the old drawing before it requests the linked sheet, so
 a slow download cannot show a schematic under geographic controls or a map of another city.
 

@@ -26,7 +26,7 @@ import {
   type ZoneData
 } from "./geo";
 
-import { mountControls, type Panel } from "./ui";
+import type { Panel } from "./ui";
 const $ = (id: string) => document.getElementById(id)!;
 const map = $("map");
 let panel: Panel | undefined,
@@ -624,7 +624,12 @@ export type Controls = typeof controls;
 /** Resolve the initial hash before mounting controls so saved views render the correct panel. */
 async function start() {
   const p = new URLSearchParams(location.hash.slice(1));
-  await controls.zone(zones.find((z) => z.id === p.get("z")) || zones[0], p);
+  // Fetch the catalog while React and the control library load. The viewer
+  // can fit the selected sheet without waiting for the controls to hydrate.
+  const [{ mountControls }] = await Promise.all([
+    import("./ui"),
+    controls.zone(zones.find((z) => z.id === p.get("z")) || zones[0], p)
+  ]);
   redrawUI = mountControls(controls, () => {
     map.dataset.ready = "true";
     document.documentElement.classList.remove("restoring");

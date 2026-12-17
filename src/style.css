@@ -264,8 +264,13 @@ main {
 }
 /* Reserve the layout while a link opens a different zone or projection.
    The logo, search box and loading/error message can still be shown. */
-.restoring :is(#map > svg, #controls, #zone, #modes, #north, #scale) {
+.restoring :is(#zone, #modes, #north, #scale) {
   visibility: hidden;
+}
+/* Hidden SVGs still incur path and text layout with visibility: hidden. */
+:is(.preview-pending, .restoring) #map > svg,
+.restoring #controls {
+  display: none;
 }
 #map [data-st],
 #map [data-route] {

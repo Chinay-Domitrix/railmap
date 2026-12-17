@@ -9,9 +9,19 @@
  * Finally render the full-network downloads from those same vectors.
  */
 import { build } from "vite";
+import { readFileSync } from "node:fs";
 import { mkdir, copyFile, readFile, writeFile, readdir } from "node:fs/promises";
-// Only deploy the compiled sheets, controls and runtime assets.
-await build({ publicDir: false });
+// Keep the single stylesheet out of lazy imports. Otherwise opening the
+// exporter would load the same CSS (and its web font) a second time.
+await build({ publicDir: false, build: { cssCodeSplit: false } });
+// The app has one page. Inline its compiled styles so the first paint needs
+// only the document request. Vite has already resolved the hashed font URL.
+const shell = await readFile("dist/index.html", "utf8");
+const styled = shell.replace(/<link rel="stylesheet" crossorigin href="(\/assets\/[^"]+\.css)">/g, (_, path) => {
+  const css = readFileSync("dist" + path, "utf8");
+  return `<style>${css}</style>`;
+});
+await writeFile("dist/index.html", styled);
 await mkdir("dist", { recursive: true });
 for (const f of ["railmap.svg", "_headers"]) await copyFile("public/" + f, "dist/" + f);
 await build({

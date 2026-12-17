@@ -15,6 +15,11 @@
         const { previewZone, previewView } = root.dataset;
         if ((link.get("z") || previewZone) !== previewZone || (link.get("view") || previewView) !== previewView) {
           root.classList.add("restoring");
+        } else {
+          // Give the header and network controls a frame before laying out
+          // the full drawing. The preview works independently of the app bundle.
+          root.classList.add("preview-pending");
+          requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("preview-pending")));
         }
       }
     </script>

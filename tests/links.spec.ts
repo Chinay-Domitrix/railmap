@@ -15,6 +15,20 @@ async function holdRequest(page: Page, pattern: string) {
   return resume;
 }
 
+test("the first paint and map preview need only the document", async ({ page }) => {
+  // Hold the application indefinitely. A time limit on FCP here would
+  // measure runner load as well as the work needed for the first frame.
+  const startApp = await holdRequest(page, "**/assets/index-*.js");
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(page.locator("#home")).toBeVisible();
+  await expect(page.locator("#panel")).toBeVisible();
+  await expect(page.locator("#map > svg")).toBeVisible();
+  await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint").length > 0);
+  await expect(page.locator('link[rel="stylesheet"]')).toHaveCount(0);
+  startApp();
+  await expect(page.locator("#map[data-ready]")).toBeVisible();
+});
+
 // Pause each stage of a real reload. Checking only the settled DOM misses
 // a stale preview both before the module runs and while the SVG is in flight.
 for (const [zone, view] of [
