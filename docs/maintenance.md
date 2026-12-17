@@ -88,9 +88,15 @@ When upgrading Wrangler, check whether the patch and overrides can be removed to
 
 ## Automatic analysis
 
-The [SonarQube Cloud configuration](../.sonarcloud.properties) defines the source and test directories
-for [automatic analysis](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis).
-For a linked repository, manage this setting under **Administration → Analysis Method** in SonarQube Cloud.
+[Railmap on SonarQube Cloud](https://sonarcloud.io/project/overview?id=Chinay-Domitrix_railmap) uses
+[automatic analysis](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis)
+through the GitHub App. [`.sonarcloud.properties`](../.sonarcloud.properties) defines the source and
+test paths. Check **SonarCloud Code Analysis** on GitHub for the result of a push to `main`.
+
+The optional [SonarQube CLI](https://docs.sonarsource.com/sonarqube-cli) reads the project link from
+[`.sonar-config.json`](../.sonar-config.json). After signing in, run `sonar quality-gate status` from
+the repository root to retrieve the latest result. Manage automatic analysis under
+**Administration → Analysis Method** in SonarQube Cloud.
 
 ## Publish to Cloudflare
 
