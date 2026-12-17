@@ -176,7 +176,7 @@ function ExportMap({ ctrl }: Props) {
           </ToggleGroup>
           <p>
             {full
-              ? `${ctx.posterSize.join(" × ")} px · Every service, station and label, with a map key.`
+              ? `${ctx.posterSize.join(" × ")} px · Map key included`
               : "Save what’s on screen at the current zoom, including visible networks and labels."}
           </p>
           <fieldset>
