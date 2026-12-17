@@ -104,8 +104,9 @@ waterways and separation between land masses. Update the sample points when movi
 
 ## Inspecting a build
 
-For changes to the New York diagram generator or rail catalog, [set up Python](maintenance.md#python-setup)
-and run `python scripts/diagram.py` to regenerate the schematic. Then run the following from the repository root.
+For changes to the New York diagram generator or rail catalog, [set up uv](maintenance.md#python-setup)
+and run `uv run --locked python scripts/diagram.py` to regenerate the schematic. Then run the following
+from the repository root.
 
 ```sh
 pnpm build

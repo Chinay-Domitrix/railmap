@@ -37,8 +37,9 @@ To test a running preview instead, use `RAILMAP_URL=http://localhost:4173 pnpm t
 For changes to the drawing, run `pnpm inspect:maps` and
 [review the screenshots](docs/cartography.md#inspecting-a-build) in both views.
 
-For Python changes, [set up the Python tools](docs/maintenance.md#python-setup) and run `pnpm run check:python`
-to check the scripts with Ruff and ty.
+For Python changes, [set up uv](docs/maintenance.md#python-setup) and run `pnpm run check:python`.
+This runs Ruff and ty with the versions in [uv.lock](uv.lock). Commit dependency changes in
+[pyproject.toml](pyproject.toml) together with the updated lockfile.
 
 Choose widely used, actively maintained libraries. For dependency changes, include the lockfile and
 describe any new transitive dependencies or install scripts. See [dependency review](docs/maintenance.md#dependency-review).

@@ -1,5 +1,5 @@
-# Keep pnpm-lock.yaml, pnpm-workspace.yaml and the compiled source data in
-# public/zones under version control. Only the raw feed cache is machine-local.
+# Keep pnpm-lock.yaml, uv.lock and the compiled source data in public/zones
+# under version control. Only the raw feed cache is machine-local.
 /data/raw/
 /.local/
 

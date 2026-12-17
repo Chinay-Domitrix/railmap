@@ -24,28 +24,31 @@ archived. Verify airport stops against current operator information when refresh
 
 ## Python setup
 
-Use Python 3.11 or later. These commands create and activate a virtual environment in a POSIX shell.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run these commands from the
+repository root. uv selects Python 3.11 or later and creates a project environment in `.venv`.
 
 ```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r scripts/requirements.txt ruff ty
+uv sync --locked
+pnpm run check:python
 ```
 
-In a new shell, run `. .venv/bin/activate` to put the environment's Python, Ruff, and ty on your path.
+`uv sync --locked` installs the versions recorded in [uv.lock](../uv.lock) and removes unrelated
+packages from the project environment. `uv run --locked` selects that environment automatically and
+fails if the lockfile needs updating. To run either check independently, use `uv run --locked ruff check`
+or `uv run --locked ty check`.
 
 ## Refresh the New York data
 
-Install `curl` and run the following from the repository root with the virtual environment active.
+Install `curl` and run the following from the repository root.
 The first command replaces cached archives in `data/raw/`. Omit `--refresh` to reuse existing archives
 and fetch only missing ones. The remaining scripts rewrite the shoreline, rail catalog, and schematic
 in `public/zones/`.
 
 ```sh
-python scripts/fetch.py --refresh
-python scripts/coast.py
-python scripts/rail.py
-python scripts/diagram.py
+uv run --locked python scripts/fetch.py --refresh
+uv run --locked python scripts/coast.py
+uv run --locked python scripts/rail.py
+uv run --locked python scripts/diagram.py
 ```
 
 Review the generated changes before publishing.
@@ -64,9 +67,14 @@ Review the generated changes before publishing.
 
 Use `pnpm list --depth Infinity` to review the resolved packages and `pnpm why <package>` to trace
 which dependency brings one in. Check registry deprecations, upstream support and release activity,
-and adoption before adding or upgrading a package. Review the Python tools in
-[scripts/requirements.txt](../scripts/requirements.txt) and the [JPEG XL encoder](../vendor/libjxl/README.md)
-separately. The npm advisory database covers neither.
+and adoption before adding or upgrading a package. Review the [JPEG XL encoder](../vendor/libjxl/README.md)
+separately from the package registries.
+
+[pyproject.toml](../pyproject.toml) declares the map generators' dependencies and the `dev` group
+for Ruff and ty. Use `uv tree --locked` to inspect the dependency tree and `uv audit --locked` to
+check for known vulnerabilities. To update a single package, run `uv lock --upgrade-package <name>`.
+Review the changes to the resolved versions and SHA-256 hashes in `uv.lock`, then repeat the
+[Python setup](#python-setup) checks.
 
 Run `pnpm install --frozen-lockfile` and `pnpm audit` after a lockfile change. The
 [pnpm settings](../pnpm-workspace.yaml) limit install scripts, enforce a one-day release delay,
@@ -92,5 +100,5 @@ Authenticate Wrangler with access to the Cloudflare account that owns the domain
 accounts, set `CLOUDFLARE_ACCOUNT_ID` in the ignored `.env` file. After a build, check the package with
 `pnpm exec wrangler deploy --dry-run`.
 
-With the [Python environment](#python-setup) active, run `pnpm run deploy`. The command runs Ruff and ty,
-builds the maps, and runs Playwright. Wrangler publishes only after all checks pass.
+With [uv installed](#python-setup), run `pnpm run deploy`. The command runs the locked versions of
+Ruff and ty, builds the maps, and runs Playwright. Wrangler publishes only after all checks pass.

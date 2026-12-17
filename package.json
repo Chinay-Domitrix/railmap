@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "test": "playwright test",
     "inspect:maps": "node scripts/inspect.mjs",
-    "check:python": "ruff check && ty check",
+    "check:python": "uv run --locked ruff check && uv run --locked ty check",
     "deploy": "pnpm run check:python && pnpm run build && pnpm test && wrangler deploy"
   },
   "devDependencies": {

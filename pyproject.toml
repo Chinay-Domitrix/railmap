@@ -1,0 +1,20 @@
+[project]
+name = "railmap"
+version = "1.0.0"
+description = "Build passenger rail maps from geographic data and transit schedules."
+requires-python = ">=3.11"
+license = "AGPL-3.0-only"
+dependencies = [
+    "pyshp>=2.3,<4",
+    "shapely>=2.1,<3",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.7",
+    "ty>=1.4.0",
+]
+
+[tool.uv]
+# The generators run directly from scripts/ and produce static map data.
+package = false
