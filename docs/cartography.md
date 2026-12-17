@@ -180,10 +180,19 @@ Fit frames the measured outline, routes, symbols, and lettering between the cont
 zooming out. At the minimum, the viewer centers the zone and uses 55% of the scale that fits its bounds within a
 20-pixel viewport inset. Rotating the screen preserves a fitted or minimum view.
 
-The HTML includes the first schematic. After the requested view opens, the viewer prepares its other projection with the
-same filters and selection. It also prepares the landing views of the previous zone (or the first alternative on a fresh
-visit). A click during a download shares the request. A newer selection supersedes the pending camera without discarding
-a download that the new view still needs.
+The HTML includes the first schematic and the measurements needed to choose each zone's opening scale. A new city
+requires no background downloads. On a pointer press, the picker requests one WebP preview for the chosen city. On
+activation it fetches the catalog and the SVG in parallel. Keyboard activation starts all three requests together. Both
+paths use the same camera calculation as the live map. Opening the menu or hovering over a city costs no requests.
+
+The build renders each preview from its corresponding SVG. The image covers the diagram or the geographic landing area.
+Its center and size are in world units, so the viewer can place it before the catalog arrives. A bitmap has no hit
+targets. Search, filters and exports become available when the viewer has both the catalog and the validated SVG. If the
+preview fails, the map can still open. If the catalog or SVG fails, the previous city remains available.
+
+After a view opens, the viewer prepares the other projection of the current zone with the same filters and selection. A
+click during preparation shares the download. An unfiltered mode switch can show a preview while the drawing loads.
+Filtered maps, station pins and highlighted services skip the preview because it would show the wrong selection.
 
 Each projection keeps two native scales and one service sprite. Only one scale per projection is mounted. The opaque
 foreground map covers the prepared maps, so the browser can reuse their layout and painted layers. SVG fragment

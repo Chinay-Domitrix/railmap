@@ -9,7 +9,7 @@
  */
 import "./style.css";
 import manifest from "../public/zones/index.json";
-import { Sheet, Viewer, type Catalog } from "./viewer";
+import { Sheet, Viewer, nearestLevel, readDrawing, type Catalog } from "./viewer";
 import {
   bounds,
   project,
@@ -26,6 +26,7 @@ import {
   type ZoneData
 } from "./geo";
 
+import { clearPreview, landings, pressPreview, showPreview, type DiagramFrame } from "./preview";
 import type { Panel } from "./ui";
 const $ = (id: string) => document.getElementById(id)!;
 const map = $("viewport");
@@ -41,8 +42,7 @@ let view: View = { visible: new Set(), showNames: true };
 const zones = (manifest as Zone[]).map((zone) => ({ ...zone, catalog: "/zones/" + zone.id + "-index.json" }));
 type RegisteredZone = (typeof zones)[number];
 let data: ZoneData, atlas: Sheet, geographic: Sheet, schematic: Sheet | undefined;
-let currentLoad = 0,
-  frame = 0,
+let frame = 0,
   lastUi = "",
   lastPanel = "";
 const viewer = new Viewer($("map"), $("loading"));
@@ -54,8 +54,8 @@ let minimum: Framing;
  * Keep the tightest view tied to the last compiled sheet. Smaller screens
  * need more surrounding track to keep the next station visible.
  */
-function maxZoom(sheet = atlas) {
-  const last = sheet.projection.levels.at(-1)!;
+function maxZoom(levels = atlas.projection.levels) {
+  const last = levels.at(-1)!;
   return mobile() ? last * 0.75 : last;
 }
 
@@ -182,11 +182,24 @@ function setMap(mode: string) {
  * changes to a different, available projection.
  */
 function switchView(mode: string) {
+  clearPreview();
   const { selected, highlight } = view;
   setMap(mode);
   if (selected !== undefined) station(selected);
   else if (highlight) line(highlight);
-  else reset();
+  else {
+    reset();
+    // The static sheet has every network and label. Never flash it over a
+    // filtered map, station pin or service selection.
+    const id = atlas.drawingId(cam.scale);
+    const hint = landings[data.zone.id]?.[data.schematic ? "schematic" : "geographic"];
+    if (hint && !atlas.cached(id) && view.showNames && view.visible.size === data.networks.size) {
+      const image = showPreview(id, hint, cam);
+      render();
+      void viewer.ready().then(() => image.remove());
+      return;
+    }
+  }
   render();
 }
 
@@ -199,11 +212,17 @@ function reset() {
 
 /** Compute a background camera without temporarily mutating the active projection. */
 function landingFrame(sheet: Sheet, panelOpen: boolean): Framing {
-  if (sheet.data.schematic) {
-    if (!mobile()) return networkFrame(true, sheet, panelOpen);
-    return { center: sheet.projection.focus!, scale: Math.max(cam.width / 1.05, cam.height / 0.78) };
+  return initialFrame(sheet.data.zone, sheet.data.schematic ? sheet.projection : undefined, panelOpen);
+}
+
+/** Both a cold request and the viewer must choose the same camera. Only the
+ * diagram needs measured label bounds. Geographic scale comes from the registry. */
+function initialFrame(zone: Zone, diagram: DiagramFrame | undefined, panelOpen: boolean): Framing {
+  if (diagram) {
+    if (!mobile()) return networkFrame(true, diagram, panelOpen);
+    return { center: diagram.focus!, scale: Math.max(cam.width / 1.05, cam.height / 0.78) };
   }
-  const { center, mobileCenter, width } = sheet.data.zone;
+  const { center, mobileCenter, width } = zone;
   return {
     center: project(mobile() ? mobileCenter || center : center),
     scale: mobile()
@@ -221,7 +240,7 @@ function fitNetwork() {
 }
 
 /** Measure the usable rectangle only when the map or its controls change size. */
-function networkFrame(landing = false, sheet = atlas, panelOpen = expanded) {
+function networkFrame(landing = false, projection: DiagramFrame = atlas.projection, panelOpen = expanded) {
   const compact = mobile();
   // Fit within the unobstructed rectangle. With the panel collapsed
   // the opposing margins are equal. The open panel reserves its own gutter.
@@ -233,7 +252,7 @@ function networkFrame(landing = false, sheet = atlas, panelOpen = expanded) {
   const vertical = Math.min(2 * padding, cam.height / 4);
   const bottom = Math.min(padding, vertical, Math.max(vertical / 2, 66));
   const top = vertical - bottom;
-  return frameArtwork((level) => sheet.projection.fitting[level], [left, top, right, bottom], sheet);
+  return frameArtwork((level) => projection.fitting[level], [left, top, right, bottom], projection.levels);
 }
 
 /** Preserve both overview choices across rotation, without resetting a closer view. */
@@ -261,7 +280,7 @@ function serviceFrame(sheet: Sheet, route: Route): Framing {
       return [x - left / level, y - top / level, u + right / level, v + bottom / level];
     },
     inset,
-    sheet
+    sheet.projection.levels
   );
 }
 
@@ -269,8 +288,7 @@ function serviceFrame(sheet: Sheet, route: Route): Framing {
  * The set of printed names changes with scale. Try each sheet's extents
  * at its own zoom range, from the most detailed sheet down.
  */
-function frameArtwork(extent: (level: number) => Box, [left, top, right, bottom]: Insets, sheet: Sheet): Framing {
-  const { levels } = sheet.projection;
+function frameArtwork(extent: (level: number) => Box, [left, top, right, bottom]: Insets, levels: number[]): Framing {
   // Sheet validates that there is at least one level. The first level
   // has no lower switching point and fits even on a very small viewport.
   for (let i = levels.length - 1; ; i--) {
@@ -278,7 +296,7 @@ function frameArtwork(extent: (level: number) => Box, [left, top, right, bottom]
     // Viewer.update chooses the nearest scale by ratio. The geometric
     // mean is the switching point. Stay one unit below the upper boundary
     // so rounding the scale in a copied URL cannot change the fitted sheet.
-    const max = i + 1 < levels.length ? Math.sqrt(levels[i] * levels[i + 1]) - 1 : maxZoom(sheet);
+    const max = i + 1 < levels.length ? Math.sqrt(levels[i] * levels[i + 1]) - 1 : maxZoom(levels);
     const scale = Math.max(
       1,
       Math.min(max, (cam.width - left - right) / (x2 - x1), (cam.height - top - bottom) / (y2 - y1))
@@ -321,7 +339,7 @@ function showNetwork(id: string) {
 
 /** Reserve space for the station card in the destination projection. */
 function stationFrame(sheet: Sheet, [x, y]: XY): Framing {
-  const scale = Math.min(maxZoom(sheet), Math.max(cam.scale, sheet.data.schematic ? 3600 : 4400));
+  const scale = Math.min(maxZoom(sheet.projection.levels), Math.max(cam.scale, sheet.data.schematic ? 3600 : 4400));
   return {
     center: [x - (mobile() ? 0 : 130) / scale, y + (mobile() ? cam.height * 0.17 : 0) / scale],
     scale
@@ -385,6 +403,7 @@ document.addEventListener("keydown", (e) => {
     e.metaKey ||
     e.ctrlKey ||
     e.altKey ||
+    navigation ||
     !data
   )
     return;
@@ -559,7 +578,10 @@ function defaultView(sheet: Sheet): View {
 let preparation = 0;
 function schedulePreparation() {
   clearTimeout(preparation);
-  preparation = window.setTimeout(prepareAlternate, 40);
+  void viewer.ready().then(() => {
+    clearTimeout(preparation);
+    preparation = window.setTimeout(prepareAlternate, 40);
+  });
 }
 
 /** Predict the same camera the mode switch will choose, including pins
@@ -577,38 +599,91 @@ function prepareAlternate() {
   });
 }
 
-/** Bound the working set to the current and most recently visited zone.
- * With no previous visit, prepare just the first alternative in the picker.
- * Never fetch every city in an expanding registry. */
-function keepNeighbor(zone: RegisteredZone, previous?: RegisteredZone) {
-  const neighbors = previous ? [previous] : zones.filter((candidate) => candidate !== zone).slice(0, 1);
-  const keep = new Set([zone, ...neighbors]);
+/** Keep only the current and last visited cities. No picker entry triggers
+ * a catalog or artwork request until it is selected. */
+function retainVisited(zone: RegisteredZone, previous?: RegisteredZone) {
+  const keep = new Set(previous ? [zone, previous] : [zone]);
   viewer.retain(keep);
   for (const cached of readyZones.keys()) if (!keep.has(cached)) readyZones.delete(cached);
-  return neighbors;
 }
 
-/** Start with the current mode. Check the navigation epoch after every
- * download so a slow response cannot repopulate an evicted city. */
-async function prepareNeighbor(next: RegisteredZone, epoch: number) {
-  const region = readyZones.get(next) ?? (await sheetsFor(next));
-  const order = [region.geographic, region.schematic];
-  if (data.schematic) order.reverse();
-  for (const sheet of order) {
-    if (epoch !== currentLoad) return;
-    readyZones.set(next, region);
-    if (sheet) await viewer.prepare(sheet, { ...cam, ...landingFrame(sheet, defaultPanel()) }, defaultView(sheet));
+let navigation: { zone: RegisteredZone; controller: AbortController } | undefined;
+
+/** Keep the picker and mode buttons usable for a second choice. Search,
+ * exports and network controls still belong to the previous city. */
+function setNavigation(next?: typeof navigation) {
+  navigation = next;
+  // The preview catches map input. Setting inert on the whole viewport
+  // would invalidate styles for every node of every retained SVG.
+  for (const el of document.querySelectorAll<HTMLElement>("#controls, #searchbox, #searchMobile, .actions")) {
+    el.inert = !!next;
+  }
+  redrawUI(false);
+}
+
+/** Resolve a landing sheet without loading its station and service records. */
+function destination(zone: RegisteredZone) {
+  const hints = landings[zone.id];
+  if (!hints) return;
+  const diagram = data.schematic ? hints.schematic : undefined;
+  const camera = initialFrame(zone, diagram, defaultPanel());
+  const mode: keyof ZoneSheets = diagram ? "schematic" : "geographic";
+  const bounds = hints[mode]!;
+  const id = [zone.id, mode, nearestLevel(bounds.levels, camera.scale)].join("-");
+  return { id, bounds, camera, mode };
+}
+
+function pressZone(zone: RegisteredZone) {
+  if (readyZones.has(zone)) return;
+  const target = destination(zone);
+  if (target) pressPreview(target.id);
+}
+
+/** A click starts the catalog and validated SVG together. Keyboard users
+ * can request the preview in this same turn. Neither read waits on it. */
+async function loadDestination(zone: RegisteredZone, signal: AbortSignal) {
+  const target = destination(zone);
+  if (!target) return sheetsFor(zone);
+  const { id, mode, bounds, camera } = target;
+  showPreview(id, bounds, { ...cam, ...camera });
+  const [region, svg] = await Promise.all([sheetsFor(zone), readDrawing(id, { signal })]);
+  region[mode]!.remember(svg);
+  return region;
+}
+
+/** Cancel only the old gesture's drawing. Catalog reads can be shared by a
+ * second click on the same city. Failed reads leave the existing map intact. */
+async function visit(zone: RegisteredZone) {
+  const controller = new AbortController();
+  setNavigation({ zone, controller });
+  const loading = $("loading");
+  loading.textContent = "Loading " + zone.name + "…";
+  loading.hidden = false;
+  try {
+    const region = await loadDestination(zone, controller.signal);
+    if (controller.signal.aborted) return;
+    return region;
+  } catch {
+    if (!controller.signal.aborted) {
+      controller.abort();
+      loading.textContent = "Could not load " + zone.name + ". Select it again to retry.";
+      loading.hidden = false;
+    }
+  } finally {
+    if (navigation?.controller === controller) {
+      setNavigation();
+      clearPreview();
+    }
   }
 }
 
 /** Load both projections from one catalog, then apply optional URL state over the zone defaults. */
 async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
   // Only the latest request may replace the active projection, filters and title.
-  const epoch = ++currentLoad;
   const previous = data?.zone as RegisteredZone | undefined;
   if (!viewer.active.querySelector("svg")) $("loading").hidden = false;
-  const region = readyZones.get(zone) ?? (await sheetsFor(zone));
-  if (epoch !== currentLoad) return;
+  const region = readyZones.get(zone) ?? (await (params ? sheetsFor(zone) : visit(zone)));
+  if (!region) return;
   readyZones.set(zone, region);
   ({ geographic, schematic } = region);
   // The initial HTML already contains one parsed sheet. Keep it available
@@ -649,18 +724,9 @@ async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
 
   document.title = "Railmap — " + zone.name;
   $("loading").hidden = true;
-  const neighbors = keepNeighbor(zone, previous);
+  $("loading").textContent = "Loading map…";
+  retainVisited(zone, previous);
   render();
-  // Give the selected projection priority over speculative downloads.
-  void viewer.ready().then(() => {
-    for (const next of neighbors) {
-      setTimeout(() => {
-        void prepareNeighbor(next, epoch).catch(() => {
-          // Foreground requests retry unavailable catalogs and drawings.
-        });
-      }, 80);
-    }
-  });
 }
 
 /**
@@ -672,6 +738,7 @@ const controls = {
   get state() {
     return {
       map: viewer.active,
+      pendingZone: navigation?.zone,
       cam,
       data,
       geographic: geographic.data,
@@ -692,6 +759,7 @@ const controls = {
   showNetwork,
   closeDetail,
   switchView,
+  pressZone,
   zoom,
   reset,
   toggleLayers,
@@ -711,9 +779,13 @@ const controls = {
     draw();
   },
   zone(zone: RegisteredZone, params?: URLSearchParams) {
+    if (navigation) {
+      navigation.controller.abort();
+      setNavigation();
+    }
+    clearPreview();
     if (data?.zone.id === zone.id) {
-      // Reselecting the current zone cancels any slower switch still in flight.
-      currentLoad++;
+      $("loading").hidden = true;
       return reset();
     }
     return changeZone(zone, params);

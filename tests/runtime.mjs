@@ -254,6 +254,12 @@ test("a geographic-only zone builds a navigable map and measures every sheet", a
   assert.equal(Object.keys(catalog.geographic.fitting).length, catalog.geographic.levels.length);
   const html = await readFile(join(cwd, "dist/index.html"), "utf8");
   assert.match(html, /test-geographic-555/);
+  const hints = JSON.parse(/<script id="landings"[^>]*>([^<]*)/.exec(html)[1]);
+  assert.deepEqual(hints.test.geographic.levels, catalog.geographic.levels);
+  for (const level of catalog.geographic.levels) {
+    const preview = await readFile(join(cwd, `dist/zones/test-geographic-${level}.webp`));
+    assert.equal(preview.toString("ascii", 8, 12), "WEBP");
+  }
   assert.doesNotMatch(html, /id="schematic"/);
 
   await writeFile(join(cwd, "dist/index.html"), "<main></main>");

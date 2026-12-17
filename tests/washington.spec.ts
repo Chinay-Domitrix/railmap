@@ -3,7 +3,7 @@
 
 /** Exercise the production zone selector, independent of the synthetic coverage fixture. */
 import { readFileSync } from "node:fs";
-import { test, expect } from "./fixtures";
+import { test, expect, type Page } from "./fixtures";
 import type { Rail } from "../src/geo";
 
 const rail: Rail = JSON.parse(readFileSync("public/zones/dc-rail.json", "utf8"));
@@ -98,10 +98,33 @@ test("Mobile service bookmarks distinguish the Auto Train terminal from the VRE 
   await expect(page.locator('#selection path[d^="M-7 -7"]')).toHaveCount(1);
 });
 
-test("prepared mode and zone switches commit in the click and reuse the same surfaces offline", async ({ page }) => {
+/** Hold a response until assertions have observed the intermediate frame. */
+function holdRequest() {
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { wait, release };
+}
+
+async function choose(page: Page, name: string) {
+  await page.locator("#zone").click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
+/** Populate the two-city working set through real visits. */
+async function visitBoth(page: Page) {
   await page.goto("/");
   const surfaces = page.locator("#viewport > div > svg");
+  await expect(surfaces).toHaveCount(2);
+  await choose(page, "Washington, DC");
   await expect(surfaces).toHaveCount(4);
+  await choose(page, "New York Metro");
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
+}
+
+test("prepared mode and zone switches commit in the click and reuse the same surfaces offline", async ({ page }) => {
+  await visitBoth(page);
   const requests: string[] = [];
   await page.route("**/zones/*", (route) => {
     requests.push(route.request().url());
@@ -145,26 +168,140 @@ test("prepared mode and zone switches commit in the click and reuse the same sur
   expect(requests).toEqual([]);
 });
 
-test("a failed neighboring catalog is retried on selection", async ({ page }) => {
-  await page.route("**/dc-index.json", (route) => route.fulfill({ status: 503 }), { times: 1 });
-  const failed = page.waitForResponse(
-    (response) => response.url().endsWith("/dc-index.json") && response.status() === 503
+test("keyboard selection starts a cold map without a pointer press", async ({ page }) => {
+  const requests: string[] = [];
+  await page.goto("/#view=geographic");
+  await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/zones/dc-")) requests.push(path);
+  });
+  await page.locator("#zone").press("Enter");
+  await page.getByRole("menuitem", { name: "Washington, DC" }).press("Enter");
+  const map = page.locator("#map > svg");
+  await expect(map).toHaveAttribute("data-sheet", /^dc-geographic-/);
+  const id = await map.getAttribute("data-sheet");
+  expect(requests).toEqual(
+    expect.arrayContaining(["/zones/dc-index.json", "/zones/" + id + ".webp", "/zones/" + id + ".svg"])
   );
+});
+
+test("selecting the same pending city twice shares a single catalog", async ({ page }) => {
+  const { wait, release } = holdRequest();
+  let requests = 0;
+  await page.route("**/dc-index.json", async (route) => {
+    requests++;
+    await wait;
+    await route.continue();
+  });
   await page.goto("/");
-  await failed;
+  await choose(page, "Washington, DC");
+  await expect(page.locator("#preview img")).toBeVisible();
+  await choose(page, "Washington, DC");
+  release();
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-schematic-/);
+  expect(requests).toBe(1);
+});
+
+test("switching with a pin keeps the selected station and skips the unfiltered preview", async ({ page }) => {
+  await page.goto("/#station=0");
+  const detail = page.locator("#detail h2");
+  await expect(detail).toBeVisible();
+  const station = await detail.innerText();
+  const images: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith(".webp")) images.push(request.url());
+  });
+  await page.locator("#geographic").click();
+  await expect(page.locator('#map > svg[data-sheet^="ny-geographic-"] #pin')).toBeAttached();
+  await expect(detail).toHaveText(station);
+  expect(images).toEqual([]);
+});
+
+test("a failed cold catalog keeps the old city usable and allows a retry without a preview", async ({ page }) => {
+  await page.route("**/dc-index.json", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await page.route("**/dc-*.webp", (route) => route.abort());
+  await page.goto("/");
+  await choose(page, "Washington, DC");
+  await expect(page.locator("#loading")).toContainText("Select it again to retry");
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
-  await page.locator("#zone").click();
-  await page.getByRole("menuitem", { name: "Washington, DC" }).click();
+  await expect(page.locator("#preview img")).toHaveCount(0);
+  await choose(page, "Washington, DC");
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-schematic-/);
 });
 
-test("a zone change during preparation uses one request and the latest selection", async ({ page }) => {
-  let release!: () => void;
-  const wait = new Promise<void>((resolve) => {
-    release = resolve;
+test("a cold switch requests only the chosen city, without a catalog waterfall", async ({ page }) => {
+  const requests: string[] = [];
+  const { wait, release } = holdRequest();
+  await page.route("**/zones/dc-*", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    requests.push(path);
+    if (!path.endsWith(".webp")) await wait;
+    await route.continue();
   });
+  await page.goto("/");
+  await expect(page.locator("#viewport > div > svg")).toHaveCount(2);
+  await page.locator("#zone").click();
+  const destination = page.getByRole("menuitem", { name: "Washington, DC" });
+  await destination.hover();
+  await destination.dispatchEvent("pointerdown", { button: 2 });
+  expect(requests).toEqual([]);
+  await destination.click();
+  const preview = page.locator("#preview img");
+  await expect(preview).toBeVisible();
+  await expect(page.locator("#zone")).toContainText("Washington, DC");
+  await expect(page.locator("#panel")).toBeHidden();
+  await page.keyboard.press("/");
+  await expect(page.locator("#searchbox")).toHaveAttribute("data-open", "false");
+  await expect(page.locator("#header .actions")).toHaveJSProperty("inert", true);
+  const path = (await preview.getAttribute("src"))!.slice(0, -5);
+  expect(path).toMatch(/^\/zones\/dc-schematic-\d+$/);
+  await expect.poll(() => [...requests].sort()).toEqual(["/zones/dc-index.json", path + ".svg", path + ".webp"]);
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
+  release();
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", path.split("/").at(-1)!);
+  await expect(preview).toHaveCount(0);
+  await expect(page.locator("#header .actions")).toHaveJSProperty("inert", false);
+  expect(requests.filter((name) => name.endsWith(".svg") && name.includes("schematic"))).toHaveLength(1);
+});
+
+test("reselecting the current city cancels an outstanding preview and drawing", async ({ page }) => {
+  const { wait, release } = holdRequest();
+  await page.route("**/dc-schematic-*.svg", async (route) => {
+    await wait;
+    await route.continue();
+  });
+  await page.goto("/");
+  await choose(page, "Washington, DC");
+  await expect(page.locator("#preview img")).toBeVisible();
+  await choose(page, "New York Metro");
+  release();
+  await expect(page.locator("#preview img")).toHaveCount(0);
+  await expect(page.locator("#loading")).toBeHidden();
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
+});
+
+test("a mode change while the other city loads supersedes its preview", async ({ page }) => {
+  const { wait, release } = holdRequest();
+  await page.route("**/dc-index.json", async (route) => {
+    await wait;
+    await route.continue();
+  });
+  await page.goto("/");
+  await choose(page, "Washington, DC");
+  await expect(page.locator("#preview img")).toBeVisible();
+  await page.locator("#geographic").click();
+  await expect(page.locator("#preview img")).toHaveCount(0);
+  release();
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-geographic-/);
+  await page.locator("#schematic").click();
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-schematic-/);
+});
+
+test("an unprepared projection shows a temporary map while sharing the pending SVG", async ({ page }) => {
+  const { wait, release } = holdRequest();
   let requests = 0;
-  const pattern = "**/zones/dc-schematic-*.svg";
+  const pattern = "**/ny-geographic-*.svg";
   await page.route(pattern, async (route) => {
     requests++;
     await wait;
@@ -173,24 +310,18 @@ test("a zone change during preparation uses one request and the latest selection
   const started = page.waitForRequest(pattern);
   await page.goto("/");
   await started;
-  await page.locator("#zone").click();
-  await page.getByRole("menuitem", { name: "Washington, DC" }).click();
-  await expect(page.locator("#zone")).toContainText("Washington, DC");
   await page.locator("#geographic").click();
-  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-geographic-/);
+  await expect(page.locator("#preview img")).toBeVisible();
   release();
-  await expect(page.locator('#viewport [aria-hidden] svg[data-sheet^="dc-schematic-"]')).toBeAttached();
-  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-geographic-/);
-  await page.locator("#schematic").click();
-  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-schematic-/);
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
+  await expect(page.locator("#preview img")).toHaveCount(0);
   expect(requests).toBe(1);
 });
 
 test("closing the mobile zone menu does not restyle the atlas", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await visitBoth(page);
   const artwork = page.locator("#viewport > div > svg");
-  await expect(artwork).toHaveCount(4);
   await page.locator("#zone").click();
   const destination = page.getByRole("menuitem", { name: "Washington, DC" });
   await expect(destination).toBeVisible();

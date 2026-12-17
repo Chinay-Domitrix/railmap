@@ -288,6 +288,31 @@ main {
 #viewport [data-route] {
   cursor: pointer;
 }
+/* A cold switch can paint a static sheet while its interactive counterpart
+   loads. A missing image leaves the loading status and previous map intact. */
+#preview {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+  will-change: opacity;
+}
+#preview:has(img.loaded) {
+  background: #e9eef1;
+}
+#preview:not(:empty) {
+  pointer-events: auto;
+  cursor: progress;
+}
+#preview img {
+  position: absolute;
+}
+#preview:has(img.loaded) ~ #controls[inert] :is(#panel, #detail),
+#preview img:not(.loaded),
+#preview:has(img.loaded) ~ :is(#loading, #scale, #north) {
+  visibility: hidden;
+}
 #loading {
   position: absolute;
   top: 50%;

@@ -27,7 +27,7 @@ test("a geographic-only zone supports mobile export and keeps its mode on exit",
       contentType: "image/svg+xml"
     });
   });
-  // The neighboring zone may be requested before its menu item is clicked.
+  // Hold the next catalog so a second click can cancel the pending switch.
   let release!: () => void;
   const delay = new Promise<void>((resolve) => {
     release = resolve;

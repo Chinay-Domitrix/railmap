@@ -5,10 +5,57 @@
 // time. The client only needs four numbers per level to fit an entire sheet.
 import { readFile, writeFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
+import { project, screen } from "../src/geo.ts";
 
 const folder = "dist/zones/";
 const read = async (name) => JSON.parse(await readFile(folder + name, "utf8"));
 const font = await readFile("node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2");
+// The zone menu needs only the framing numbers to request the correct level
+// before the station catalog arrives. Artwork stays in separate, on-demand files.
+const landings = {};
+
+/** Cover the geographic landing cameras without encoding the entire coastline
+ * at poster resolution. Schematic views can show the entire printed sheet. */
+function previewBounds(zone, mode, meta) {
+  if (mode === "schematic") return { center: meta.center, size: meta.extent };
+  const [x, y] = project(zone.center);
+  const [u, v] = project(zone.mobileCenter ?? zone.center);
+  return {
+    center: [(x + u) / 2, (y + v) / 2],
+    size: [zone.width + Math.abs(u - x), zone.width + Math.abs(v - y)]
+  };
+}
+
+/** Rasterize the same labeled SVG the viewer will mount. The preview uses
+ * world coordinates so its tracks stay still when the interactive SVG arrives. */
+async function savePreview(page, id, svg, meta, level, bounds) {
+  const [width, height] = meta.extent.map((n) => Math.ceil(n * level));
+  const [cx, cy] = screen({ center: meta.center, scale: level, width, height }, bounds.center);
+  const [w, h] = bounds.size.map((n) => n * level);
+  const factor = Math.min(1, 1440 / Math.max(w, h));
+  const source = svg
+    .replace(/viewBox="[^"]+"/, `viewBox="${cx - w / 2} ${cy - h / 2} ${w} ${h}"`)
+    .replace(/width="[^"]+" height="[^"]+"/, `width="${Math.ceil(w * factor)}" height="${Math.ceil(h * factor)}"`)
+    .replace(
+      ">",
+      `><style>@font-face{font-family:Inter;src:url(data:font/woff2;base64,${font.toString("base64")}) format("woff2");font-weight:100 900}</style>`
+    );
+  const webp = await page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = "data:image/svg+xml;base64," + base64;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#e9eef1";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0);
+    return canvas.toDataURL("image/webp", 0.85).split(",")[1];
+  }, Buffer.from(source).toString("base64"));
+  await writeFile(folder + id + ".webp", Buffer.from(webp, "base64"));
+}
+
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
@@ -18,6 +65,7 @@ try {
   await page.evaluate(() => document.fonts.load("600 13px Inter").then(() => true));
   for (const zone of await read("index.json")) {
     const name = zone.id + "-index.json";
+    const entry = (landings[zone.id] = {});
     const index = await read(name);
     if (index.schematic) {
       const paper = JSON.parse(await readFile("public/zones/" + zone.paper, "utf8"));
@@ -45,6 +93,9 @@ try {
       const meta = index[mode];
       if (!meta) continue;
       meta.fitting = {};
+      const bounds = previewBounds(zone, mode, meta);
+      entry[mode] = { ...bounds, levels: meta.levels };
+      if (mode === "schematic") Object.assign(entry[mode], { fitting: meta.fitting, focus: meta.focus });
       const pts = meta.rail.routes.flatMap((r) => r.paths.flat()).concat(meta.rail.stations.map((s) => s.xy));
       // The geographic outline can extend past the last stop in any direction.
       // Include its projected bounds even when the coastline paths are omitted.
@@ -52,7 +103,9 @@ try {
       const xs = [left, right, ...pts.map((p) => p[0])],
         ys = [top, bottom, ...pts.map((p) => p[1])];
       for (const level of meta.levels) {
-        const svg = await readFile(folder + zone.id + "-" + mode + "-" + level + ".svg", "utf8");
+        const id = [zone.id, mode, level].join("-");
+        const svg = await readFile(folder + id + ".svg", "utf8");
+        await savePreview(page, id, svg, meta, level, bounds);
         // Preserve text transforms and station symbols, discarding the
         // expensive coastline and track paths. Route bounds below still
         // contribute endpoints even when no marker or label was printed.
@@ -93,6 +146,15 @@ try {
     }
     await writeFile(folder + name, JSON.stringify(index));
   }
+  // Store only camera hints in the HTML. The catalog remains
+  // authoritative for all service, search, and zoom operations.
+  const file = "dist/index.html";
+  const html = await readFile(file, "utf8");
+  const hints = JSON.stringify(landings).replaceAll("<", "\\u003c");
+  await writeFile(
+    file,
+    html.replace(/(<script id="landings"[^>]*>)[^<]*/, (_, start) => start + hints)
+  );
 } finally {
   await browser.close();
 }

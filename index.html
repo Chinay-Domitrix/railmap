@@ -40,6 +40,9 @@
     <link rel="icon" type="image/svg+xml" href="/railmap.svg" />
   </head>
   <body>
+    <script id="landings" type="application/json">
+      {}
+    </script>
     <header id="header"></header>
     <main>
       <div
@@ -49,6 +52,7 @@
       >
         <div id="map"></div>
       </div>
+      <div id="preview" aria-hidden="true"></div>
       <div id="loading" role="status">Loading map…</div>
       <div id="controls"></div>
       <div id="tooltip" hidden></div>

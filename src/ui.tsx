@@ -276,14 +276,19 @@ function SearchBox({ ctrl }: Props) {
     // Once open, the combobox owns keyboard input, including literal slashes.
     if (open) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key === "/" && e.target !== input.current && !document.querySelector("[role=dialog]")) {
+      if (
+        e.key === "/" &&
+        e.target !== input.current &&
+        !ctrl.state.pendingZone &&
+        !document.querySelector("[role=dialog]")
+      ) {
         e.preventDefault();
         show();
       }
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, [open]);
+  }, [open, ctrl]);
 
   return (
     <>
@@ -388,7 +393,8 @@ function SearchOption({ data, item }: { data: ZoneData; item: Destination }) {
 
 /** Render the zone picker, search and dialogs separately from the controls over the map. */
 export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
-  const { data, zones, sources, canSwitch } = ctrl.state;
+  const { data, zones, sources, canSwitch, pendingZone } = ctrl.state;
+  const displayedZone = pendingZone ?? data.zone;
   const [about, setAbout] = useState(false);
   // The closed picker has no index. It reads the active catalog on open,
   // so changing the map need not remount the combobox and its focus hooks.
@@ -424,7 +430,7 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
         <Menu.Root modal={false}>
           <Menu.Trigger id="zone">
             <MapPin />
-            <span>{data.zone.name}</span>
+            <span>{displayedZone.name}</span>
             <ChevronDown />
           </Menu.Trigger>
           <Menu.Portal>
@@ -432,9 +438,15 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
               <Menu.Popup className="card zoneMenu">
                 <div className="subhead">Map zones</div>
                 {zones.map((z) => (
-                  <Menu.Item key={z.id} onClick={() => ctrl.zone(z)}>
+                  <Menu.Item
+                    key={z.id}
+                    onPointerDown={(event) => {
+                      if (event.button === 0) ctrl.pressZone(z);
+                    }}
+                    onClick={() => ctrl.zone(z)}
+                  >
                     {z.name}
-                    {data.zone.id === z.id && <Check />}
+                    {displayedZone.id === z.id && <Check />}
                   </Menu.Item>
                 ))}
                 <Menu.Item onClick={() => setAbout(true)}>

@@ -43,6 +43,11 @@ export type Catalog = {
   geographic: Projection;
 };
 
+/** Use the same geometric midpoint before and after a zone catalog arrives. */
+export function nearestLevel(levels: number[], scale: number) {
+  return levels.reduce((a, b) => (Math.abs(Math.log(scale / a)) < Math.abs(Math.log(scale / b)) ? a : b), levels[0]);
+}
+
 /**
  * Bind one projection to its asset prefix and search lookups. The catalog
  * already uses world coordinates. Projecting it again would shift every pin.
@@ -77,12 +82,7 @@ export class Sheet {
   }
   /** Match the geometric midpoints used by the camera's fit calculation. */
   drawingId(scale: number) {
-    const levels = this.projection.levels;
-    const level = levels.reduce(
-      (a, b) => (Math.abs(Math.log(scale / a)) < Math.abs(Math.log(scale / b)) ? a : b),
-      levels[0]
-    );
-    return this.prefix + level;
+    return this.prefix + nearestLevel(this.projection.levels, scale);
   }
 
   /** Commit only a result that still matches the requested camera and selection. */
@@ -144,7 +144,7 @@ async function asset(id: string, options: RequestInit) {
 }
 
 /** Validate the native level before caching a response, including speculative loads. */
-async function readDrawing(id: string, options: RequestInit) {
+export async function readDrawing(id: string, options: RequestInit) {
   const svg = await asset(id, options);
   if (svg.dataset.sheet !== id) throw Error("Unexpected sheet");
   return svg;
