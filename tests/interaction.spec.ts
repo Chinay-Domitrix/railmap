@@ -11,6 +11,19 @@ async function openMap(page: Page, hash = "") {
   await expect(page.locator("#map[data-ready] > svg")).toBeVisible();
 }
 
+/** Find empty map space outside the panel, using the same hit targets as a real pointer. */
+async function clickBlankMap(page: Page) {
+  const point = await page.evaluate(() => {
+    const x = innerWidth - 12;
+    for (let y = 90; y < innerHeight - 30; y += 10) {
+      const element = document.elementFromPoint(x, y);
+      if (element?.closest("#map") && !element.closest("[data-route],[data-st]")) return { x, y };
+    }
+    throw new Error("No blank space beside the panel");
+  });
+  await page.mouse.click(point.x, point.y);
+}
+
 test("returning to either map reuses its parsed sheet and current filters offline", async ({ page }) => {
   await openMap(page);
   const map = page.locator("#map > svg");
@@ -170,9 +183,12 @@ test("line focus respects hidden labels and nearby stops navigate to another sta
   await page.getByRole("combobox").fill("Grand Central");
   await page.getByRole("option").first().click();
   await page.locator("#detail .subhead").filter({ hasText: "Nearby stops" }).locator("+ button").first().click();
-  await expect(page.locator("#detail h2")).not.toHaveText("Grand Central");
+  await expect(page.locator("#detail h2")).toHaveText("Grand Central-42 St");
+  // The station card updates before the enlarged overview gives way to the
+  // detailed sheet. A point on a marker can become empty during that swap.
+  await expect(page.locator('#map > svg[data-sheet="ny-schematic-4400"] #pin')).toBeAttached();
   await page.locator("#map").dispatchEvent("pointerleave");
-  await page.mouse.click(750, 150);
+  await clickBlankMap(page);
   await expect(page.locator("#detail")).toBeHidden();
 });
 
@@ -184,14 +200,7 @@ test("mobile layers close on Escape and a tap away from the map targets", async 
   await page.keyboard.press("Escape");
   await expect(page.locator("#layerBody")).toBeHidden();
   await page.locator("#layers").click();
-  const blank = await page.evaluate(() => {
-    for (let y = 90; y < innerHeight - 30; y += 10) {
-      const element = document.elementFromPoint(innerWidth - 12, y);
-      if (element?.closest("#map") && !element.closest("[data-route],[data-st]")) return y;
-    }
-    throw new Error("No blank space beside the panel");
-  });
-  await page.mouse.click(378, blank);
+  await clickBlankMap(page);
   await expect(page.locator("#layerBody")).toBeHidden();
 });
 
