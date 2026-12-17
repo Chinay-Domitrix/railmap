@@ -1,3 +1,5 @@
+engineStrict: true
+
 allowBuilds:
   esbuild: true
   workerd: true
@@ -11,7 +13,7 @@ trustPolicy: no-downgrade
 
 # Wrangler imports cloudflare/shims/web. The SDK also eagerly imports a
 # fallback for older Node versions, pulling in the archived node-domexception.
-# Use the SDK's built-in web runtime for both paths on Node 24+.
+# Use the SDK's built-in web runtime for both module formats.
 patchedDependencies:
   cloudflare@5.2.0: patches/cloudflare@5.2.0.patch
 overrides:

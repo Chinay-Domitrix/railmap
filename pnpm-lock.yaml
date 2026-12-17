@@ -205,7 +205,7 @@ overrides:
   '@cspotcode/source-map-support@0.8.1>@jridgewell/trace-mapping': 0.3.31
 
 patchedDependencies:
-  cloudflare@5.2.0: 58b12b1a846398d81ec1b8f6a481f5520ca4ba29d6614877e62ac908d3e9610d
+  cloudflare@5.2.0: 16ff5c5aeb7e5353c00551e755ff14772419ac946832255b055e39f6231efcd4
 
 importers:
 
@@ -1737,7 +1737,7 @@ snapshots:
 
   chalk@5.3.0: {}
 
-  cloudflare@5.2.0(patch_hash=58b12b1a846398d81ec1b8f6a481f5520ca4ba29d6614877e62ac908d3e9610d):
+  cloudflare@5.2.0(patch_hash=16ff5c5aeb7e5353c00551e755ff14772419ac946832255b055e39f6231efcd4):
     dependencies:
       '@types/node': 18.19.130
 
@@ -2035,7 +2035,7 @@ snapshots:
       '@cloudflare/workers-utils': 0.64.0
       '@cspotcode/source-map-support': 0.8.1
       '@types/yargs': 17.0.24
-      cloudflare: 5.2.0(patch_hash=58b12b1a846398d81ec1b8f6a481f5520ca4ba29d6614877e62ac908d3e9610d)
+      cloudflare: 5.2.0(patch_hash=16ff5c5aeb7e5353c00551e755ff14772419ac946832255b055e39f6231efcd4)
       devtools-protocol: 0.0.1182435
       esbuild: 0.28.2
       miniflare: 5.20261208.1(@types/node@26.6.12)

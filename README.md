@@ -21,12 +21,19 @@ Check with the operator for live departures and service changes.
 
 ## Run locally
 
-Install Node.js 24 or later and the version of [pnpm](https://pnpm.io/installation) pinned in
-[package.json](package.json). The repository includes the map data.
+Railmap requires Node.js 26 LTS (26.15.0 or later within 26.x) and the version of
+[pnpm](https://pnpm.io/installation) pinned in [package.json](package.json). The repository
+includes the map data.
 
 ```sh
 git clone https://github.com/Chinay-Domitrix/railmap.git
 cd railmap
+```
+
+If you use [nvm](https://github.com/nvm-sh/nvm), run `nvm install` in the repository to install
+and select the version in [`.nvmrc`](.nvmrc). Use `nvm use` in subsequent shells.
+
+```sh
 pnpm install --frozen-lockfile
 pnpm exec playwright install chromium
 pnpm dev
