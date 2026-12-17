@@ -178,7 +178,7 @@ header {
   box-shadow: 0 0 0 3px #286cbc16;
   border-color: #7798bc;
 }
-[cmdk-input] {
+.input input {
   flex: auto;
   width: 100%;
   border: none;
@@ -190,11 +190,11 @@ header {
   font-size: 14px;
   letter-spacing: -0.12px;
 }
-[cmdk-input]::placeholder {
+.input input::placeholder {
   color: #707b8c;
   opacity: 1;
 }
-[cmdk-input]::-webkit-search-cancel-button {
+.input input::-webkit-search-cancel-button {
   display: none;
 }
 kbd {
@@ -412,7 +412,7 @@ main {
   background: white;
   box-shadow: 0 1px 3px #12213024;
 }
-#labels[data-state="checked"] {
+#labels[data-checked] {
   background: var(--ink);
   justify-content: end;
 }
@@ -546,7 +546,7 @@ main {
   right: auto;
   min-width: 215px;
 }
-.popover [cmdk-item],
+.popover [role="option"],
 .list button {
   display: flex;
   align-items: center;
@@ -561,10 +561,10 @@ main {
   font-size: 13px;
   line-height: 1.4;
 }
-.popover [cmdk-item][aria-selected="true"] {
+.popover [role="option"][data-highlighted] {
   background: #edf3fa;
 }
-.popover [cmdk-item] small,
+.popover [role="option"] small,
 .list small {
   display: block;
   font-weight: 430;
@@ -769,7 +769,7 @@ fieldset {
   position: relative;
   cursor: pointer;
 }
-.formats button[data-state="checked"] {
+.formats button[data-checked] {
   background: #eff4f9;
   border-color: var(--ink);
   box-shadow: inset 0 0 0 0.5px var(--ink);
@@ -866,7 +866,7 @@ form .primary {
     gap: 7px;
     height: 39px;
   }
-  [cmdk-input] {
+  .input input {
     font-size: 13px;
   }
   .network {
@@ -982,7 +982,7 @@ form .primary {
     right: 19px;
     top: 18px;
   }
-  [cmdk-input] {
+  .input input {
     font-size: 16px;
   }
   .popover {
@@ -1063,7 +1063,7 @@ form .primary {
   letter-spacing: -0.13px;
   color: #526074;
 }
-#modes button[data-state="on"] {
+#modes button[data-pressed] {
   background: var(--ink);
   color: white;
 }
@@ -1098,8 +1098,10 @@ form .primary {
   }
 }
 
-.zoneMenu {
+.zonePositioner {
   z-index: 20;
+}
+.zoneMenu {
   padding: 7px;
   min-width: 218px;
 }
@@ -1126,7 +1128,7 @@ form .primary {
   border: 1px solid #76818f;
   border-radius: 4px;
 }
-.check button[data-state="checked"] {
+.check button[data-checked] {
   background: var(--ink);
   border-color: var(--ink);
   color: white;
@@ -1139,14 +1141,8 @@ form .primary {
 .check {
   cursor: pointer;
 }
-#searchbox [cmdk-list] {
+#searchbox [role="listbox"] {
   max-height: min(58dvh, 480px);
-}
-#searchbox [cmdk-list-sizer] {
-  width: 100%;
-}
-#searchbox [cmdk-input] {
-  width: 100%;
 }
 main.schematic #map {
   background: #e9eef1;
@@ -1167,7 +1163,7 @@ main.schematic #scale {
   height: 35px;
   font-size: 13px;
 }
-.scope button[data-state="on"] {
+.scope button[data-pressed] {
   background: white;
   box-shadow: 0 1px 4px #17283922;
 }

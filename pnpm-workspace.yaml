@@ -2,3 +2,24 @@ allowBuilds:
   esbuild: true
   workerd: true
   sharp: true
+
+# Keep new registry publications out of automatic resolution for a day.
+minimumReleaseAge: 1440
+blockExoticSubdeps: true
+# Reject releases that lose previously established publisher trust.
+trustPolicy: no-downgrade
+
+# Wrangler imports cloudflare/shims/web. The SDK also eagerly imports a
+# fallback for older Node versions, pulling in the archived node-domexception.
+# Use the SDK's built-in web runtime for both paths on Node 24+.
+patchedDependencies:
+  cloudflare@5.2.0: patches/cloudflare@5.2.0.patch
+overrides:
+  "cloudflare@5.2.0>@types/node-fetch": "-"
+  "cloudflare@5.2.0>abort-controller": "-"
+  "cloudflare@5.2.0>agentkeepalive": "-"
+  "cloudflare@5.2.0>form-data-encoder": "-"
+  "cloudflare@5.2.0>formdata-node": "-"
+  "cloudflare@5.2.0>node-fetch": "-"
+  # Use the release from the active sourcemaps monorepo.
+  "@cspotcode/source-map-support@0.8.1>@jridgewell/trace-mapping": "0.3.31"

@@ -40,6 +40,9 @@ For changes to the drawing, run `pnpm inspect:maps` and
 For Python changes, [set up the Python tools](docs/maintenance.md#python-setup) and run `pnpm run check:python`
 to check the scripts with Ruff and ty.
 
+Choose widely used, actively maintained libraries. For dependency changes, include the lockfile and
+describe any new transitive dependencies or install scripts. See [dependency review](docs/maintenance.md#dependency-review).
+
 ## Send a pull request
 
 Railmap uses [AGPLv3 only](LICENSE.md) with a [section 7(d) non-endorsement term](NOTICE.md).

@@ -10,13 +10,15 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 
-import * as Dialog from "@radix-ui/react-dialog";
-import * as Switch from "@radix-ui/react-switch";
-import * as ToggleGroup from "@radix-ui/react-toggle-group";
-import * as Menu from "@radix-ui/react-dropdown-menu";
-import * as Checkbox from "@radix-ui/react-checkbox";
-import * as RadioGroup from "@radix-ui/react-radio-group";
-import { Command } from "cmdk";
+import { Checkbox } from "@base-ui/react/checkbox";
+import { Combobox } from "@base-ui/react/combobox";
+import { Dialog } from "@base-ui/react/dialog";
+import { Menu } from "@base-ui/react/menu";
+import { Radio } from "@base-ui/react/radio";
+import { RadioGroup } from "@base-ui/react/radio-group";
+import { Switch } from "@base-ui/react/switch";
+import { Toggle } from "@base-ui/react/toggle";
+import { ToggleGroup } from "@base-ui/react/toggle-group";
 import {
   Waypoints,
   Map as MapIcon,
@@ -61,8 +63,8 @@ const cssColor = (color: string) => ({ "--color": color }) as CSSProperties;
 function Modal({ title, children, id }: { title: string; children: ReactNode; id: string }) {
   return (
     <Dialog.Portal>
-      <Dialog.Overlay className="overlay" />
-      <Dialog.Content id={id} className="modal" aria-describedby={undefined}>
+      <Dialog.Backdrop className="overlay" />
+      <Dialog.Popup id={id} className="modal" aria-describedby={undefined}>
         <div className="dialogTitle">
           <Dialog.Title>{title}</Dialog.Title>
           <Dialog.Close className="icon" aria-label="Close">
@@ -70,7 +72,7 @@ function Modal({ title, children, id }: { title: string; children: ReactNode; id
           </Dialog.Close>
         </div>
         {children}
-      </Dialog.Content>
+      </Dialog.Popup>
     </Dialog.Portal>
   );
 }
@@ -162,16 +164,15 @@ function ExportMap({ ctrl }: Props) {
             if (!busy) void download();
           }}
         >
-          <ToggleGroup.Root
+          <ToggleGroup
             className="scope"
-            type="single"
             aria-label="Export area"
-            value={full ? "full" : "custom"}
-            onValueChange={(v) => v && setFull(v === "full")}
+            value={[full ? "full" : "custom"]}
+            onValueChange={([v]) => v && setFull(v === "full")}
           >
-            <ToggleGroup.Item value="full">Full network</ToggleGroup.Item>
-            <ToggleGroup.Item value="custom">Current view</ToggleGroup.Item>
-          </ToggleGroup.Root>
+            <Toggle value="full">Full network</Toggle>
+            <Toggle value="custom">Current view</Toggle>
+          </ToggleGroup>
           <p>
             {full
               ? "All networks and the map key, ready to download."
@@ -179,19 +180,25 @@ function ExportMap({ ctrl }: Props) {
           </p>
           <fieldset>
             <legend>File format</legend>
-            <RadioGroup.Root
+            <RadioGroup
               className="formats"
               aria-label="File format"
               value={format}
               onValueChange={(v) => setFormat(v as Format)}
             >
               {(["svg", "png", "jxl", "jpeg"] as const).map((f) => (
-                <RadioGroup.Item key={f} value={f} aria-label={f.toUpperCase()}>
+                <Radio.Root
+                  nativeButton
+                  render={<button type="button" />}
+                  key={f}
+                  value={f}
+                  aria-label={f.toUpperCase()}
+                >
                   <b>{f.toUpperCase()}</b>
                   <small>{f === "svg" ? "Vector" : f === "jpeg" ? "Lossy" : "Lossless"}</small>
-                </RadioGroup.Item>
+                </Radio.Root>
               ))}
-            </RadioGroup.Root>
+            </RadioGroup>
           </fieldset>
           {!full && (
             <>
@@ -221,7 +228,12 @@ function ExportMap({ ctrl }: Props) {
                 </label>
               )}
               <label className="check">
-                <Checkbox.Root checked={key} onCheckedChange={(v) => setKey(v === true)}>
+                <Checkbox.Root
+                  nativeButton
+                  render={<button type="button" />}
+                  checked={key}
+                  onCheckedChange={(v) => setKey(v === true)}
+                >
                   <Checkbox.Indicator>
                     <Check />
                   </Checkbox.Indicator>
@@ -259,6 +271,14 @@ function description(data: ZoneData, ids: string[]) {
   return [...names, ...(subway.length ? [subway.join(" ")] : [])].join(" · ");
 }
 
+interface SearchResult {
+  id: string;
+  name: string;
+  desc: string;
+  rank: number;
+  select(): void;
+}
+
 /**
  * Search the catalog, including hidden layers and stations omitted at the
  * current scale. Empty input shows the first eight editorial landmarks.
@@ -270,7 +290,7 @@ function SearchBox({ ctrl }: Props) {
   const [open, setOpen] = useState(false),
     [term, setTerm] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const results = useMemo(() => {
+  const results = useMemo<SearchResult[]>(() => {
     if (!open) return [];
     const q = normalize(term);
     function score(name: string) {
@@ -336,65 +356,70 @@ function SearchBox({ ctrl }: Props) {
   }, []);
   return (
     <>
-      <Command
+      <div
         id="searchbox"
         data-open={open}
-        shouldFilter={false}
-        loop
-        onKeyDown={(e) => {
-          if (e.key === "Escape") close();
+        onKeyDown={(event) => {
+          if (event.key === "Escape") close();
         }}
-        label="Station and line search"
       >
-        <div className="input">
-          <Search />
-          <Command.Input
-            ref={input}
-            value={term}
-            onValueChange={setTerm}
-            onFocus={() => setOpen(true)}
-            aria-label="Search stations or lines"
-            placeholder="Search stations or lines"
-            spellCheck={false}
-          />
-          {!open ? (
-            <kbd>/</kbd>
-          ) : (
-            <button
-              id="clear"
-              aria-label="Clear search"
-              className="icon"
-              onClick={() => (term ? (setTerm(""), show()) : close())}
-            >
-              <X />
-            </button>
-          )}
-        </div>
-        {open && (
-          <Command.List className="card popover" label="Search results">
-            {!term && <div className="subhead">Major stations</div>}
-            <Command.Empty>
-              <p>No stations or lines found.</p>
-            </Command.Empty>
-            {results.map((item) => (
-              <Command.Item
-                key={item.id}
-                value={item.id}
-                onSelect={() => {
-                  item.select();
-                  close();
-                }}
+        {/* The map ranks aliases and service names together. A second text
+            filter would discard results whose visible name differs from the alias. */}
+        <Combobox.Root<SearchResult>
+          inline
+          items={results}
+          autoHighlight
+          filter={null}
+          inputValue={term}
+          onInputValueChange={setTerm}
+          itemToStringLabel={(item) => item.name}
+          value={null}
+          onValueChange={(item) => {
+            if (!item) return;
+            item.select();
+            close();
+          }}
+        >
+          <div className="input">
+            <Search />
+            <Combobox.Input
+              ref={input}
+              onFocus={() => setOpen(true)}
+              aria-expanded={open}
+              aria-label="Search stations or lines"
+              placeholder="Search stations or lines"
+              spellCheck={false}
+            />
+            {!open ? (
+              <kbd>/</kbd>
+            ) : (
+              <button
+                id="clear"
+                aria-label="Clear search"
+                className="icon"
+                onClick={() => (term ? (setTerm(""), show()) : close())}
               >
-                {item.id.startsWith("s") ? <TrainFront /> : <LineIcon />}
-                <span>
-                  {item.name}
-                  <small>{item.desc}</small>
-                </span>
-              </Command.Item>
-            ))}
-          </Command.List>
-        )}
-      </Command>
+                <X />
+              </button>
+            )}
+          </div>
+          {open && (
+            <Combobox.List className="card popover" aria-label="Search results">
+              {!term && <div className="subhead">Major stations</div>}
+              {!results.length && <p>No stations or lines found.</p>}
+              {results.map((item) => (
+                <Combobox.Item key={item.id} value={item}>
+                  {item.id.startsWith("s") ? <TrainFront /> : <LineIcon />}
+                  <span>
+                    {item.name}
+                    <small>{item.desc}</small>
+                  </span>
+                </Combobox.Item>
+              ))}
+            </Combobox.List>
+          )}
+        </Combobox.Root>
+      </div>
       <button id="searchMobile" className="icon" aria-label="Open search" onClick={show}>
         <Search />
       </button>
@@ -403,9 +428,12 @@ function SearchBox({ ctrl }: Props) {
 }
 
 /** Render the zone picker, search and dialogs separately from the controls over the map. */
-export function Header({ ctrl }: Props) {
+export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
   const { data, zones, sources } = ctrl.state;
   const [about, setAbout] = useState(false);
+  // Hydration is asynchronous. Wait for child effects, including the search
+  // shortcut listener, before reporting that the map accepts keyboard input.
+  useEffect(() => onReady?.(), [onReady]);
   return (
     <>
       <button id="home" aria-label="Railmap home" onClick={ctrl.home} title="Return to the starting view">
@@ -420,19 +448,21 @@ export function Header({ ctrl }: Props) {
             <ChevronDown />
           </Menu.Trigger>
           <Menu.Portal>
-            <Menu.Content align="start" sideOffset={8} className="card zoneMenu">
-              <Menu.Label className="subhead">Map zones</Menu.Label>
-              {zones.map((z) => (
-                <Menu.Item key={z.id} onSelect={() => ctrl.zone(z)}>
-                  {z.name}
-                  {data.zone.id === z.id && <Check />}
+            <Menu.Positioner align="start" sideOffset={8} className="zonePositioner">
+              <Menu.Popup className="card zoneMenu">
+                <div className="subhead">Map zones</div>
+                {zones.map((z) => (
+                  <Menu.Item key={z.id} onClick={() => ctrl.zone(z)}>
+                    {z.name}
+                    {data.zone.id === z.id && <Check />}
+                  </Menu.Item>
+                ))}
+                <Menu.Item onClick={() => setAbout(true)}>
+                  <Info />
+                  About this map
                 </Menu.Item>
-              ))}
-              <Menu.Item onSelect={() => setAbout(true)}>
-                <Info />
-                About this map
-              </Menu.Item>
-            </Menu.Content>
+              </Menu.Popup>
+            </Menu.Positioner>
           </Menu.Portal>
         </Menu.Root>
       </div>
@@ -538,6 +568,8 @@ function Networks({ ctrl }: Props) {
             <Type />
             Station labels
             <Switch.Root
+              nativeButton
+              render={<button type="button" />}
               id="labels"
               aria-label="Station labels"
               checked={view.showNames}
@@ -751,23 +783,22 @@ export function App({ ctrl }: Props) {
         </span>
       </div>
       {canSwitch && (
-        <ToggleGroup.Root
-          type="single"
+        <ToggleGroup
           id="modes"
           className="card"
           aria-label="Map style"
-          value={data.schematic ? "schematic" : "geographic"}
-          onValueChange={(v) => v && ctrl.switchView(v)}
+          value={[data.schematic ? "schematic" : "geographic"]}
+          onValueChange={([v]) => v && ctrl.switchView(v)}
         >
-          <ToggleGroup.Item id="schematic" value="schematic">
+          <Toggle id="schematic" value="schematic">
             <Waypoints />
             Schematic
-          </ToggleGroup.Item>
-          <ToggleGroup.Item id="geographic" value="geographic">
+          </Toggle>
+          <Toggle id="geographic" value="geographic">
             <MapIcon />
             Geographic
-          </ToggleGroup.Item>
-        </ToggleGroup.Root>
+          </Toggle>
+        </ToggleGroup>
       )}
     </>
   );
@@ -779,7 +810,7 @@ export function App({ ctrl }: Props) {
  * change the panel without changing the header, so decide independently.
  * Return a render callback for main.ts to invoke when control state changes.
  */
-export function mountControls(ctrl: Controls) {
+export function mountControls(ctrl: Controls, onReady: () => void) {
   const { data, zones, view, expanded, panel } = ctrl.state;
   const first = data.zone.id === zones[0].id && !!data.schematic === !!data.zone.diagram;
   const controls = document.getElementById("controls")!,
@@ -793,11 +824,12 @@ export function mountControls(ctrl: Controls) {
     view.showNames &&
     view.visible.size === data.networks.size;
   const root = defaultState ? hydrateRoot(controls, <App ctrl={ctrl} />) : createRoot(controls);
-  const header = first ? hydrateRoot(bar, <Header ctrl={ctrl} />) : createRoot(bar);
+  const renderHeader = () => <Header ctrl={ctrl} onReady={onReady} />;
+  const header = first ? hydrateRoot(bar, renderHeader()) : createRoot(bar);
   if (!defaultState) root.render(<App ctrl={ctrl} />);
-  if (!first) header.render(<Header ctrl={ctrl} />);
+  if (!first) header.render(renderHeader());
   return () => {
-    header.render(<Header ctrl={ctrl} />);
+    header.render(renderHeader());
     root.render(<App ctrl={ctrl} />);
   };
 }

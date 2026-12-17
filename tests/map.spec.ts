@@ -1,8 +1,33 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
 
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+
+/** Decode with Chromium, independently of the encoder. A correct file
+ * signature alone cannot detect a wrong stride, channel order or alpha. */
+async function expectLosslessJxl(page: Page, pngUrl: string, jxlUrl: string) {
+  const mismatch = await page.evaluate(
+    async ([png, jxl]) => {
+      async function decode(url: string) {
+        const image = await createImageBitmap(await (await fetch(url)).blob());
+        const { width, height } = image;
+        const context = new OffscreenCanvas(width, height).getContext("2d")!;
+        context.drawImage(image, 0, 0);
+        image.close();
+        const pixels = context.getImageData(0, 0, width, height).data;
+        return { width, height, rgba: new Uint32Array(pixels.buffer) };
+      }
+      const [original, decoded] = await Promise.all([decode(png), decode(jxl)]);
+      if (original.width !== decoded.width || original.height !== decoded.height) return "Image dimensions";
+      const index = original.rgba.findIndex((pixel, i) => pixel !== decoded.rgba[i]);
+      return index < 0 ? null : `Pixel at ${index % original.width}, ${Math.floor(index / original.width)}`;
+    },
+    [pngUrl, jxlUrl]
+  );
+  expect(mismatch).toBeNull();
+}
+
 test.beforeEach(async ({ page }) => {
   page.on("pageerror", (e) => console.log(e));
   page.on("console", (msg) => {
@@ -42,6 +67,23 @@ test("navigate, inspect rail systems and restore a filtered view", async ({ page
   await page.keyboard.press("Escape");
   await expect(page.locator("#detail")).toBeHidden();
 });
+test("keyboard search reports its state and dismisses without selecting a station", async ({ page }) => {
+  const search = page.getByRole("combobox");
+  await expect(search).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("/");
+  await expect(search).toHaveAttribute("aria-expanded", "true");
+  await search.fill("Penn");
+  const options = page.getByRole("option");
+  await expect(options.first()).toContainText("Penn Station");
+  await search.press("ArrowDown");
+  await expect(options.nth(1)).toHaveAttribute("data-highlighted");
+  await search.press("Escape");
+  await expect(search).toHaveAttribute("aria-expanded", "false");
+  await expect(search).toHaveValue("");
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(page.locator("#detail")).toBeHidden();
+});
+
 test("downloads self-contained vector and correctly encoded raster files", async ({ page }, info) => {
   await page.getByRole("button", { name: "Fit full network" }).click();
   await expect(page.locator("#map #coverage")).toHaveCount(1);
@@ -72,6 +114,16 @@ test("downloads self-contained vector and correctly encoded raster files", async
     } else if (ext === "png") expect(bytes.subarray(0, 8).toString("hex")).toEqual("89504e470d0a1a0a");
     else if (ext === "jpeg") expect(bytes.subarray(0, 2).toString("hex")).toEqual("ffd8");
     else expect(bytes.subarray(0, 2).toString("hex")).toEqual("ff0a");
+  }
+  const imageUrl = async (ext: string) =>
+    `data:image/${ext};base64,${await readFile(info.outputPath("map." + ext), "base64")}`;
+  await expectLosslessJxl(page, await imageUrl("png"), await imageUrl("jxl"));
+});
+
+test("both full-network JPEG XL posters match their PNG pixels", async ({ page }) => {
+  for (const view of ["schematic", "geographic"]) {
+    const poster = "/downloads/railmap-ny-" + view;
+    await expectLosslessJxl(page, poster + ".png", poster + ".jxl");
   }
 });
 test.describe("mobile", () => {
@@ -180,7 +232,9 @@ test("full-network framing keeps the ends of rotated station labels visible", as
     await page.waitForFunction(() => {
       const scale = Number(new URLSearchParams(location.hash.slice(1)).get("s"));
       const levels = [245, 390, 555, 700, 1030, 1650, 2700, 4400];
-      const nearest = levels.reduce((a, b) => (Math.abs(Math.log(a / scale)) < Math.abs(Math.log(b / scale)) ? a : b));
+      const nearest = levels.reduce((a, b) =>
+        Math.abs(Math.log(a / scale)) < Math.abs(Math.log(b / scale)) ? a : b
+      );
       return document.querySelector("#map svg")?.getAttribute("data-sheet") === "ny-schematic-" + nearest;
     });
     await expect

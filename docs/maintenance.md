@@ -60,6 +60,24 @@ Review the generated changes before publishing.
 - Update the snapshot date above, [in-app source notes](../public/zones/ny-sources.html), and temporary
   service annotations. Run the [visual checks](cartography.md#inspecting-a-build) and inspect the downloads.
 
+## Dependency review
+
+Use `pnpm list --depth Infinity` to review the resolved packages and `pnpm why <package>` to trace
+which dependency brings one in. Check registry deprecations, upstream support and release activity,
+and adoption before adding or upgrading a package. Review the Python tools in
+[scripts/requirements.txt](../scripts/requirements.txt) and the [JPEG XL encoder](../vendor/libjxl/README.md)
+separately. The npm advisory database covers neither.
+
+Run `pnpm install --frozen-lockfile` and `pnpm audit` after a lockfile change. The
+[pnpm settings](../pnpm-workspace.yaml) limit install scripts, enforce a one-day release delay,
+block non-registry transitive sources, and reject downgrades in publisher trust.
+
+Wrangler loads the Cloudflare SDK's web runtime. Its pinned SDK also imports a fallback for older
+Node versions that pulls in an archived DOMException polyfill. The [SDK patch](../patches/cloudflare@5.2.0.patch)
+selects the web runtime for both module formats. The matching pnpm overrides omit the unused polyfills.
+When upgrading Wrangler, check whether the patch and overrides can be removed together, then run
+`pnpm exec wrangler deploy --dry-run` against a fresh build.
+
 ## Automatic analysis
 
 The [SonarQube Cloud configuration](../.sonarcloud.properties) defines the source and test directories

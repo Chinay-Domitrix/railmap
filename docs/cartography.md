@@ -149,12 +149,13 @@ map and controls appear in the HTML before JavaScript loads. The catalog include
 bounds so the browser can frame a selection without loading the source polylines.
 
 **Full network** downloads use the standalone SVG for each view. The [download builder](../scripts/downloads.mjs)
-renders PNG and JPEG in Chromium and encodes the original pixels as lossless JPEG XL with libjxl. It caches
-these files by the contents of the SVG and the encoder script.
+renders PNG and JPEG in Chromium and encodes the original pixels as lossless JPEG XL with libjxl. The
+cache key covers the SVG, download script, [encoder binding](../src/jxl.ts), and WebAssembly binary.
 
 **Current view** uses the [browser exporter](../src/export.ts) to clone the visible SVG, including the selected
 service and optional key. It embeds Inter and removes hidden layers and click targets. Raster formats are
-encoded on demand. JPEG XL encoding runs in a [Web Worker](../src/jxl.worker.ts).
+encoded on demand. Only a current-view JPEG XL export loads the [Web Worker](../src/jxl.worker.ts)
+and the [same encoder](../vendor/libjxl/README.md) used for the posters.
 
 ## Add a zone
 

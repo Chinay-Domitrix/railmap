@@ -6,26 +6,28 @@
 import { chromium } from "@playwright/test";
 import { readFile, writeFile, readdir, mkdir, copyFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import createEncoder from "@jsquash/jxl/codec/enc/jxl_enc.js";
-import { defaultOptions } from "@jsquash/jxl/meta.js";
+import { encodeJxl } from "../src/jxl.ts";
 
 const folder = "dist/downloads/";
 const cache = "node_modules/.cache/railmap/";
 await mkdir(cache, { recursive: true });
-const codec = await createEncoder({
-  wasmBinary: await readFile(new URL(import.meta.resolve("@jsquash/jxl/codec/enc/jxl_enc.wasm")))
-});
+const wasm = await readFile("vendor/libjxl/encoder.wasm");
+const [expected] = (await readFile("vendor/libjxl/encoder.sha256", "utf8")).split(" ");
+if (createHash("sha256").update(wasm).digest("hex") !== expected) {
+  throw new Error("libjxl checksum mismatch. Reproduce the encoder with scripts/build-jxl.sh.");
+}
+const codec = await WebAssembly.compile(wasm);
+const cacheKey = createHash("sha256")
+  .update(wasm)
+  .update(await readFile("src/jxl.ts"))
+  .update(await readFile(new URL(import.meta.url)));
 let browser;
 try {
   for (const file of await readdir(folder)) {
     if (!file.endsWith(".svg")) continue;
     const vector = await readFile(folder + file);
-    // Include this script so changing quality or encoding options also
-    // invalidates the cache. A partial hit rebuilds all three formats.
-    const digest = createHash("sha256")
-      .update(vector)
-      .update(await readFile(new URL(import.meta.url)))
-      .digest("hex");
+    // The source SVG, encoder, binding and raster settings all affect the result.
+    const digest = cacheKey.copy().update(vector).digest("hex");
     const formats = ["png", "jpeg", "jxl"];
     const target = (ext) => folder + file.slice(0, -3) + ext;
     try {
@@ -57,13 +59,7 @@ try {
     await page.close();
     // Encode the original canvas pixels, preserving the same image as
     // the PNG. JPEG's quantization must stay isolated to its own file.
-    const jxl = codec.encode(new Uint8ClampedArray(Buffer.from(rgba, "base64")), width, height, {
-      ...defaultOptions,
-      lossless: true,
-      quality: 100,
-      effort: 3
-    });
-    if (!jxl?.length) throw Error("Could not encode " + file);
+    const jxl = encodeJxl(codec, Buffer.from(rgba, "base64"), width, height);
     const files = { png: Buffer.from(png, "base64"), jpeg: Buffer.from(jpeg, "base64"), jxl };
     for (const ext of formats) {
       await writeFile(target(ext), files[ext]);

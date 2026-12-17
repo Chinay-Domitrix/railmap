@@ -267,7 +267,10 @@ function station(i: number, focus = true) {
   if (focus) {
     for (const r of s.routes) view.visible.add(data.routes.get(r)!.network);
     const scale = Math.min(maxZoom(), Math.max(cam.scale, data.schematic ? 3600 : 4400));
-    position([s.xy[0] - (mobile() ? 0 : 130) / scale, s.xy[1] + (mobile() ? cam.height * 0.17 : 0) / scale], scale);
+    position(
+      [s.xy[0] - (mobile() ? 0 : 130) / scale, s.xy[1] + (mobile() ? cam.height * 0.17 : 0) / scale],
+      scale
+    );
   }
   const previous = view.highlight;
   closeDetail();
@@ -550,8 +553,9 @@ async function start() {
   const p = new URLSearchParams(location.hash.slice(1));
   zones = await loadJSON<Zone[]>("index.json");
   await changeZone(zones.find((z) => z.id === p.get("z")) || zones[0], p);
-  redrawUI = mountControls(controls);
-  map.dataset.ready = "true";
+  redrawUI = mountControls(controls, () => {
+    map.dataset.ready = "true";
+  });
 }
 start().catch((e) => {
   $("loading").hidden = false;

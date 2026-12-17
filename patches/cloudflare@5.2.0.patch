@@ -1,0 +1,18 @@
+diff --git a/_shims/index.js b/_shims/index.js
+--- a/_shims/index.js
++++ b/_shims/index.js
+@@ -4,3 +4,4 @@
+ const shims = require('./registry');
+-const auto = require('cloudflare/_shims/auto/runtime');
++// Railmap uses Wrangler's web runtime on Node 24+ without the legacy Node polyfills.
++const auto = require('./web-runtime.js');
+ exports.init = () => {
+diff --git a/_shims/index.mjs b/_shims/index.mjs
+--- a/_shims/index.mjs
++++ b/_shims/index.mjs
+@@ -4,3 +4,4 @@
+ import * as shims from './registry.mjs';
+-import * as auto from 'cloudflare/_shims/auto/runtime';
++// Railmap uses Wrangler's web runtime on Node 24+ without the legacy Node polyfills.
++import * as auto from './web-runtime.mjs';
+ export const init = () => {
