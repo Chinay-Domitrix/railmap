@@ -1,0 +1,40 @@
+name: Refresh dependencies
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/package.json"
+      - "**/pnpm-lock.yaml"
+      - "**/pnpm-workspace.yaml"
+      - "patches/**"
+      - ".nvmrc"
+      - "**/pyproject.toml"
+      - "**/uv.lock"
+      - "**/uv.toml"
+      - "**/.python-version"
+      - ".github/workflows/**/*.yml"
+      - ".github/workflows/**/*.yaml"
+      - ".github/actions/**/action.yml"
+      - ".github/actions/**/action.yaml"
+
+permissions: {}
+
+jobs:
+  refresh:
+    name: Request the Railmap update batch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    # GitHub requires contents:write for the group trigger. No checkout,
+    # repository code, third-party actions or long-lived secrets run here.
+    permissions:
+      contents: write
+    steps:
+      - name: Trigger Dependabot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST \
+            -H 'X-GitHub-Api-Version: 2026-03-10' \
+            "repos/$GITHUB_REPOSITORY/dependabot/updates/multi-ecosystem-groups/railmap" \
+            --jq '.jobs[] | [.package_ecosystem, .status, .html_url] | @tsv'

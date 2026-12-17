@@ -66,9 +66,13 @@ Review the generated changes before publishing.
 ## Dependency review
 
 [Dependabot](../.github/dependabot.yml) combines scheduled pnpm, uv and GitHub Actions updates in one
-weekly pull request. Review breaking changes, check that workflow actions retain full commit pins,
-and verify both lockfiles install in frozen or locked mode. Security updates can arrive separately
-between scheduled checks.
+weekly pull request. [A push to `main` that changes a dependency file](../.github/workflows/dependency-updates.yml)
+also requests the same batch. GitHub runs one resolver per ecosystem and combines the proposed changes
+in the `railmap` group. Editing the Dependabot configuration triggers a native refresh. Security updates
+can arrive separately between scheduled checks.
+
+Review breaking changes, check that workflow actions retain full commit pins, and verify both lockfiles
+install in frozen or locked mode.
 
 Use `pnpm list --depth Infinity` to review the resolved packages and `pnpm why <package>` to trace
 which dependency brings one in. Check registry deprecations, upstream support and release activity,
