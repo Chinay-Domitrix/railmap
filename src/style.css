@@ -965,11 +965,14 @@ form .primary {
   #searchbox {
     display: none;
   }
-  header:has(#searchbox[data-open="true"]) #searchbox {
+  #searchbox[data-open="true"] {
     display: block;
     width: 100%;
   }
-  header:has(#searchbox[data-open="true"]) > :not(#searchbox) {
+  /* Only these siblings yield their space to search. A negated universal
+     selector here made menu changes invalidate styles across every map. */
+  .area:has(+ #searchbox[data-open="true"]),
+  #searchbox[data-open="true"] ~ :is(#searchMobile, .actions) {
     display: none;
   }
 }

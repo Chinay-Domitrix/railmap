@@ -189,3 +189,38 @@ test("a zone change during preparation uses one request and the latest selection
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-schematic-/);
   expect(requests).toBe(1);
 });
+
+test("closing the mobile zone menu does not restyle the atlas", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const artwork = page.locator("#viewport > div > svg");
+  await expect(artwork).toHaveCount(4);
+  await page.locator("#zone").click();
+  const destination = page.getByRole("menuitem", { name: "Washington, DC" });
+  await expect(destination).toBeVisible();
+
+  // Counting restyled elements catches a document-wide invalidation even
+  // on a fast machine. Elapsed time alone also measures load on CI runners.
+  const session = await context.newCDPSession(page);
+  const batches: number[] = [];
+  session.on("Tracing.dataCollected", ({ value }) => {
+    for (const event of value) {
+      const args: unknown = event.args;
+      if (event.name === "UpdateLayoutTree" && args && typeof args === "object" && "elementCount" in args) {
+        batches.push(Number(args.elementCount));
+      }
+    }
+  });
+  const finished = new Promise<void>((resolve) => session.once("Tracing.tracingComplete", () => resolve()));
+  await session.send("Tracing.start", { categories: "devtools.timeline" });
+  await destination.click();
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-schematic-/);
+  await expect(destination).toBeHidden();
+  await session.send("Tracing.end");
+  await finished;
+  await session.detach();
+
+  const elements = await artwork.locator("*").count();
+  expect(batches.length).toBeGreaterThan(0);
+  expect(Math.max(...batches)).toBeLessThan(elements / 2);
+});
