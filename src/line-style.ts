@@ -32,6 +32,21 @@ export function displayBands(services: string[], data: ZoneData, scale: number, 
       color: serviceColor(data, id, Infinity),
       ids: [id]
     }));
+  const localScale = data.schematic ? scale : scale / 2.4;
+  const capacity = localScale < 480 ? 3 : localScale < 1450 ? 4 : localScale < 2300 ? 7 : Infinity;
+  // The diagram budgets the whole run. On the geographic map, a brief
+  // overlap with another operator must not collapse the existing stripes.
+  const groups = new Map<string, string[]>();
+  for (const id of services) {
+    const key = data.schematic ? "diagram" : data.routes.get(id)!.network;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(id);
+  }
+  return [...groups.values()].flatMap((ids) => fitBands(ids, data, scale, capacity));
+}
+
+/** Preserve individual colors as long as they fit, then try route families. */
+function fitBands(services: string[], data: ZoneData, scale: number, capacity: number) {
   function group(colorFor: (id: string) => string) {
     const grouped = new Map<string, Band>();
     for (const id of services) {
@@ -44,8 +59,6 @@ export function displayBands(services: string[], data: ZoneData, scale: number, 
     return [...grouped.values()];
   }
   const full = group((id) => serviceColor(data, id, scale));
-  const localScale = data.schematic ? scale : scale / 2.4;
-  const capacity = localScale < 480 ? 3 : localScale < 1450 ? 4 : localScale < 2300 ? 7 : Infinity;
   if (full.length <= capacity || !data.trunks) return full;
   const families = group((id) => serviceColor(data, data.trunks?.[id] ?? id, scale));
   if (families.length <= capacity) return families;
@@ -79,7 +92,7 @@ export function lineDimensions(bands: Band[], scale: number, schematic: boolean,
   // strokes on a 1x display. Never shrink a stripe to make room for another.
   const bar = subway
     ? Math.max(2.1, 2.15 * factor)
-    : Math.max(2.5, Math.min(bands.length > 7 ? 2.95 : 3.32, 2.85 * factor));
+    : Math.max(2.5, Math.min(schematic && bands.length <= 7 ? 3.32 : 2.95, 2.85 * factor));
   const separator = factor < 1 ? 0.8 : 0.95;
   const pitch = bar + separator;
   return { bar, pitch, span: pitch * (bands.length - 1) + bar };

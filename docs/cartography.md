@@ -70,14 +70,23 @@ The build turns these paths into the stripes on the map in four steps.
 
 1. [Build the graph](../src/rail-graph.ts). Schematic paths share a centerline when they overlap on the same
    horizontal, vertical, or 45-degree diagonal axis. Geographic paths must stay close with matching headings
-   over a distance. The graph handles paths recorded in reverse. A crossing alone creates no transfer.
+   over a distance. The graph handles paths recorded in reverse. When two geographic traces have the same
+   endpoints, the compiler also checks that each follows the other's bends within one sampling step
+   (about 38 metres in New York). This keeps branches that split and rejoin on separate tracks. If a fork
+   is recorded twice within one step, a redundant shortcut can be removed only when the other two sides
+   already carry every service on it. A crossing alone creates no transfer.
 2. [Group services by color](../src/line-style.ts). Services in the same network with the same display color
    share a stripe. At smaller scales, the renderer can group routes by the families defined in `trunks`, then
-   by network. Every stripe retains all its service IDs for selection.
+   by network. Geographic sheets budget stripes per operator so that a short overlap with another network
+   can keep the original stripes visible. Every stripe retains all its service IDs for selection.
 3. [Order the stripes](../src/line-order.ts). The renderer follows pairs of services through bends to their
-   next split. The directions they take there determine which side of the corridor each occupies.
+   next split. The directions they take there determine which side of the corridor each occupies. Both
+   maps start with the widest run and carry its order across the junction with the most continuing
+   stripes. This keeps a short connector between two busy sections from acquiring conflicting orders.
 4. [Draw parallel paths](../src/corridors.ts). The pitch measures the distance between stripe centers. The
-   span measures the full width across their outer edges. Station markers span the stripes serving the stop.
+   span measures the full width across their outer edges. On surveyed paths, all stripes start turning at
+   the same cross-section, with a shorter curve on the inside of the bend. A joining branch follows the
+   tangent of the shared section. Station markers span the stripes serving the stop.
    [Stroke geometry](../src/stroke.ts) also reserves space for the tracks during label placement.
 
 ## Placing names

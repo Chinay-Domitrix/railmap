@@ -8,12 +8,12 @@ import { test } from "node:test";
 import { measureFont } from "../scripts/measure-font";
 import { drawCorridors } from "../src/corridors";
 import { Cartography } from "../src/map";
-import { corridors } from "../src/rail-graph";
+import { corridors, geographicCorridors } from "../src/rail-graph";
 import { drawService } from "../src/service";
 import { Occupied } from "../src/layout-grid";
 import { LabelLayout } from "../src/labels";
 import { printPosition } from "../src/stations";
-import { lineDimensions } from "../src/line-style";
+import { displayBands, lineDimensions } from "../src/line-style";
 
 test("repeated vertices do not add tracks and an off-axis section fails compilation", () => {
   const trace = (path) => corridors({ segments: [{ routes: ["coast"], path }] });
@@ -30,6 +30,20 @@ test("repeated vertices do not add tracks and an off-axis section fails compilat
       ]),
     /Invalid schematic angle/
   );
+});
+
+test("short reverse traces snap between junctions while a distinct bend survives", () => {
+  const west = [0, 0];
+  const east = [0.002, 0];
+  // All three feeds agree on the endpoints. Only the first two agree on
+  // the alignment, which is shorter than a normal cross-network match.
+  const routes = [
+    { id: "a", network: "north", paths: [[west, east]] },
+    { id: "b", network: "south", paths: [[east, [0.001, 0.0002], west]] },
+    { id: "c", network: "local", paths: [[west, [0.001, 0.0014], east]] }
+  ];
+  const edges = geographicCorridors({ routes, stations: [] });
+  assert.deepEqual(edges.map((edge) => edge.services).sort(), [["a", "b"], ["c"]]);
 });
 
 test("a subpixel approach keeps its corner and the exact terminal position", () => {
@@ -104,6 +118,26 @@ test("terminals keep both rings when their labels need the compact layout", () =
   for (const id of [0, 1]) {
     assert.match(markup, new RegExp('data-st="' + id + '"[^>]+><circle r="7"'));
   }
+});
+
+test("a crowded operator does not change the colors of its neighbors on a geographic sheet", () => {
+  const ids = ["a", "b", "c", "d", "e", "f"];
+  const data = {
+    networks: new Map([
+      ["east", { color: "#111" }],
+      ["west", { color: "#222" }]
+    ]),
+    routes: new Map(ids.map((id, i) => [id, { network: i < 4 ? "east" : "west", color: "#" + id.repeat(3) }])),
+    trunks: {}
+  };
+  // At this zoom each operator has space for three stripes. East needs
+  // four and falls back to its network color. West can still show both.
+  const bands = displayBands(ids, data, 1030, false);
+  assert.deepEqual(
+    bands.map((band) => band.ids),
+    [ids.slice(0, 4), ["e"], ["f"]]
+  );
+  assert.deepEqual(bands.slice(1), displayBands(["e", "f"], data, 1030, false));
 });
 
 test("adding print lanes widens the corridor and preserves the stroke and gap", () => {

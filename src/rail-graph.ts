@@ -54,7 +54,8 @@ function compact(links: Link[], tolerance: number): Corridor[] {
       path.reverse();
     }
     const line = simplify(path, tolerance);
-    if (line.length > 2 || distance(line[0], line[1]) > 1e-9) result.push({ path: line, services: edge.services });
+    if (line.length > 2 || distance(line[0], line[1]) > 1e-9)
+      result.push({ path: line, services: edge.services });
   }
   return result;
 }
@@ -82,7 +83,8 @@ export function corridors(art: Art): Corridor[] {
       if (!axes.has(id))
         axes.set(id, {
           parts: [],
-          position: (s) => (vertical ? [intercept / 1000, s / 1000] : [s / 1000, (s * slope + intercept) / 1000])
+          position: (s) =>
+            vertical ? [intercept / 1000, s / 1000] : [s / 1000, (s * slope + intercept) / 1000]
         });
       const a = vertical ? y : x,
         b = vertical ? v : u;
@@ -253,6 +255,93 @@ function snapTerminals(points: Path, hubs: XY[], network: string): Path {
 }
 
 /**
+ * Separate feeds can leave two traces between the same pair of junctions,
+ * even after sampling. Compare the whole bend in both directions. Matching
+ * endpoints alone would also combine distinct branches around a loop.
+ */
+function follows(path: Path, guide: Path) {
+  return path.every(([x, y]) =>
+    guide.some(([u, v], i) => {
+      if (!i) return false;
+      const [a, b] = guide[i - 1];
+      const dx = u - a,
+        dy = v - b;
+      const t = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy)));
+      return Math.hypot(x - a - t * dx, y - b - t * dy) < step;
+    })
+  );
+}
+
+/** Endpoints are unordered. A loop must have both ends at the same junction. */
+function endpoints(edge: Corridor) {
+  return [key(edge.path[0]), key(edge.path.at(-1)!)].sort(compareKeys);
+}
+
+/**
+ * Two surveyed fork positions can leave a triangular shortcut. Only remove
+ * the longest side, and only if both shorter sides carry all of its services
+ * and the corner is within one sample of an endpoint. The shorter sides
+ * provide a connected alternative even when the input has nested triangles.
+ */
+function redundantShortcut(edge: Corridor, nodes: Map<string, Corridor[]>) {
+  const [a, b] = edge.path;
+  const chord = distance(a, b);
+  if (edge.path.length !== 2 || chord <= step) return false;
+  function carries(other: Corridor) {
+    return other !== edge && other.path.length === 2 && edge.services.every((s) => other.services.includes(s));
+  }
+  function viaCorner(start: XY, end: XY) {
+    return nodes.get(key(start))!.some((first) => {
+      if (!carries(first)) return false;
+      const corner = first.path.find((p) => key(p) !== key(start))!;
+      return (
+        distance(corner, start) <= step &&
+        distance(corner, end) < chord &&
+        nodes.get(key(end))!.some((last) => carries(last) && endpoints(last).includes(key(corner)))
+      );
+    });
+  }
+  return viaCorner(a, b) || viaCorner(b, a);
+}
+
+const surveyTolerance = 0.00004;
+
+/**
+ * Consolidate near-identical traces between matched junctions before
+ * assigning stripes. Recompact after removing redundant links so that a
+ * former fork becomes an interior bend on one continuous centerline.
+ */
+function sharedSpines(edges: Corridor[]) {
+  const nodes = new Map<string, Corridor[]>();
+  const spines: Corridor[] = [];
+  for (const edge of edges) {
+    const [a, b] = endpoints(edge);
+    const trunk = nodes.get(a)?.find((other) => {
+      const [start, end] = endpoints(other);
+      return start === a && end === b && follows(edge.path, other.path) && follows(other.path, edge.path);
+    });
+    if (trunk) {
+      trunk.services = [...new Set([...trunk.services, ...edge.services])];
+      continue;
+    }
+    spines.push(edge);
+    for (const vertex of [a, b]) {
+      if (!nodes.has(vertex)) nodes.set(vertex, []);
+      nodes.get(vertex)!.push(edge);
+    }
+  }
+
+  const links: Link[] = [];
+  for (const edge of spines) {
+    if (redundantShortcut(edge, nodes)) continue;
+    for (let i = 1; i < edge.path.length; i++) {
+      links.push({ a: edge.path[i - 1], b: edge.path[i], services: edge.services });
+    }
+  }
+  return compact(links, surveyTolerance);
+}
+
+/**
  * Build a shared geographic centerline from already projected feed shapes.
  * Process long traces first so a short local branch can reuse a continuous
  * trunk. Each accepted trace becomes a reference for the following ones.
@@ -309,5 +398,5 @@ export function geographicCorridors(rail: Rail): Corridor[] {
       if (!services.includes(id)) services.push(id);
     }
   }
-  return compact([...links.values()], 0.00004);
+  return sharedSpines(compact([...links.values()], surveyTolerance));
 }

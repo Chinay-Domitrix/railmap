@@ -82,6 +82,40 @@ function divergence(p: Port, a: Band, b: Band) {
 }
 
 /**
+ * Start with the widest run and follow the most through stripes at each fork.
+ * A single through stripe cannot impose a relative order. At a branching
+ * platform the station symbol covers the joins, so start afresh on its far side.
+ */
+function* spineOrder(runs: Run[]) {
+  const pending = new Set([...runs].sort((a, b) => b.bands.length - a.bands.length));
+  // Continue down a shared spine before seeding a different section of
+  // the same line. Otherwise two wide runs can impose opposite orders on
+  // the short connector between them, forcing all its stripes to cross.
+  const frontier = new Map<Run, number>();
+  while (pending.size) {
+    let run = pending.values().next().value!;
+    let strongest = 1;
+    for (const [candidate, count] of frontier) {
+      if (count > strongest) {
+        run = candidate;
+        strongest = count;
+      }
+    }
+    pending.delete(run);
+    frontier.delete(run);
+    for (const p of run.ends) {
+      if (atPlatform(p)) continue;
+      for (const q of p.others) {
+        if (!pending.has(q.run)) continue;
+        const count = q.run.bands.filter((band) => continuation(q, band) === p).length;
+        if (count > (frontier.get(q.run) ?? 1)) frontier.set(q.run, count);
+      }
+    }
+    yield run;
+  }
+}
+
+/**
  * Return corridors in input order, with a separate cross-track order for each.
  * A positive vote for (a, b) means a should follow b. The two ends face
  * opposite ways, so negate the start vote before combining constraints.
@@ -112,10 +146,8 @@ export function orderLines(edges: Corridor[], data: ZoneData, scale: number, pri
     const ports: [Port, Port] = [makePort(true), makePort(false)];
     return run;
   });
-  // Solve the widest spines first. Carry their order to adjacent runs,
-  // even when a branch has no fork of its own (parallel terminal services).
   const ordered = new Set<Run>();
-  for (const run of [...runs].sort((a, b) => b.bands.length - a.bands.length)) {
+  for (const run of spineOrder(runs)) {
     const votes = new Map<Band, Map<Band, number>>();
     for (const a of run.bands) votes.set(a, new Map());
     for (const [i, a] of run.bands.entries())

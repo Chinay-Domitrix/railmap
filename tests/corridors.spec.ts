@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { corridors, geographicCorridors } from "../src/rail-graph";
 import { drawCorridors } from "../src/corridors";
 import { orderLines, continuation } from "../src/line-order";
-import type { Rail, ZoneData, Path } from "../src/geo";
+import { project, type Rail, type ZoneData, type Path } from "../src/geo";
 import type { Art } from "../src/diagram";
 
 function fixture(paths: Record<string, Path>, samePaint = false): ZoneData {
@@ -163,11 +163,52 @@ test("Newark approaches join in blocks before Secaucus and stay separate from th
   }
 });
 
+test("Queens shares one LIRR alignment through Hunterspoint and one fork toward Woodside", () => {
+  const rail: Rail = JSON.parse(readFileSync("public/zones/ny-rail.json", "utf8"));
+  for (const station of rail.stations) station.xy = project(station.xy);
+  for (const route of rail.routes) route.paths = route.paths.map((path) => path.map(project));
+  const edges = geographicCorridors(rail).filter((edge) => edge.services.some((id) => id.startsWith("lirr-")));
+  const pennApproach = edges.find(
+    ({ path, services }) =>
+      services.includes("amtrak-40751") &&
+      Math.min(...path.map(([x]) => x)) < -73.949 &&
+      Math.max(...path.map(([x]) => x)) > -73.944
+  )!;
+  const branches = pennApproach.services.filter((id) => id.startsWith("lirr-"));
+  expect(branches).toHaveLength(11);
+  // Two offset survey junctions used to leave three extra sides of a
+  // triangle here. Exactly two LIRR runs should meet where Amtrak diverges.
+  const [x, y] = project([-73.91001, 40.75159]);
+  const fork = edges.filter(({ path }) =>
+    [path[0], path.at(-1)!].some(([u, v]) => Math.hypot(x - u, y - v) < 0.002)
+  );
+  expect(fork).toHaveLength(2);
+  for (const edge of fork) expect(edge.services.filter((id) => id.startsWith("lirr-"))).toEqual(branches);
+});
+
+test("the PATH platform on a shared regional corridor remains visible", () => {
+  const { geographic } = JSON.parse(readFileSync("dist/zones/ny-index.json", "utf8")) as {
+    geographic: { rail: Rail };
+  };
+  const harrison = geographic.rail.stations.findIndex(
+    (s) => s.name === "Harrison" && s.routes.includes("path-RED")
+  );
+  const svg = readFileSync("dist/zones/ny-geographic-11800.svg", "utf8");
+  expect(svg).toContain(`data-st="${harrison}" data-net="path"`);
+});
+
+// The tightest fork lies west of Secaucus, where PATH leaves the shared
+// alignment just before the Hoboken branch. Sample the short run in between.
+const approaches = [-74.14, -74.1216, -74.09, -74.063] as const;
 for (const [mode, scale, sections] of [
   ["schematic", 2700, [0.58, 0.645]],
-  ["geographic", 11800, [-74.09, -74.063]]
+  ["geographic", 4400, approaches],
+  ["geographic", 7200, approaches],
+  ["geographic", 11800, approaches]
 ] as const) {
-  test(`${mode} SVG keeps all seven stripes separate on both sides of Secaucus`, async ({ page }) => {
+  test(`${mode} SVG at ${scale} keeps all seven stripes in order through the Secaucus approaches`, async ({
+    page
+  }) => {
     const { center, extent } = JSON.parse(readFileSync("dist/zones/ny-index.json", "utf8"))[mode];
     await page.setContent(readFileSync(`dist/zones/ny-${mode}-${scale}.svg`, "utf8"));
     const ids = ["njt-2", "njt-7", "njt-8", "njt-10", "njt-11", "njt-16", "amtrak-40751"];
@@ -211,8 +252,8 @@ for (const [mode, scale, sections] of [
       },
       { ids, cuts }
     );
-    expect(samples[0].map((s) => s.id)).toEqual(samples[1].map((s) => s.id));
     for (const lanes of samples) {
+      expect(lanes.map((s) => s.id)).toEqual(samples[0].map((s) => s.id));
       for (const [i, next] of lanes.slice(1).entries()) {
         const gap = next.y - lanes[i].y;
         expect(gap).toBeGreaterThan((next.width + lanes[i].width) / 2);

@@ -159,9 +159,15 @@ export function drawStations(
       const serving = station.routes.map((id) => tracks.routeInk.get(id)!);
       [x, y] = printPosition([x, y], radians, halfSize, layout.markers, serving, station.name);
     } else {
-      // Overview sheets omit a platform hidden under a regional bridge.
+      // A local stop can sit on the outer lane of a shared corridor.
+      // Suppress it only for a separate crossing over the stop.
       const box = rectangle(x, y, ...halfSize);
-      if ((local || networks.every((id) => id === "path")) && tracks.mainline.hits(box)) continue;
+      if (
+        (local || networks.every((id) => id === "path")) &&
+        (schematic || !track?.regional) &&
+        tracks.mainline.hits(box)
+      )
+        continue;
       if (layout.markers.hits(box)) continue;
     }
     layout.markers.add(rectangle(x, y, ...halfSize));
@@ -184,8 +190,7 @@ export function drawStations(
   for (const { stop, x, y, rx, ry, attributes, major } of pending) {
     const { station, local, rank, hub } = stop;
     const name = station.name;
-    if (!printStation && local && printed.get(name)?.some(([a, b]) => Math.hypot(a - x, b - y) < 105))
-      continue;
+    if (!printStation && local && printed.get(name)?.some(([a, b]) => Math.hypot(a - x, b - y) < 105)) continue;
     const title =
       schematic && name === "New Haven-State St"
         ? "State St"

@@ -23,12 +23,27 @@ const normal = ([x, y]: XY): XY => [-y, x];
 const length = (a: XY) => Math.hypot(a[0], a[1]);
 const unit = (a: XY): XY => [a[0] / (length(a) || 1), a[1] / (length(a) || 1)];
 
-/** One offset lane endpoint in pixels. room limits how far the join can trim the adjacent segment. */
-type Tip = { stop: boolean; port: Port; point: XY; dir: XY; room: number; band: Band };
+/**
+ * One lane end in sheet pixels. Direction points into the run. Offset is
+ * signed relative to that direction. Geographic lanes share the same trim
+ * limit (room) and bundle width (span). A zero span uses the diagram's
+ * exact tangent intersection instead.
+ */
+type Tip = {
+  stop: boolean;
+  port: Port;
+  point: XY;
+  dir: XY;
+  room: number;
+  band: Band;
+  span: number;
+  offset: number;
+};
 type Lane = { band: Band; path: Path; start: Tip; end: Tip; shift: number };
 
 /** A centerline segment with stripe dimensions, kept for station placement after painting. */
 type Span = { a: XY; b: XY; span: number; bands: Band[]; pitch: number };
+const regionalNetwork = (network: string) => ["amtrak", "njt", "mnr", "lirr"].includes(network);
 const zOrder = ["subway", "light", "air", "sir", "path", "mnr", "lirr", "njt", "amtrak"];
 
 // Intersect adjacent parallel offsets, limiting the miter on hairpins.
@@ -67,14 +82,26 @@ function weld(t: Tip, u: Tip | undefined, radius: number) {
   let a = 0,
     b = 0;
   const cosine = dot(v, w);
-  const lead = Math.min(radius, t.room, u.room);
-  if (Math.abs(det) > 0.38 && cosine < 0.5) {
+  const span = Math.max(t.span, u.span);
+  const lead = Math.min(Math.max(radius, span), t.room, u.room);
+  if (span) {
+    // Trim all stripes at the same cross-section. A parallel curve's
+    // control arms shorten on the inside of a turn by offset * tan(turn/2).
+    // Directions at the two ports face away from each other, so subtract
+    // their signed offsets. Bound the correction on very short connectors.
+    const turn = det / Math.max(0.5, 1 - cosine);
+    a = b = Math.min(lead * 0.9, Math.max(-lead * 0.9, (t.offset - u.offset) * 0.5 * turn));
+  } else if (Math.abs(det) > 0.38 && cosine < 0.5) {
     a = cross(delta, w) / det;
     b = cross(delta, v) / det;
     if (Math.max(Math.abs(a), Math.abs(b)) > lead * 1.2) a = b = 0;
   }
-  const trimA = Math.min(t.room, Math.max(lead * 0.5, a + lead));
-  const trimB = Math.min(u.room, Math.max(lead * 0.5, b + lead));
+  const trimA = span
+    ? Math.min(t.room, Math.max(radius, span))
+    : Math.min(t.room, Math.max(lead * 0.5, a + lead));
+  const trimB = span
+    ? Math.min(u.room, Math.max(radius, span))
+    : Math.min(u.room, Math.max(lead * 0.5, b + lead));
   const start = add(p, v, trimA),
     end = add(q, w, trimB);
   const control = add(start, v, -Math.max(0, trimA - a) * 0.62);
@@ -110,6 +137,16 @@ function paint(lane: Lane, tips: Map<Port, Tip[]>, radius: number, indexes: Occu
     // At a Y, a third arm joins the same point and tangent as the two
     // halves of the through service. Its own offset endpoint can be well
     // outside the stroke, especially on a wide shared corridor.
+    if (tip.span) {
+      // Meet the straight tangent before the bend. Joining halfway around
+      // a wide curve would send the outer branch through its neighbours.
+      const bend = Math.max(radius, stem.span, tip.span);
+      const lead = Math.min(bend, tip.room);
+      const reach = Math.min(bend, stem.room);
+      const entry = add(stem.point, stem.dir, reach);
+      const end = add(tip.point, tip.dir, lead);
+      return [entry, add(entry, stem.dir, -reach * 0.63), add(end, tip.dir, -lead * 0.63), end];
+    }
     const [point, control] = weld(stem, through, radius);
     if (length(sub(point, tip.point)) < 0.01) return weld(tip, undefined, radius);
     const tangent = control === point ? stem.dir : unit(sub(control, point));
@@ -172,19 +209,22 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
   // stroked curves for each service so its symbol follows the correct line.
   const routeInk = new Map<string, Occupied>();
   const runs = orderLines(edges, data, scale, print);
+  const widths = new Map(runs.map((run) => [run, lineDimensions(run.bands, scale, schematic, print)]));
   const bundles = runs.map((run) => {
     const { bands } = run,
       n = bands.length;
-    const { pitch, bar, span } = lineDimensions(bands, scale, schematic, print);
+    const { pitch, bar, span } = widths.get(run)!;
     const raw = run.path.map((p) => screen(cam, p));
     const path = schematic ? raw : simplify(raw, Math.min(2.2, Math.max(0.65, span * 0.13)));
     // A short last survey segment can point across an entire bundle.
-    // Estimate each tangent over at least one bundle width before offsetting.
+    // Use the widest neighbouring bundle to choose the tangent, even on
+    // a single-stripe branch. Preserve turns with meaningful lateral travel.
     if (!schematic && path.length > 2) {
       for (let pass = 0; pass < 2; pass++) {
-        while (path.length > 2 && length(sub(path[1], path[0])) < Math.max(5, span * 1.55)) {
+        const joinWidth = Math.max(...run.ends[pass].others.map((p) => widths.get(p.run)!.span));
+        while (path.length > 2 && length(sub(path[1], path[0])) < Math.max(12, joinWidth * 2.1)) {
           const v = unit(sub(path[2], path[0]));
-          if (Math.abs(cross(v, sub(path[1], path[0]))) > Math.max(3, span * 0.52)) break;
+          if (Math.abs(cross(v, sub(path[1], path[0]))) > Math.max(4, joinWidth * 0.27)) break;
           path.splice(1, 1);
         }
         path.reverse();
@@ -204,7 +244,19 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
           !!station &&
           station.routes.some((id) => band.ids.includes(id)) &&
           (station.routes.length >= 4 || port.others.length > 2);
-        const t = { stop, port, point, dir: unit(delta), room: length(delta) * 0.43, band };
+        const room = schematic
+          ? length(delta) * 0.43
+          : length(sub(path.at(port.start ? 1 : -2)!, path.at(port.start ? 0 : -1)!)) * 0.46;
+        const t = {
+          stop,
+          port,
+          point,
+          dir: unit(delta),
+          room,
+          band,
+          span: schematic ? 0 : span,
+          offset: port.start ? shift : -shift
+        };
         if (!tips.has(port)) tips.set(port, []);
         tips.get(port)!.push(t);
         return t;
@@ -225,12 +277,17 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
     const corridor =
       lanes.length > 1 ? ' data-corridor="' + lanes.flatMap((lane) => lane.band.ids).join(" ") + '"' : "";
     const len = path.slice(1).reduce((l, p, i) => l + length(sub(p, path[i])), 0);
-    // SVG rescales each casing to pathLength=1000. The dash pattern
-    // leaves a gap at both tips where neighboring runs meet.
+    // Keep the white backing continuous through wide geographic forks
+    // so a branch passing underneath cannot bleed through the lane gaps.
+    // Elsewhere leave the tips clear where neighbouring runs meet.
     const inset = Math.ceil(1000 * Math.min(0.48, Math.max(3, Math.min(10, radius)) / len));
+    const dash =
+      !schematic && lanes.length > 1
+        ? ""
+        : ` pathLength="1000" stroke-dasharray="0 ${inset} ${1000 - 2 * inset} ${inset}"`;
     for (const lane of lanes) {
       const { network, color, ids } = lane.band;
-      const regional = ["amtrak", "njt", "mnr", "lirr"].includes(network);
+      const regional = regionalNetwork(network);
       const indexes = regional ? [occupied, mainline] : [occupied];
       if (print) {
         const id = ids[0];
@@ -241,9 +298,7 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
       const attrs = `data-net="${network}" d="${d}"`;
       if (len > Math.min(10, radius) * 2.2) {
         const casing = round(bar + (schematic ? 3.5 : 3));
-        tracks.push(
-          `<path ${attrs} stroke="white" stroke-linecap="butt" stroke-width="${casing}" pathLength="1000" stroke-dasharray="0 ${inset} ${1000 - 2 * inset} ${inset}"/>`
-        );
+        tracks.push(`<path ${attrs} stroke="white" stroke-linecap="butt" stroke-width="${casing}"${dash}/>`);
       }
       const service = print ? ` data-route="${ids[0]}"` : "";
       group.push(`<path ${attrs}${service} stroke="${color}" stroke-width="${round(bar)}"/>`);
@@ -263,7 +318,8 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
    */
   function platform(x: number, y: number, services: string[]) {
     let best = Infinity;
-    let match: { wide: number; angle: number; dx: number; dy: number; span: number } | undefined;
+    let match:
+      { wide: number; angle: number; dx: number; dy: number; span: number; regional: boolean } | undefined;
     for (const { a, b, span, bands, pitch } of spans) {
       const v = sub(b, a),
         p: XY = [x, y],
@@ -283,6 +339,7 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
       const n = normal(unit(v));
       const anchor = add(center, n, ((low + high - bands.length + 1) * pitch) / 2);
       match = {
+        regional: bands.some((band) => regionalNetwork(band.network)),
         wide: span - pitch * (bands.length - 1 - high + low),
         angle: (Math.atan2(v[1], v[0]) * 180) / Math.PI,
         dx: anchor[0] - x,
