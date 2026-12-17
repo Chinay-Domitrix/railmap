@@ -65,13 +65,18 @@ Review the generated changes before publishing.
 
 ## Dependency review
 
+[Dependabot](../.github/dependabot.yml) checks pnpm, uv and GitHub Actions weekly. Minor and patch updates
+are grouped by ecosystem. Review major upgrades individually. Check that workflow actions retain full
+commit pins and that both lockfiles still install in frozen or locked mode. Security updates use
+GitHub's separate vulnerability alerts and can arrive between scheduled checks.
+
 Use `pnpm list --depth Infinity` to review the resolved packages and `pnpm why <package>` to trace
 which dependency brings one in. Check registry deprecations, upstream support and release activity,
 and adoption before adding or upgrading a package. Review the [JPEG XL encoder](../vendor/libjxl/README.md)
 separately from the package registries.
 
 [pyproject.toml](../pyproject.toml) declares the map generators' dependencies and the `dev` group
-for Ruff and ty. Use `uv tree --locked` to inspect the dependency tree and `uv audit --locked` to
+for Ruff, ty and coverage.py. Use `uv tree --locked` to inspect the dependency tree and `uv audit --locked` to
 check for known vulnerabilities. To update a single package, run `uv lock --upgrade-package <name>`.
 Review the changes to the resolved versions and SHA-256 hashes in `uv.lock`, then repeat the
 [Python setup](#python-setup) checks.
