@@ -233,15 +233,21 @@ export class Viewer {
           needService ? asset(serviceId + ".svg") : undefined
         ]);
         if (abort.signal.aborted) return;
-        if (detail) this.service = { id: serviceId, levels: serviceLayers(detail, sheet.projection.levels) };
-        if (markup) {
+        // Only undefined means the mounted asset can be reused. An empty
+        // response is a broken asset and must go through validation too.
+        if (detail !== undefined)
+          this.service = { id: serviceId, levels: serviceLayers(detail, sheet.projection.levels) };
+        if (markup !== undefined) {
           const staging = document.createElement("template");
           staging.innerHTML = markup;
           const svg = staging.content.querySelector("svg");
           if (svg?.dataset.sheet !== id) throw Error("Unexpected sheet");
           place(svg);
           this.map.replaceChildren(svg);
-        } else if (root) place(root);
+        } else {
+          // No sheet was requested, so the mounted sheet already matched id.
+          place(root!);
+        }
         this.loading.hidden = true;
       } catch (e) {
         if (!abort.signal.aborted) {

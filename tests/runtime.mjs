@@ -60,6 +60,16 @@ test("invalid dimensions are rejected before the encoder allocates memory", asyn
   }
 });
 
+test("the encoder has no writable files or streams", async () => {
+  const inspectImports = async ({ wasi_snapshot_preview1: wasi }) => {
+    for (const operation of ["fd_close", "fd_seek", "fd_write"]) {
+      assert.equal(wasi[operation](1), 8, operation + " must return EBADF");
+    }
+    throw new Error("Stopped before initialization");
+  };
+  await assert.rejects(encodeJxl(inspectImports, new Uint8Array(4), 1, 1), /Stopped before initialization/);
+});
+
 test("the worker returns a transferable codestream or an error, never a partial image", async (t) => {
   const assets = await readdir("dist/assets");
   const worker = assets.find((file) => file.startsWith("jxl.worker-") && file.endsWith(".js"));
@@ -117,6 +127,11 @@ test("the poster build rejects a bad digest and reuses verified raster files", a
   assert.equal(warm.status, 0, warm.stderr);
   assert.doesNotMatch(warm.stdout, /Prebuilt/);
   assert.deepEqual(await readFile(join(downloads, "small.png")), original);
+  // A destination error must propagate. Treating it like a cache miss
+  // would regenerate three rasters without fixing the bad destination.
+  await rm(join(downloads, "small.png"));
+  await mkdir(join(downloads, "small.png"));
+  assert.match(render().stderr, /EISDIR/);
 });
 
 test("the coast validator identifies the station submerged by a bad drawing", async (t) => {
@@ -241,4 +256,22 @@ test("a geographic-only zone builds a navigable map and measures every sheet", a
   const html = await readFile(join(cwd, "dist/index.html"), "utf8");
   assert.match(html, /test-geographic-555/);
   assert.doesNotMatch(html, /id="schematic"/);
+
+  await writeFile(join(cwd, "dist/index.html"), "<main></main>");
+  const malformed = spawnSync(process.execPath, [resolve(".generated/generate.js")], { cwd, encoding: "utf8" });
+  assert.notEqual(malformed.status, 0);
+  assert.match(malformed.stderr, /Could not embed the first map/);
+
+  // Exercise the default capture directory without touching local review images.
+  const projection = { ...catalog.geographic, levels: [555] };
+  await writeFile(
+    join(cwd, "dist/zones/ny-index.json"),
+    JSON.stringify({ schematic: projection, geographic: projection })
+  );
+  for (const mode of ["schematic", "geographic"]) {
+    await cp(join(cwd, "dist/zones/test-geographic-555.svg"), join(cwd, "dist/zones/ny-" + mode + "-555.svg"));
+  }
+  const inspection = spawnSync(process.execPath, [resolve("scripts/inspect.mjs")], { cwd, encoding: "utf8" });
+  assert.equal(inspection.status, 0, inspection.stderr);
+  assert.ok((await readdir(join(cwd, ".local/inspection"))).includes("geographic-555.png"));
 });

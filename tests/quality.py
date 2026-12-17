@@ -19,7 +19,15 @@ from xml.etree import ElementTree
 PROJECT = "Chinay-Domitrix_railmap"
 RATINGS = ("reliability_rating", "security_rating", "sqale_rating")
 COUNTS = ("violations", "duplicated_lines", "uncovered_lines", "uncovered_conditions")
-METRICS = (*RATINGS, *COUNTS, "coverage", "duplicated_lines_density", "lines_to_cover")
+METRICS = (
+    *RATINGS,
+    *COUNTS,
+    "coverage",
+    "branch_coverage",
+    "duplicated_lines_density",
+    "lines_to_cover",
+    "conditions_to_cover",
+)
 
 
 def new_key(metric: str) -> str:
@@ -33,7 +41,11 @@ def check_measures(values: dict[str, float]) -> list[str]:
     for new in (False, True):
         expected = {metric: 1 for metric in RATINGS}
         expected.update(dict.fromkeys(COUNTS, 0))
-        expected.update(coverage=100, duplicated_lines_density=0)
+        expected.update(coverage=100, branch_coverage=100, duplicated_lines_density=0)
+        if new and values.get("new_conditions_to_cover") == 0:
+            # Straight-line changes have no condition percentage. The raw
+            # count of uncovered conditions must still be present and zero.
+            del expected["branch_coverage"]
         if new and values.get("new_lines_to_cover") == 0:
             # No percentage exists for a change such as a documentation edit.
             del expected["coverage"]

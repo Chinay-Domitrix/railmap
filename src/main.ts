@@ -156,9 +156,10 @@ function setMap(mode: string) {
 /**
  * Carry station and line IDs across projections. Refit their new geometry
  * because the schematic has no point-by-point inverse to geographic space.
+ * The mode toggle is mounted after the catalog arrives and only forwards
+ * changes to a different, available projection.
  */
 function switchView(mode: string) {
-  if (!data || Boolean(data.schematic) === (mode === "schematic")) return;
   const { selected, highlight } = view;
   setMap(mode);
   if (selected !== undefined) station(selected);
@@ -546,7 +547,11 @@ const controls = {
     draw();
   },
   zone(zone: RegisteredZone, params?: URLSearchParams) {
-    if (data?.zone.id === zone.id) return reset();
+    if (data?.zone.id === zone.id) {
+      // Reselecting the current zone cancels any slower switch still in flight.
+      currentLoad++;
+      return reset();
+    }
     return changeZone(zone, params);
   }
 };

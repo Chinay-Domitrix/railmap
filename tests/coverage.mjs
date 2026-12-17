@@ -24,9 +24,16 @@ const record = { NODE_V8_COVERAGE: raw, RAILMAP_COVERAGE: "1" };
 const browserScript = (...args) =>
   run(process.execPath, ["--import", "./tests/build-browser.mjs", ...args], record);
 await Promise.all([run("tsc", ["--noEmit"]), browserScript("scripts/build.mjs")]);
+async function scenarios() {
+  await run(process.execPath, ["tests/scenarios.mjs"], { RAILMAP_COVERAGE: "1" });
+  await Promise.all([
+    run(process.execPath, [".generated/compiler/geometry.js"], record),
+    run("playwright", ["test"], { RAILMAP_COVERAGE: "1" })
+  ]);
+}
 await Promise.all([
   run(process.execPath, ["tests/runtime.mjs"], record),
   browserScript("scripts/inspect.mjs", ".local/coverage"),
-  run("playwright", ["test"], { RAILMAP_COVERAGE: "1" })
+  scenarios()
 ]);
 await import("./report.mjs");

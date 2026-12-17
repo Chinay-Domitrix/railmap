@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
+/** Validate incomplete catalogs, bad deep links, and interrupted downloads. */
+import { test, expect, type Page } from "./fixtures";
+
+async function visit(page: Page, hash = "") {
+  await page.goto("/" + hash);
+  await expect(page.locator("#map[data-ready]")).toBeVisible();
+}
+
+test("a station link preserves the camera and Back returns from a branch to its hub", async ({ page }) => {
+  await visit(page, "#station=4&s=1650&lon=0.79&lat=0.57");
+  await expect(page.locator("#detail h2")).toHaveText("Grand Central");
+  await page.locator("#detail").getByText("Babylon Branch", { exact: true }).click();
+  await expect(page.locator("#detail section").nth(1)).toContainText("Branch");
+  await page.locator("#detail .back").click();
+  await expect(page.locator("#detail h2")).toHaveText("Grand Central");
+});
+
+test("a single-line network, a route note and an alternate projection retain their details", async ({ page }) => {
+  await visit(page);
+  await page.locator('[data-network="sir"]').click();
+  await expect(page.locator("#detail .title small")).toHaveText("1 line");
+  await page.locator("#detail .close").click();
+  await page.locator('[data-network="mnr"]').click();
+  await page.locator("#detail .list button").filter({ hasText: "Waterbury" }).click();
+  await expect(page.locator("#detail")).toContainText("approximate");
+  await page.locator("#geographic").click();
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
+  await expect(page.locator("#detail")).toContainText("Replacement buses");
+});
+
+test("unknown station and invalid geographic coordinates leave the map usable", async ({ page }) => {
+  await visit(page, "#station=-1&lat=500&s=555&lon=NaN&view=geographic");
+  await expect(page.locator("#detail")).toBeHidden();
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
+  await page.locator("#export").click();
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Download SVG/i }).click();
+  expect((await pending).suggestedFilename()).toBe("railmap-ny-geographic.svg");
+});
+
+test("an unrecognized line and substring search do not leave a stale selection", async ({ page }) => {
+  await visit(page, "#line=missing&view=geographic&lat=40.77&lon=-74.045&s=1030");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("/");
+  const search = page.getByRole("combobox");
+  await search.fill("nction");
+  await expect(page.getByRole("option").filter({ hasText: "Secaucus Junction" })).toBeVisible();
+  await search.fill("definitely not a station");
+  await expect(page.getByText("No stations or lines found.")).toBeVisible();
+  await page.locator("#home").click();
+  await expect(page.locator("#clear")).toBeHidden();
+});
+
+test("wheel deltas in lines and pages zoom without opening a panel", async ({ page }) => {
+  await visit(page);
+  const map = page.locator("#map");
+  const zoom = () => Number(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("s"));
+  const before = zoom();
+  await map.dispatchEvent("wheel", { deltaMode: 1, deltaY: -3, ctrlKey: true, clientX: 700, clientY: 380 });
+  await expect.poll(zoom).toBeGreaterThan(before);
+  await map.dispatchEvent("wheel", { deltaMode: 2, deltaY: 1, clientX: 700, clientY: 380 });
+  await expect.poll(zoom).toBeLessThan(before);
+  await map.click({ button: "right", position: { x: 680, y: 370 } });
+  await expect(page.locator("#detail")).toBeHidden();
+});
+
+test("the original sheet survives mislabeled replacements and truncated service sprites", async ({ page }) => {
+  await visit(page);
+  await page.route("**/ny-geographic-*.svg", (route) =>
+    route.fulfill({ body: '<svg data-sheet="unexpected"></svg>' })
+  );
+  await page.locator("#geographic").click();
+  await expect(page.locator("#loading")).toContainText("Move the map to retry");
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
+  await page.locator("#schematic").click();
+  await expect(page.locator("#loading")).toBeHidden();
+  const error = page.waitForEvent("console", (msg) => msg.text().includes("Missing service layer"));
+  await page.route("**/*-line-*.svg", (route) => route.fulfill({ body: "<svg/>" }));
+  await page.locator('[data-network="sir"]').click();
+  await page.locator("#detail .list button").first().click();
+  await expect(page.locator("#loading")).toContainText("Move the map to retry");
+  await error;
+  await expect(page.locator("#selection")).toHaveCount(0);
+});
+
+test("missing schematic data falls back to geographic mode on a small screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/ny-index.json", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    delete data.schematic;
+    await route.fulfill({ response, json: data });
+  });
+  await visit(page);
+  await expect(page.locator("#modes")).toHaveCount(0);
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
+});
+
+test("map gestures before the catalog arrives are ignored", async ({ page }) => {
+  let resume!: () => void;
+  const paused = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/ny-index.json", async (route) => {
+    await paused;
+    await route.continue();
+  });
+  const requested = page.waitForRequest("**/ny-index.json");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await requested;
+  const map = page.locator("#map");
+  await map.dispatchEvent("pointerdown", { button: 0 });
+  await map.dispatchEvent("pointermove", { pointerType: "mouse" });
+  await map.dispatchEvent("wheel", { deltaY: -200 });
+  await expect(map).not.toHaveClass(/dragging/);
+  resume();
+  await expect(page.locator("#map[data-ready]")).toBeVisible();
+});
+
+for (const [format, asset] of [
+  ["PNG", ""],
+  ["JXL", "**/*.wasm"],
+  ["JXL", "**/jxl.worker-*.js"]
+]) {
+  test(format + " export can recover from a failed " + (asset || "canvas"), async ({ page }) => {
+    await visit(page);
+    if (asset) await page.route(asset, (route) => route.fulfill({ status: 503 }));
+    else
+      await page.evaluate(() => {
+        HTMLCanvasElement.prototype.toBlob = (callback) => callback(null);
+      });
+    await page.locator("#export").click();
+    await page.getByText("Current view", { exact: true }).click();
+    await page.getByRole("radio", { name: format, exact: true }).click();
+    await page.getByRole("button", { name: "Download " + format }).click();
+    await expect(page.locator("#error")).toContainText("Could not export");
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(page.locator("#exporter")).toBeHidden();
+  });
+}
+
+test("a click on a station follows its marker and a double-click there does not zoom", async ({ page }) => {
+  await visit(page, "#s=1650&lon=0.79&lat=0.57");
+  const map = page.locator("#map");
+  await expect(map.locator("svg").first()).toHaveAttribute("data-sheet", "ny-schematic-1650");
+  const stop = map.locator('g[data-st="4"] > circle[fill="transparent"]').first();
+  const top = (await map.boundingBox())!.y;
+  await stop.dispatchEvent("pointermove", { pointerType: "mouse", clientX: 650, clientY: top + 15 });
+  const tip = page.locator("#tooltip");
+  await expect(tip).toHaveText("Grand Central");
+  expect((await tip.boundingBox())!.y).toBeGreaterThan(top + 15);
+  const artwork = map.locator(":scope > svg");
+  const viewport = await artwork.getAttribute("viewBox");
+  await stop.dispatchEvent("dblclick", { clientX: 650, clientY: top + 15 });
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  expect(await artwork.getAttribute("viewBox")).toBe(viewport);
+  await stop.click();
+  await expect(page.locator("#detail h2")).toHaveText("Grand Central");
+  await expect(page).toHaveURL(/station=4/);
+});
+
+test("an active projection and an empty desktop map click preserve the layer panel", async ({ page }) => {
+  await visit(page);
+  await page.locator("#schematic").click();
+  await page.mouse.click(750, 150);
+  await expect(page.locator("#detail")).toBeHidden();
+  await expect(page.locator("#layerBody")).toBeVisible();
+  await expect(page.locator("#schematic")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Back from a bookmarked line opens its network", async ({ page }) => {
+  await visit(page, "#line=subway-G");
+  await page.locator("#detail .back").click();
+  await expect(page.locator("#detail h2")).toHaveText("NYC Subway");
+});
+
+test("a service selected from search opens its ordered stops", async ({ page }) => {
+  await visit(page);
+  await page.keyboard.press("/");
+  await page.getByRole("combobox").fill("Babylon Branch");
+  await page.getByRole("option", { name: /Babylon Branch/ }).click();
+  await expect(page.locator("#detail h2")).toHaveText("Babylon Branch");
+  await expect(page.locator("#detail .stopSequence").first()).toBeVisible();
+});
+
+test("a second form submission while encoding cannot start a second download", async ({ page }) => {
+  await page.clock.install();
+  await visit(page);
+  await page.locator("#export").click();
+  await page.getByText("Current view", { exact: true }).click();
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let requests = 0;
+  await page.route("**/*.woff2", async (route) => {
+    requests++;
+    await waiting;
+    await route.continue();
+  });
+  const first = page.waitForRequest("**/*.woff2");
+  await page.getByRole("button", { name: "Download SVG" }).click();
+  await first;
+  const form = page.locator("#exporter form");
+  await expect(form.locator("button[type=submit]")).toBeDisabled();
+  await form.evaluate((element: HTMLFormElement) => element.requestSubmit());
+  const pending = page.waitForEvent("download");
+  release();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe("railmap-ny.svg");
+  expect(requests).toBe(1);
+  const available = () =>
+    page.evaluate(async (url) => {
+      try {
+        return (await fetch(url)).ok;
+      } catch {
+        return false;
+      }
+    }, download.url());
+  expect(await available()).toBe(true);
+  await page.clock.fastForward(61000);
+  expect(await available()).toBe(false);
+});
+
+test("empty responses do not silently replace a working map", async ({ page }) => {
+  await visit(page);
+  await page.route("**/ny-geographic-*.svg", (route) => route.fulfill({ body: "" }));
+  await page.locator("#geographic").click();
+  await expect(page.locator("#loading")).toContainText("Move the map to retry");
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
+});
+
+test("a completed response cannot paint a sheet after the user switches back", async ({ page }) => {
+  await visit(page);
+  // Model a response already read from the network. Aborting a fetch can no
+  // longer reject its body promise once the browser has finished reading it.
+  await page.evaluate(() => {
+    const text = Response.prototype.text;
+    Response.prototype.text = async function () {
+      const body = await text.call(this);
+      if (this.url.includes("ny-geographic-")) {
+        document.dispatchEvent(new Event("sheet-read"));
+        await new Promise<void>((resolve) =>
+          document.addEventListener("continue-sheet", () => resolve(), { once: true })
+        );
+      }
+      return body;
+    };
+    document.addEventListener("sheet-read", () => (document.body.dataset.read = "true"), { once: true });
+  });
+  await page.locator("#geographic").click();
+  await expect(page.locator("body")).toHaveAttribute("data-read", "true");
+  await page.locator("#schematic").click();
+  await expect(page.locator("#loading")).toBeHidden();
+  await page.evaluate(async () => {
+    document.dispatchEvent(new Event("continue-sheet"));
+    await new Promise(requestAnimationFrame);
+  });
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
+});

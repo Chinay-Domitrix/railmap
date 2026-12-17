@@ -20,10 +20,11 @@ export const test = base.extend({
     await use(page);
     const result = [];
     for (const { url, functions, scriptId } of await page.coverage.stopJSCoverage()) {
-      if (!url.startsWith(baseURL + "/assets/")) continue;
+      if (!url.startsWith(baseURL + "/")) continue;
       const path = new URL(url).pathname;
-      if (!/^\/assets\/[\w.-]+\.js$/.test(path)) continue;
-      result.push({ url: pathToFileURL("dist" + path).href, functions, scriptId });
+      if (!/^\/(regions\/)?assets\/[\w.-]+\.js$/.test(path)) continue;
+      const folder = path.startsWith("/regions/") ? ".generated" : "dist";
+      result.push({ url: pathToFileURL(folder + path).href, functions, scriptId });
     }
     await writeFile(`coverage/raw/browser-${randomUUID()}.json`, JSON.stringify({ result }));
   }

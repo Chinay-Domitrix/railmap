@@ -100,7 +100,9 @@ When upgrading Wrangler, check whether the patch and overrides can be removed to
 Run `pnpm run coverage` with Chromium and the locked Python environment installed. This builds the maps,
 captures every sheet level, runs the test suites and writes `coverage/lcov.info` and `coverage/python.xml`.
 The browser and Node report V8 execution ranges. [The reporter](../tests/report.mjs) merges them and maps
-the bundles back to source files. Python uses coverage.py with branch measurement. Run a normal
+the bundles back to source files. The [test builds](../tests/scenarios.mjs) in `.generated/` exercise
+the compiler with small inputs and the browser with an extra zone. They never enter `dist/`.
+Python uses coverage.py with branch measurement. Run a normal
 `pnpm build` before serving a release so that the browser bundles are minified and contain no source maps.
 
 [GitHub Actions](../.github/workflows/quality.yml) runs tests and checks line and branch coverage on
@@ -122,7 +124,7 @@ verifies the analysis revision and applies these stricter limits to both new and
 
 | Measure | Required result |
 | --- | --- |
-| Coverage | 100% with no uncovered lines or conditions |
+| Overall and condition coverage | 100% with no uncovered lines or conditions |
 | Duplication | 0% with no duplicated lines |
 | Security, reliability and maintainability | A in each category |
 | Open issues | 0 |

@@ -331,7 +331,8 @@ function SearchBox({ ctrl }: Props) {
       }
     return items.sort((a, b) => a.rank - b.rank || a.name.length - b.name.length).slice(0, 15);
   }, [open, term, data]);
-  function close() {
+  function finishSearch(item?: SearchResult | null) {
+    item?.select();
     setOpen(false);
     setTerm("");
     input.current?.blur();
@@ -342,14 +343,14 @@ function SearchBox({ ctrl }: Props) {
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && e.target instanceof Element && e.target.closest("#searchbox")) close();
+      if (e.key === "Escape" && e.target instanceof Element && e.target.closest("#searchbox")) finishSearch();
       if (e.key === "/" && e.target !== input.current && !document.querySelector("[role=dialog]")) {
         e.preventDefault();
         show();
       }
     };
     const outside = (e: PointerEvent) => {
-      if (!(e.target as Element).closest("#searchbox,#searchMobile")) close();
+      if (!(e.target as Element).closest("#searchbox,#searchMobile")) finishSearch();
     };
     document.addEventListener("keydown", key);
     // Map gestures need no search listener while the results are closed.
@@ -373,11 +374,7 @@ function SearchBox({ ctrl }: Props) {
           onInputValueChange={setTerm}
           itemToStringLabel={resultLabel}
           value={null}
-          onValueChange={(item) => {
-            if (!item) return;
-            item.select();
-            close();
-          }}
+          onValueChange={finishSearch}
         >
           <div className="input">
             <Search />
@@ -396,7 +393,7 @@ function SearchBox({ ctrl }: Props) {
                 id="clear"
                 aria-label="Clear search"
                 className="icon"
-                onClick={() => (term ? (setTerm(""), show()) : close())}
+                onClick={() => (term ? (setTerm(""), show()) : finishSearch())}
               >
                 <X />
               </button>
@@ -546,7 +543,7 @@ function Networks({ ctrl }: Props) {
                   title={"Browse " + n.name + " lines"}
                   onClick={() => ctrl.showNetwork(n.id)}
                 >
-                  <span className="track" style={{ ...cssColor(colors[0] || n.color), background }} />
+                  <span className="track" style={{ ...cssColor(colors[0]), background }} />
                   {n.name}
                 </button>
                 <button

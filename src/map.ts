@@ -80,7 +80,6 @@ export class Cartography {
     for (const group of this.coast) {
       if (!intersects(group.box, box)) continue;
       for (const ring of group.levels[level]) {
-        if (ring.length < 4) continue;
         coast.push(pathD(toPath(ring, c)) + "Z");
       }
     }
