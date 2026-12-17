@@ -279,6 +279,9 @@ interface SearchResult {
   select(): void;
 }
 
+// Keep the visible option and the combobox's accessible text in sync.
+const resultLabel = (item: SearchResult) => item.name;
+
 /**
  * Search the catalog, including hidden layers and stations omitted at the
  * current scale. Empty input shows the first eight editorial landmarks.
@@ -349,12 +352,13 @@ function SearchBox({ ctrl }: Props) {
       if (!(e.target as Element).closest("#searchbox,#searchMobile")) close();
     };
     document.addEventListener("keydown", key);
-    document.addEventListener("pointerdown", outside);
+    // Map gestures need no search listener while the results are closed.
+    if (open) document.addEventListener("pointerdown", outside);
     return () => {
       document.removeEventListener("keydown", key);
       document.removeEventListener("pointerdown", outside);
     };
-  }, []);
+  }, [open]);
   return (
     <>
       <div id="searchbox" data-open={open}>
@@ -367,7 +371,7 @@ function SearchBox({ ctrl }: Props) {
           filter={null}
           inputValue={term}
           onInputValueChange={setTerm}
-          itemToStringLabel={(item) => item.name}
+          itemToStringLabel={resultLabel}
           value={null}
           onValueChange={(item) => {
             if (!item) return;
@@ -406,7 +410,7 @@ function SearchBox({ ctrl }: Props) {
                 <Combobox.Item key={item.id} value={item}>
                   {item.id.startsWith("s") ? <TrainFront /> : <LineIcon />}
                   <span>
-                    {item.name}
+                    {resultLabel(item)}
                     <small>{item.desc}</small>
                   </span>
                 </Combobox.Item>

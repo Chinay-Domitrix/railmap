@@ -43,6 +43,17 @@ class PolicyTests(unittest.TestCase):
                 del bad[name]
                 self.assertTrue(check_measures(bad))
 
+    def test_one_missed_line_fails_despite_rounded_100_percent(self):
+        self.measures.update(
+            new_lines=10000, new_lines_to_cover=10000, lines_to_cover=20000
+        )
+        for scope in ("", "new_"):
+            with self.subTest(scope=scope):
+                metric = scope + "uncovered_lines"
+                rounded = {**self.measures, metric: 1}
+                self.assertEqual(rounded[scope + "coverage"], 100)
+                self.assertEqual(check_measures(rounded), [f"{metric} = 1, required 0"])
+
     def test_no_new_executable_lines_still_requires_overall_coverage(self):
         self.measures.update(new_lines=0, new_lines_to_cover=0)
         del self.measures["new_coverage"], self.measures["new_duplicated_lines_density"]

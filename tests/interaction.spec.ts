@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
+/** Interactions with the live SVG, including pointer capture and failed asset loads. */
+import { test, expect, type Page } from "./fixtures";
+
+const param = (page: Page, name: string) => new URLSearchParams(new URL(page.url()).hash.slice(1)).get(name);
+const scale = (page: Page) => Number(param(page, "s"));
+async function openMap(page: Page, hash = "") {
+  await page.goto("/" + hash);
+  await expect(page.locator("#map[data-ready] > svg")).toBeVisible();
+}
+
+test("pan, drag, and double-click update the camera without selecting a station", async ({ page }) => {
+  await openMap(page);
+  const initial = scale(page);
+  await page.locator("#in").click();
+  await expect.poll(() => scale(page)).toBeGreaterThan(initial);
+  const start = Number(param(page, "lon"));
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => Number(param(page, "lon"))).toBeGreaterThan(start);
+  const east = Number(param(page, "lon"));
+  await page.mouse.move(700, 400);
+  await page.mouse.down();
+  await page.mouse.move(701, 401);
+  await page.mouse.move(820, 450, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => Number(param(page, "lon"))).toBeLessThan(east);
+  const before = scale(page);
+  await page.locator("#map").dispatchEvent("dblclick", { clientX: 650, clientY: 450 });
+  await expect.poll(() => scale(page)).toBeGreaterThan(before);
+  await expect(page.locator("#detail")).toBeHidden();
+  await page.locator("#zone").click();
+  await page.getByRole("menuitem", { name: "New York Metro" }).click();
+  await expect.poll(() => scale(page)).toBe(initial);
+});
+
+test("two touch points zoom around the midpoint and release capture", async ({ page, context }) => {
+  await openMap(page);
+  const session = await context.newCDPSession(page);
+  await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+  const before = scale(page);
+  const touch = async (type: "touchStart" | "touchMove" | "touchEnd", points: number[]) =>
+    session.send("Input.dispatchTouchEvent", { type, touchPoints: points.map((x, id) => ({ x, y: 380, id })) });
+  await touch("touchStart", [600, 800]);
+  await touch("touchMove", [500, 900]);
+  await touch("touchEnd", []);
+  await expect.poll(() => scale(page)).toBeGreaterThan(before);
+  await expect(page.locator("#map")).not.toHaveClass(/dragging/);
+  await expect(page.locator("#detail")).toBeHidden();
+});
+
+test("home restores filters, search can be cleared, and the zone menu opens About", async ({ page }) => {
+  await openMap(page);
+  await page.getByRole("button", { name: "Hide Amtrak" }).click();
+  await page.getByRole("button", { name: "Show Amtrak" }).click();
+  await page.getByRole("switch", { name: "Station labels" }).click();
+  await page.locator("#home").click();
+  await expect(page.getByRole("switch", { name: "Station labels" })).toBeChecked();
+  await page.keyboard.press("/");
+  await page.getByRole("combobox").fill("Jamaica");
+  await page.locator("#clear").click();
+  await expect(page.getByRole("combobox")).toHaveValue("");
+  await page.locator("#clear").click();
+  await expect(page.locator("#clear")).toBeHidden();
+  await page.locator("#zone").click();
+  await page.getByRole("menuitem", { name: "About this map" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("failed sheet requests give a retry message and never replace the previous map", async ({ page }) => {
+  await openMap(page);
+  await page.route("**/zones/ny-geographic-*.svg", (route) => route.fulfill({ status: 503 }));
+  await page.locator("#geographic").click();
+  await expect(page.locator("#loading")).toContainText("Move the map to retry");
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
+  await page.unroute("**/zones/ny-geographic-*.svg");
+  await page.mouse.move(680, 410);
+  await page.mouse.wheel(0, -70);
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
+  await expect(page.locator("#loading")).toBeHidden();
+});
+
+test("failed viewport export preserves choices and displays a retryable error", async ({ page }) => {
+  await openMap(page);
+  await page.locator("#export").click();
+  await page.getByText("Current view", { exact: true }).click();
+  await page.getByRole("radio", { name: "JPEG", exact: true }).click();
+  await page.getByRole("slider").press("Home");
+  await expect(page.locator("output")).toHaveText("10%");
+  await page.getByRole("checkbox").click();
+  await page.route("**/*.woff2", (route) => route.fulfill({ status: 503 }));
+  await page.getByRole("button", { name: "Download JPEG" }).click();
+  await expect(page.locator("#error")).toContainText("Could not export");
+  await expect(page.getByRole("button", { name: "Download JPEG" })).toBeEnabled();
+});
+
+test("line focus respects hidden labels and nearby stops navigate to another station", async ({ page }) => {
+  await openMap(page, "#line=subway-G&labels=0&s=555&lon=0.85&lat=0.6");
+  await expect(page.locator("#selection [data-caption]").first()).toHaveAttribute("display", "none");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("/");
+  await page.getByRole("combobox").fill("Grand Central");
+  await page.getByRole("option").first().click();
+  await page.locator("#detail .subhead").filter({ hasText: "Nearby stops" }).locator("+ button").first().click();
+  await expect(page.locator("#detail h2")).not.toHaveText("Grand Central");
+  await page.locator("#map").dispatchEvent("pointerleave");
+  await page.mouse.click(750, 150);
+  await expect(page.locator("#detail")).toBeHidden();
+});
+
+test("mobile layers close on Escape and a tap away from the map targets", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openMap(page);
+  await page.locator("#layers").click();
+  await expect(page.locator("#layerBody")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#layerBody")).toBeHidden();
+  await page.locator("#layers").click();
+  const blank = await page.evaluate(() => {
+    for (let y = 90; y < innerHeight - 30; y += 10) {
+      const element = document.elementFromPoint(innerWidth - 12, y);
+      if (element?.closest("#map") && !element.closest("[data-route],[data-st]")) return y;
+    }
+    throw new Error("No blank space beside the panel");
+  });
+  await page.mouse.click(378, blank);
+  await expect(page.locator("#layerBody")).toBeHidden();
+});
+
+test("an isolated stripe opens the service without a corridor chooser", async ({ page }) => {
+  await openMap(page, "#networks=sir");
+  await page.locator("#fit").click();
+  const stripe = page.locator('#map #targets [data-route="subway-SI"]').first();
+  await expect(stripe).toBeAttached();
+  await expect.poll(() => scale(page)).toBeLessThan(600);
+  const point = await stripe.evaluate((track: SVGPathElement) => {
+    for (let at = 1; at < track.getTotalLength(); at += 2) {
+      const { x, y } = track.getPointAtLength(at).matrixTransform(track.getScreenCTM()!);
+      if (document.elementFromPoint(x, y)?.closest("[data-route]") === track) return { x, y };
+    }
+    throw new Error("No unobstructed track");
+  });
+  await page.mouse.click(point.x, point.y);
+  await expect(page.locator("#detail .stopSequence").first()).toBeVisible();
+  await expect(page.locator("#detail")).toContainText("Tottenville");
+});
+
+test("the viewer rejects an empty catalog before displaying zoom controls", async ({ page }) => {
+  await page.route("**/ny-index.json", async (route) => {
+    const response = await route.fetch();
+    const catalog = await response.json();
+    catalog.schematic.levels = [];
+    await route.fulfill({ response, json: catalog });
+  });
+  await page.goto("/");
+  await expect(page.locator("#loading")).toContainText("Could not load the map");
+  await expect(page.locator("#map[data-ready]")).toHaveCount(0);
+});

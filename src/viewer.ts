@@ -55,6 +55,7 @@ export class Sheet {
     mode: "schematic" | "geographic"
   ) {
     this.projection = catalog[mode]!;
+    if (!this.projection.levels.length) throw new Error("The projection has no map sheets");
     this.prefix = zone.id + "-" + mode + "-";
     const { rail } = this.projection;
     this.data = {
@@ -178,7 +179,6 @@ export class Viewer {
    */
   update(sheet: Sheet, cam: Camera, view: View) {
     const levels = sheet.projection.levels;
-    if (!levels.length) throw new Error("The projection has no map sheets");
     const level = levels.reduce(
       (a, b) => (Math.abs(Math.log(cam.scale / a)) < Math.abs(Math.log(cam.scale / b)) ? a : b),
       levels[0]

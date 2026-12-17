@@ -21,10 +21,12 @@ async function run(command, args, extra = {}) {
 // Only the build writes dist/. All three consumers can read the same output
 // concurrently. Keep one build, one Chromium install and one set of source maps.
 const record = { NODE_V8_COVERAGE: raw, RAILMAP_COVERAGE: "1" };
-await Promise.all([run("tsc", ["--noEmit"]), run(process.execPath, ["scripts/build.mjs"], record)]);
+const browserScript = (...args) =>
+  run(process.execPath, ["--import", "./tests/build-browser.mjs", ...args], record);
+await Promise.all([run("tsc", ["--noEmit"]), browserScript("scripts/build.mjs")]);
 await Promise.all([
   run(process.execPath, ["tests/runtime.mjs"], record),
-  run(process.execPath, ["scripts/inspect.mjs", ".local/coverage"], record),
+  browserScript("scripts/inspect.mjs", ".local/coverage"),
   run("playwright", ["test"], { RAILMAP_COVERAGE: "1" })
 ]);
 await import("./report.mjs");

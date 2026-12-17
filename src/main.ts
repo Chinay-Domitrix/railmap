@@ -38,8 +38,8 @@ const cam: Camera = { center: [0, 0], scale: 1, width: map.clientWidth, height: 
 let view: View = { visible: new Set(), showNames: true };
 // Resolve links against the bundled registry. A URL fragment can select a
 // known zone, but cannot supply a catalog URL or a path to another resource.
-const zones = manifest as Zone[];
-const catalogs = new Map(zones.map(({ id }) => [id, "/zones/" + id + "-index.json"]));
+const zones = (manifest as Zone[]).map((zone) => ({ ...zone, catalog: "/zones/" + zone.id + "-index.json" }));
+type RegisteredZone = (typeof zones)[number];
 let data: ZoneData, atlas: Sheet, geographic: Sheet, schematic: Sheet | undefined;
 let currentLoad = 0,
   frame = 0,
@@ -458,14 +458,12 @@ new ResizeObserver(() => {
 }).observe(map);
 
 /** Load both projections from one catalog, then apply optional URL state over the zone defaults. */
-async function changeZone(zone: Zone, params?: URLSearchParams) {
+async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
   // A second region can finish loading first. Only the latest request
   // may replace the active projection, layer filters and document title.
   const epoch = ++currentLoad;
   if (!map.querySelector("svg")) $("loading").hidden = false;
-  const url = catalogs.get(zone.id);
-  if (!url) throw new Error("Unknown map zone");
-  const response = await fetch(url);
+  const response = await fetch(zone.catalog);
   if (!response.ok) throw new Error("Map data not available: " + zone.id);
   const catalog: Catalog = await response.json();
   if (epoch !== currentLoad) return;
@@ -547,9 +545,9 @@ const controls = {
     else view.visible.add(id);
     draw();
   },
-  zone(z: Zone) {
-    if (z.id === data.zone.id) reset();
-    else void changeZone(z);
+  zone(zone: RegisteredZone, params?: URLSearchParams) {
+    if (data?.zone.id === zone.id) return reset();
+    return changeZone(zone, params);
   }
 };
 
@@ -559,7 +557,7 @@ export type Controls = typeof controls;
 /** Resolve the initial hash before mounting controls so saved views render the correct panel. */
 async function start() {
   const p = new URLSearchParams(location.hash.slice(1));
-  await changeZone(zones.find((z) => z.id === p.get("z")) || zones[0], p);
+  await controls.zone(zones.find((z) => z.id === p.get("z")) || zones[0], p);
   redrawUI = mountControls(controls, () => {
     map.dataset.ready = "true";
   });

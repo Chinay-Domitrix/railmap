@@ -7,7 +7,9 @@
  * WASM file, and the browser tests independently verify the decoded pixels.
  */
 import assert from "node:assert/strict";
-import { readFile, readdir } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
 import { encodeJxl } from "../src/jxl.ts";
@@ -80,4 +82,163 @@ test("the worker returns a transferable codestream or an error, never a partial 
   assert.deepEqual([...new Uint8Array(buffer, 0, 2)], [255, 10]);
   await self.onmessage({ data: { ...pixel, height: 0 } });
   assert.match(replies.shift()[0].error, /Invalid JPEG XL pixel dimensions/);
+});
+
+/** Run failed and cached builds against disposable files, never the release tree. */
+test("the poster build rejects a bad digest and reuses verified raster files", async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), "railmap-exports-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const render = () =>
+    spawnSync(
+      process.execPath,
+      ["--import", resolve("tests/build-browser.mjs"), resolve("scripts/downloads.mjs")],
+      { cwd, encoding: "utf8" }
+    );
+  const vendor = join(cwd, "vendor/libjxl");
+  await mkdir(vendor, { recursive: true });
+  await cp("vendor/libjxl/encoder.wasm", join(vendor, "encoder.wasm"));
+  await writeFile(join(vendor, "encoder.sha256"), "incorrect");
+  assert.match(render().stderr, /libjxl checksum mismatch/);
+  await cp("vendor/libjxl/encoder.sha256", join(vendor, "encoder.sha256"));
+  const downloads = join(cwd, "dist/downloads");
+  await mkdir(downloads, { recursive: true });
+  await mkdir(join(cwd, "src"));
+  await cp("src/jxl.ts", join(cwd, "src/jxl.ts"));
+  await writeFile(
+    join(downloads, "small.svg"),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="10" cy="10" r="7"/></svg>'
+  );
+  const cold = render();
+  assert.equal(cold.status, 0, cold.stderr);
+  assert.match(cold.stdout, /Prebuilt small.svg/);
+  const original = await readFile(join(downloads, "small.png"));
+  await writeFile(join(downloads, "small.png"), "incomplete");
+  const warm = render();
+  assert.equal(warm.status, 0, warm.stderr);
+  assert.doesNotMatch(warm.stdout, /Prebuilt/);
+  assert.deepEqual(await readFile(join(downloads, "small.png")), original);
+});
+
+test("the coast validator identifies the station submerged by a bad drawing", async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), "railmap-shore-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const write = async (path, value) => writeFile(join(cwd, path), JSON.stringify(value));
+  await mkdir(join(cwd, "dist/zones"), { recursive: true });
+  await mkdir(join(cwd, "public/zones"), { recursive: true });
+  const font = "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2";
+  await cp(font, join(cwd, font));
+  await write("dist/zones/index.json", [{ id: "test", paper: "paper.json" }]);
+  await write("public/zones/paper.json", { coast: ["M0 0H100V100H0Z"], islands: [] });
+  await write("dist/zones/test-index.json", {
+    schematic: { rail: { stations: [{ name: "Sunken stop", xy: [0.05, 0.05] }] } }
+  });
+  const result = spawnSync(
+    process.execPath,
+    ["--import", resolve("tests/build-browser.mjs"), resolve("scripts/measure.mjs")],
+    { cwd, encoding: "utf8" }
+  );
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Schematic stations over water — Sunken stop/);
+});
+
+test("a remote preview skips starting a competing local server", async () => {
+  process.env.RAILMAP_URL = "https://example.org";
+  try {
+    const { default: remote } = await import("../playwright.config.ts?remote");
+    assert.equal(remote.webServer, undefined);
+    assert.equal(remote.use.baseURL, process.env.RAILMAP_URL);
+  } finally {
+    delete process.env.RAILMAP_URL;
+  }
+});
+
+test("encoder failures release each allocated slot and reject corrupt output ranges", async () => {
+  for (const [slot, pointer, length, message] of [
+    [0, 0, 0, /Not enough memory/],
+    [8, 0, 0, /encoding failed/],
+    [8, 0, 10, /Invalid JPEG XL output/],
+    [8, 65530, 16, /Invalid JPEG XL output/]
+  ]) {
+    const memory = new WebAssembly.Memory({ initial: 1 });
+    const freed = [];
+    const instantiate = async () => ({
+      exports: {
+        memory,
+        _initialize() {},
+        malloc: () => slot,
+        free: (address) => freed.push(address),
+        JxlFastLosslessEncode() {
+          new DataView(memory.buffer).setUint32(slot, pointer, true);
+          return length;
+        }
+      }
+    });
+    await assert.rejects(encodeJxl(instantiate, new Uint8Array(4), 1, 1), message);
+    assert.deepEqual(freed, [pointer, slot].filter(Boolean));
+  }
+});
+
+test("a geographic-only zone builds a navigable map and measures every sheet", async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), "railmap-zone-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const zones = join(cwd, "public/zones");
+  await mkdir(zones, { recursive: true });
+  await mkdir(join(cwd, "dist"));
+  const font = "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2";
+  await cp(font, join(cwd, font));
+  const write = (file, value) => writeFile(join(zones, file), JSON.stringify(value));
+  const boundary = [
+    [-75, 40],
+    [-74, 40],
+    [-74, 41],
+    [-75, 41],
+    [-75, 40]
+  ];
+  const path = [
+    [-74.9, 40.4],
+    [-74.2, 40.6]
+  ];
+  const zone = {
+    id: "test",
+    name: "Sample Coast",
+    rail: "rail.json",
+    coast: "coast.json",
+    annotations: "labels.json",
+    sourceNotes: "source.txt",
+    center: [-74.5, 40.5],
+    width: 1,
+    boundary
+  };
+  await write("index.json", [zone]);
+  await write("coast.json", [[boundary, [path[0], path[1], path[0]]]]);
+  await write("labels.json", {
+    labels: {},
+    align: {},
+    major: [],
+    places: [["Outside", -80, 34, 0, 0]],
+    water: [],
+    minorNetworks: []
+  });
+  await write("rail.json", {
+    date: "2026-01-01",
+    networks: [{ id: "local", name: "Local", color: "#123456" }],
+    stations: path.map((xy, i) => ({ xy, name: ["West", "East"][i], routes: ["coast"] })),
+    routes: [{ id: "coast", name: "Coast", network: "local", paths: [path], stopSequences: [[0, 1]] }]
+  });
+  await writeFile(join(zones, "source.txt"), "Fixture");
+  await cp("index.html", join(cwd, "dist/index.html"));
+  for (const script of [".generated/generate.js", "scripts/measure.mjs"]) {
+    const result = spawnSync(process.execPath, ["--import", resolve("tests/build-browser.mjs"), resolve(script)], {
+      cwd,
+      encoding: "utf8"
+    });
+    assert.equal(result.status, 0, result.stderr);
+  }
+  const catalog = JSON.parse(await readFile(join(cwd, "dist/zones/test-index.json"), "utf8"));
+  assert.equal(catalog.schematic, undefined);
+  assert.equal(catalog.geographic.rail.stations.length, 2);
+  assert.equal(Object.keys(catalog.geographic.fitting).length, catalog.geographic.levels.length);
+  const html = await readFile(join(cwd, "dist/index.html"), "utf8");
+  assert.match(html, /test-geographic-555/);
+  assert.doesNotMatch(html, /id="schematic"/);
 });
