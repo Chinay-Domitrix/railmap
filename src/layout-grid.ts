@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /**
  * Build-only collision tests in sheet pixels. The grid indexes rectangles,
  * including the short pieces of a curve. It is never sent to the viewer.

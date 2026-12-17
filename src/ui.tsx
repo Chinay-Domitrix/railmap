@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /**
  * Shared server and browser controls. Header and App render from the same
  * read-only snapshot at build time and at hydration. Keep browser APIs inside
@@ -456,13 +459,15 @@ export function Header({ ctrl }: Props) {
                 alignments. Shading marks areas outside the mapped region.
               </p>
               <p>Railmap is independent. Check with the operator for schedules, closures, and accessible trips.</p>
-              <p className="fine">
+              <p className="license-links">
                 <a href="https://github.com/Chinay-Domitrix/railmap" target="_blank" rel="noopener">
                   Source code
                 </a>
-                {" · "}
                 <a href="/LICENSE.txt" target="_blank" rel="noopener">
                   GNU AGPL v3
+                </a>
+                <a href="/NOTICE.txt" target="_blank" rel="noopener">
+                  Non-endorsement
                 </a>
               </p>
             </div>

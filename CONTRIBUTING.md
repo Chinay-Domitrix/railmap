@@ -42,6 +42,10 @@ to check the scripts with Ruff and ty.
 
 ## Send a pull request
 
+Railmap uses [AGPLv3 only](LICENSE.md) with a [section 7(d) non-endorsement term](NOTICE.md).
+For new Railmap source files, copy the license identifier and notice from a neighboring file.
+Preserve the original notices on third-party material.
+
 Fork the repository, make your changes on a branch, and open a pull request against `main`. Describe what
 changed and how you tested it. Before-and-after screenshots help reviewers compare visual changes at the same
 scale. If you change a data generator, include the updated files under `public/zones/` and leave raw downloads

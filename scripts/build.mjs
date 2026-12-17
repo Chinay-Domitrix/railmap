@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /**
  * Build the static Worker directory in dependency order. Vite first
  * creates the browser bundle and HTML shell. The server build runs once
@@ -17,6 +20,7 @@ await build({
 });
 await import("../.generated/generate.js");
 await copyFile("LICENSE.md", "dist/LICENSE.txt");
+await copyFile("NOTICE.md", "dist/NOTICE.txt");
 await copyFile("node_modules/@fontsource-variable/inter/LICENSE", "dist/Inter-LICENSE.txt");
 await import("./measure.mjs");
 await import("./downloads.mjs");

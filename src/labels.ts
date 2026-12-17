@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /**
  * Shared station lettering for both projections, in native sheet pixels.
  * Pass 1 reserves every visible marker. Pass 2 places names, busiest first.

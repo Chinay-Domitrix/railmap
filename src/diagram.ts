@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /** Compile authored octilinear coordinates and coast art into schematic sheets. */
 import { esc, screen, type Camera, type ZoneData, type XY, type Path, type Box } from "./geo";
 import { corridors } from "./rail-graph";

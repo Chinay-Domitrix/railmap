@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /**
  * Convert each edge to a run of colored bands. An end of a run is a port.
  * Its direction points into the run, so comparisons at opposite ends use

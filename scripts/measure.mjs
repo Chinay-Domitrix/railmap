@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 // Measure actual Inter glyphs and rotated labels once, off-screen at build
 // time. The client only needs four numbers per level to fit an entire sheet.
 import { readFile, writeFile } from "node:fs/promises";

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /**
  * Own the camera, active projection and user selections. UI event handlers
  * change this state, then draw() coalesces updates into one animation frame.

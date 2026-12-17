@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /// <reference types="@jsquash/jxl/emscripten-types" />
 
 // The low-level encoder uses this namespace without loading its declarations.

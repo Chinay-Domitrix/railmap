@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /** Check the actual SVG output in Chromium, independently of the layout grid. */
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";

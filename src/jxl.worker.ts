@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /**
  * Handle one custom JPEG XL export. export.ts transfers an ImageData buffer
  * here, then terminates this worker after receiving bytes or an error.

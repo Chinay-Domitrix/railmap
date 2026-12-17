@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 // Capture each New York sheet at its native scale, including levels that
 // fall outside the desktop viewer's zoom range.
 // Usage after a build: pnpm inspect:maps [output directory] [sheet directory]

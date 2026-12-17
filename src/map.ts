@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /** Geographic sheet compiler. Inputs come from one projected zone. */
 import type { LabelLayout, TextWidth } from "./labels";
 import { rectangle as rect } from "./layout-grid";

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 // Rasterize once per release with the same SVG image engine used in browser
 // exports. Cache by vector content so iterative UI changes are inexpensive.
 import { chromium } from "@playwright/test";

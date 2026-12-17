@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 """Compile the cached GTFS archives into public/zones/ny-rail.json.
 
 Keep three kinds of order separate. The feed traversal determines station

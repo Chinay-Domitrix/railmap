@@ -49,5 +49,6 @@ See [New York data sources and coverage](docs/maintenance.md#new-york-data-sourc
 
 ## License
 
-Railmap's source code is licensed under the [GNU Affero General Public License, version 3](LICENSE.md)
-(`AGPL-3.0-only`). Third-party data and dependencies retain their own licenses.
+Railmap's source code is licensed under the [GNU Affero General Public License, version 3 only](LICENSE.md)
+(`AGPL-3.0-only`) with a [non-endorsement term under section 7(d)](NOTICE.md).
+Third-party data and dependencies retain their own licenses.

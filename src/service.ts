@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /**
  * Compile the foreground for a single selected service. Network hit targets
  * represent offset stripes and can change lanes at a junction. They are never

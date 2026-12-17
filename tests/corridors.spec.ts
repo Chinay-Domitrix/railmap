@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { corridors, geographicCorridors } from "../src/rail-graph";

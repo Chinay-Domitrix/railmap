@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /**
  * Write SVG path commands and reserve the same geometry for text layout.
  * Using the unrounded centerline here would miss the inside of curves, the

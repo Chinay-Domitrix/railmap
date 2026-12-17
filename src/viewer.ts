@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /**
  * Runtime half of the static sheet contract. The catalog supplies camera
  * extents, stable station IDs and searchable service records. The SVG supplies

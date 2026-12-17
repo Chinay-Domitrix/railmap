@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /**
  * Coordinates cross three boundaries. Files store [longitude, latitude].
  * The geographic compiler projects them once into Mercator world units.

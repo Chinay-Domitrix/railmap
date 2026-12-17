@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 """Compile the NYC diagram from its own presentation coordinates.
 
 The GTFS files remain the source of station identities, memberships and real

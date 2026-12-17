@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 /**
  * Measure the bundled Inter font once per zone in Chromium. Using a large
  * nominal size preserves fractional advance widths when the layout is scaled.

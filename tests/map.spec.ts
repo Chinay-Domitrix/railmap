@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 test.beforeEach(async ({ page }) => {
@@ -87,17 +90,22 @@ test.describe("mobile", () => {
   });
 });
 
-test("About links to the source and serves the project license verbatim", async ({ page }) => {
+test("About links to the source and serves the license and additional term verbatim", async ({ page }) => {
   await page.getByRole("button", { name: "About Railmap" }).click();
   const about = page.getByRole("dialog", { name: "About Railmap" });
   await expect(about.getByRole("link", { name: "Source code" })).toHaveAttribute(
     "href",
     "https://github.com/Chinay-Domitrix/railmap"
   );
-  const license = about.getByRole("link", { name: "GNU AGPL v3" });
-  const response = await page.request.get(await license.evaluate((a: HTMLAnchorElement) => a.href));
-  expect(response.ok()).toBe(true);
-  expect(await response.text()).toBe(await readFile("LICENSE.md", "utf8"));
+  for (const [name, file] of [
+    ["GNU AGPL v3", "LICENSE.md"],
+    ["Non-endorsement", "NOTICE.md"]
+  ]) {
+    const link = about.getByRole("link", { name });
+    const response = await page.request.get(await link.evaluate((a: HTMLAnchorElement) => a.href));
+    expect(response.ok()).toBe(true);
+    expect(await response.text()).toBe(await readFile(file, "utf8"));
+  }
 });
 
 test("map and network key are present without JavaScript", async ({ browser, baseURL }) => {
