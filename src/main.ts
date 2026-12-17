@@ -525,7 +525,10 @@ async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
   if (embedded) initial.remember(embedded);
   sources = catalog.source;
   expanded = cam.width > 980 && cam.height > 560;
-  setMap(params?.get("view") === "geographic" ? "geographic" : "schematic");
+  // Only startup supplies URL parameters. Read the active mode after the
+  // fetch so a toggle made while the new catalog loads also carries over.
+  const useGeographic = params ? params.get("view") === "geographic" : !data.schematic;
+  setMap(useGeographic ? "geographic" : "schematic");
   view = { visible: new Set(data.networks.keys()), showNames: true };
   reset();
   if (params?.has("networks"))
@@ -551,7 +554,8 @@ async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
   document.title = "Railmap — " + zone.name;
   $("loading").hidden = true;
   render();
-  if (data.schematic && !view.highlight && view.selected === undefined) void geographic.prepare(geographicScale());
+  if (data.schematic && !view.highlight && view.selected === undefined)
+    void geographic.prepare(geographicScale());
 }
 
 /**

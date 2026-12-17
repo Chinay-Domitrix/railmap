@@ -67,9 +67,30 @@ test("switch regions, search by airport code and retain the selection in both DC
   await expect(page.locator("#detail h2")).toHaveText("Silver Line");
   await page.locator("#zone").click();
   await page.getByRole("menuitem", { name: "New York Metro" }).click();
-  await expect(map).toHaveAttribute("data-sheet", /^ny-schematic-/);
+  await expect(map).toHaveAttribute("data-sheet", /^ny-geographic-/);
+  await expect(page.locator("#geographic")).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/view=geographic/);
   await expect(page.locator("#detail")).toBeHidden();
   await expect(page.getByRole("button", { name: "Hide Metrorail" })).toHaveCount(0);
+});
+
+test("switching regions on mobile keeps the active mode in both directions", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#z=ny&view=geographic");
+  const map = page.locator("#map[data-ready] > svg");
+  await expect(map).toHaveAttribute("data-sheet", /^ny-geographic-/);
+  await page.locator("#zone").click();
+  await page.getByRole("menuitem", { name: "Washington, DC" }).click();
+  await expect(map).toHaveAttribute("data-sheet", /^dc-geographic-/);
+  await expect(page).toHaveURL(/z=dc&.*view=geographic/);
+
+  await page.locator("#schematic").click();
+  await expect(map).toHaveAttribute("data-sheet", /^dc-schematic-/);
+  await page.locator("#zone").click();
+  await page.getByRole("menuitem", { name: "New York Metro" }).click();
+  await expect(map).toHaveAttribute("data-sheet", /^ny-schematic-/);
+  await expect(page.locator("#schematic")).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/z=ny&.*view=schematic/);
 });
 
 test("Mobile service bookmarks distinguish the Auto Train terminal from the VRE stop", async ({ page }) => {

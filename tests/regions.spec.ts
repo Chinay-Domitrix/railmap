@@ -8,7 +8,7 @@ import { test, expect } from "./fixtures";
 // HTML shell. The fixture does not depend on a second real zone shipping.
 test.skip(!process.env.RAILMAP_COVERAGE, "Requires the isolated two-zone build");
 
-test("a geographic-only zone can start on mobile, export, and cancel a slow zone switch", async ({ page }) => {
+test("a geographic-only zone supports mobile export and keeps its mode on exit", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route(/\/regions\/(?:index\.html|assets\/[\w.-]+)$/, (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -71,6 +71,7 @@ test("a geographic-only zone can start on mobile, export, and cancel a slow zone
   // A completed zone change replaces the picker and its shortcut listener.
   await choose("New York Metro");
   await expect(page.locator("#zone")).toContainText("New York Metro");
+  await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
   await page.keyboard.press("/");
   await page.getByRole("combobox").fill("Grand Central");
   await expect(page.getByRole("option").first()).toContainText("Grand Central");
