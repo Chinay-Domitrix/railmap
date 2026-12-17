@@ -7,7 +7,7 @@
  * effects and event handlers. Send map operations through Controls so search,
  * buttons and keyboard gestures use the same camera and zoom limits.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 
 import { Checkbox } from "@base-ui/react/checkbox";
@@ -123,7 +123,7 @@ function ExportMap({ ctrl }: Props) {
         return;
       }
       const [{ encode }] = await Promise.all([import("./export"), ctrl.ready()]);
-      const out = await encode(ctx, format, key, multiplier, quality);
+      const out = await encode(ctrl.state, format, key, multiplier, quality);
       const link = document.createElement("a");
       link.href = URL.createObjectURL(out);
       link.download = "railmap-" + ctx.data.zone.id + "." + format;
@@ -273,6 +273,8 @@ function SearchBox({ ctrl }: Props) {
     requestAnimationFrame(() => input.current?.focus());
   }
   useEffect(() => {
+    // Once open, the combobox owns keyboard input, including literal slashes.
+    if (open) return;
     const key = (e: KeyboardEvent) => {
       if (e.key === "/" && e.target !== input.current && !document.querySelector("[role=dialog]")) {
         e.preventDefault();
@@ -281,7 +283,7 @@ function SearchBox({ ctrl }: Props) {
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, []);
+  }, [open]);
 
   return (
     <>
@@ -388,6 +390,9 @@ function SearchOption({ data, item }: { data: ZoneData; item: Destination }) {
 export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
   const { data, zones, sources, canSwitch } = ctrl.state;
   const [about, setAbout] = useState(false);
+  // The closed picker has no index. It reads the active catalog on open,
+  // so changing the map need not remount the combobox and its focus hooks.
+  const picker = useMemo(() => <SearchBox ctrl={ctrl} />, [ctrl]);
   // Hydration is asynchronous. Wait for child effects, including the search
   // shortcut listener, before reporting that the map accepts keyboard input.
   useEffect(() => onReady?.(), [onReady]);
@@ -416,7 +421,7 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
             </Toggle>
           </ToggleGroup>
         )}
-        <Menu.Root>
+        <Menu.Root modal={false}>
           <Menu.Trigger id="zone">
             <MapPin />
             <span>{data.zone.name}</span>
@@ -441,7 +446,7 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
           </Menu.Portal>
         </Menu.Root>
       </div>
-      <SearchBox key={data.zone.id} ctrl={ctrl} />
+      {picker}
       <div className="actions">
         <Dialog.Root open={about} onOpenChange={setAbout}>
           <Dialog.Trigger id="info" className="icon" aria-label="About Railmap" title="About Railmap">
@@ -785,8 +790,8 @@ export function mountControls(ctrl: Controls, onReady: () => void) {
   const header = first ? hydrateRoot(bar, renderHeader()) : createRoot(bar);
   if (!defaultState) root.render(<App ctrl={ctrl} />);
   if (!first) header.render(renderHeader());
-  return () => {
+  return (panelChanged: boolean) => {
     header.render(renderHeader());
-    root.render(<App ctrl={ctrl} />);
+    if (panelChanged) startTransition(() => root.render(<App ctrl={ctrl} />));
   };
 }

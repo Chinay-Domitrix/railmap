@@ -11,7 +11,7 @@ import { resolve } from "node:path";
 import { build } from "vite";
 
 const registry = resolve("public/zones/index.json");
-const [ny] = JSON.parse(await readFile(registry, "utf8"));
+const [ny, dc] = JSON.parse(await readFile(registry, "utf8"));
 const coast = { ...ny, id: "coast", name: "Sample Coast" };
 delete coast.mobileCenter;
 delete coast.diagram;
@@ -31,7 +31,7 @@ await Promise.all([
         name: "sample-coast",
         enforce: "pre",
         load(id) {
-          if (id === registry) return JSON.stringify([ny, coast]);
+          if (id === registry) return JSON.stringify([ny, coast, dc]);
         }
       }
     ]

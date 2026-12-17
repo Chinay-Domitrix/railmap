@@ -243,7 +243,8 @@ main {
   isolation: isolate;
   overflow: hidden;
 }
-#map {
+#viewport {
+  isolation: isolate;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -254,11 +255,23 @@ main {
   /* Match the margin of both SVG projections and current-view exports. */
   background: #e9eef1;
 }
-#map.dragging,
-#map.dragging * {
+#viewport.dragging,
+#viewport.dragging * {
   cursor: grabbing !important;
 }
-#map > svg {
+/* Each projection owns a composited viewport. The opaque active layer
+   covers the others without discarding their SVG layout or hit targets. */
+#viewport > div {
+  position: absolute;
+  inset: 0;
+  contain: strict;
+  background: #e9eef1;
+  will-change: opacity;
+}
+#viewport > [aria-hidden] {
+  z-index: -1;
+}
+#viewport > div > svg {
   display: block;
   overflow: visible;
 }
@@ -271,8 +284,8 @@ main {
 :is(.preview-pending, .restoring) :is(#map > svg, #controls) {
   display: none;
 }
-#map [data-st],
-#map [data-route] {
+#viewport [data-st],
+#viewport [data-route] {
   cursor: pointer;
 }
 #loading {

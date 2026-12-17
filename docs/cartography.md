@@ -181,11 +181,16 @@ Fit frames the measured outline, routes, symbols, and lettering between the cont
 allow further zooming out. At the minimum, the viewer centers the zone and uses 55% of the scale that
 fits its bounds within a 20-pixel viewport inset. Rotating the screen preserves a fitted or minimum view.
 
-The initial HTML includes a parsed SVG. When the schematic opens without a selection, the viewer
-prepares the geographic landing sheet at low priority. A switch during that download shares its request.
-Each projection keeps two recently displayed sheets and one selected service sprite in memory. Only
-the active SVG is mounted, so references to masks and hit targets stay local to one drawing. Restoring
-a sheet reapplies the current camera and filters. Changing zones releases both projection caches.
+The HTML includes the first schematic. After the requested view opens, the viewer prepares its other
+projection with the same filters and selection. It also prepares the landing views of the previous zone
+(or the first alternative on a fresh visit). A click during a download shares the request. A newer
+selection supersedes the pending camera without discarding a download that the new view still needs.
+
+Each projection keeps two native scales and one service sprite. Only one scale per projection is mounted.
+The opaque foreground map covers the prepared maps, so the browser can reuse their layout and painted
+layers. SVG fragment identifiers resolve across the entire document. Each additional drawing therefore
+needs its own mask, filter and clip path IDs. Only the active drawing exposes the hit targets, pin and
+selection. Visiting a third zone releases the unused zone's drawings and catalog.
 
 | SVG element or attribute | Purpose |
 | --- | --- |

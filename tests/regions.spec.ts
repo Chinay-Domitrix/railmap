@@ -6,7 +6,7 @@ import { test, expect } from "./fixtures";
 
 // Only the local coverage build includes the second registry and its empty
 // HTML shell. The fixture does not depend on a second real zone shipping.
-test.skip(!process.env.RAILMAP_COVERAGE, "Requires the isolated two-zone build");
+test.skip(!process.env.RAILMAP_COVERAGE, "Requires the isolated regional build");
 
 test("a geographic-only zone supports mobile export and keeps its mode on exit", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -27,6 +27,16 @@ test("a geographic-only zone supports mobile export and keeps its mode on exit",
       contentType: "image/svg+xml"
     });
   });
+  // The neighboring zone may be requested before its menu item is clicked.
+  let release!: () => void;
+  const delay = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/ny-index.json", async (route) => {
+    await delay;
+    await route.continue();
+  });
+  const pending = page.waitForRequest("**/ny-index.json");
   await page.goto("/regions/index.html#z=coast&labels=0");
   await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", /^coast-geographic-/);
   await expect(page).toHaveURL(/lon=-74\.04500&lat=40\.77000/);
@@ -45,15 +55,6 @@ test("a geographic-only zone supports mobile export and keeps its mode on exit",
   await expect(hidden.first()).toBeAttached();
 
   await page.setViewportSize({ width: 1366, height: 840 });
-  let release!: () => void;
-  const delay = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route("**/ny-index.json", async (route) => {
-    await delay;
-    await route.continue();
-  });
-  const pending = page.waitForRequest("**/ny-index.json");
   const choose = async (name: string) => {
     await page.locator("#zone").click();
     await page.getByRole("menuitem", { name }).click();
@@ -68,11 +69,16 @@ test("a geographic-only zone supports mobile export and keeps its mode on exit",
   await expect(page).toHaveTitle("Railmap — Sample Coast");
   await expect(page.locator("#zone")).toContainText("Sample Coast");
 
-  // A completed zone change replaces the picker and its shortcut listener.
+  // The picker must now search the selected zone.
   await choose("New York Metro");
   await expect(page.locator("#zone")).toContainText("New York Metro");
   await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
   await page.keyboard.press("/");
   await page.getByRole("combobox").fill("Grand Central");
   await expect(page.getByRole("option").first()).toContainText("Grand Central");
+  await page.keyboard.press("Escape");
+  // A third city should release the earlier pair's unused surface.
+  await choose("Washington, DC");
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-geographic-/);
+  await expect(page.locator('#viewport svg[data-sheet^="coast-"]')).toHaveCount(0);
 });

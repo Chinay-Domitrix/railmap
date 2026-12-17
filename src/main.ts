@@ -28,11 +28,11 @@ import {
 
 import type { Panel } from "./ui";
 const $ = (id: string) => document.getElementById(id)!;
-const map = $("map");
+const map = $("viewport");
 let panel: Panel | undefined,
   expanded = true,
   sources = "";
-let redrawUI = () => {};
+let redrawUI: (panelChanged: boolean) => void = () => {};
 const mobile = () => matchMedia("(max-width:700px)").matches;
 const cam: Camera = { center: [0, 0], scale: 1, width: map.clientWidth, height: map.clientHeight };
 let view: View = { visible: new Set(), showNames: true };
@@ -43,8 +43,9 @@ type RegisteredZone = (typeof zones)[number];
 let data: ZoneData, atlas: Sheet, geographic: Sheet, schematic: Sheet | undefined;
 let currentLoad = 0,
   frame = 0,
-  lastUi = "";
-const viewer = new Viewer(map, $("loading"));
+  lastUi = "",
+  lastPanel = "";
+const viewer = new Viewer($("map"), $("loading"));
 type Framing = Pick<Camera, "center" | "scale">;
 let overview: Framing;
 let minimum: Framing;
@@ -53,8 +54,8 @@ let minimum: Framing;
  * Keep the tightest view tied to the last compiled sheet. Smaller screens
  * need more surrounding track to keep the next station visible.
  */
-function maxZoom() {
-  const last = atlas.projection.levels.at(-1)!;
+function maxZoom(sheet = atlas) {
+  const last = sheet.projection.levels.at(-1)!;
   return mobile() ? last * 0.75 : last;
 }
 
@@ -90,26 +91,31 @@ function constrain() {
  * viewBox. Write the final URL after rapid movements settle.
  */
 function render() {
+  cancelAnimationFrame(frame);
+  frame = 0;
   if (!atlas) return;
   constrain();
   viewer.update(atlas, cam, view);
   document.querySelector("main")!.classList.toggle("detailed", cam.scale > (data.schematic ? 1450 : 2600));
   document.querySelector("main")!.classList.toggle("schematic", !!data.schematic);
-  const ui = JSON.stringify([
+  // The map style only affects the header. Reuse network controls when
+  // switching projections unless their content or zoom limits also change.
+  const panelState = JSON.stringify([
     data.zone.id,
-    data.schematic,
+    expanded,
     panel,
     view.showNames,
     [...view.visible],
     cam.scale < maxZoom(),
-    cam.scale > minimum.scale,
-    cam.width,
-    cam.height
+    cam.scale > minimum.scale
   ]);
+  const ui = [panelState, data.schematic, cam.width, cam.height].join("|");
   const changed = lastUi !== ui;
   if (changed) {
     lastUi = ui;
-    redrawUI();
+    redrawUI(panelState !== lastPanel);
+    lastPanel = panelState;
+    schedulePreparation();
   }
   $("scale").hidden = !!data.schematic;
   $("north").hidden = !!data.schematic;
@@ -150,11 +156,7 @@ function savePosition() {
 
 /** Schedule at most one render per frame, using the latest mutable camera and selection. */
 function draw() {
-  if (!frame)
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      render();
-    });
+  if (!frame) frame = requestAnimationFrame(render);
 }
 
 /** Move in world coordinates. Clamp immediately so the next pointer event sees the actual scale. */
@@ -185,51 +187,53 @@ function switchView(mode: string) {
   if (selected !== undefined) station(selected);
   else if (highlight) line(highlight);
   else reset();
+  render();
 }
 
 /** Restore the landing camera for this projection while retaining layer and label preferences. */
 function reset() {
   closeDetail();
-  if (data.schematic) {
-    if (mobile()) position(atlas.projection.focus!, Math.max(cam.width / 1.05, cam.height / 0.78));
-    else fitNetwork(true);
-    return;
-  }
-  const { center, mobileCenter } = data.zone;
-  position(project(mobile() ? mobileCenter || center : center), geographicScale());
+  const frame = landingFrame(atlas, expanded);
+  position(frame.center, frame.scale);
 }
 
-/** Use the same responsive zoom for preloading and opening the geographic map. */
-function geographicScale() {
-  const { width } = data.zone;
-  return mobile()
-    ? Math.max(1150 / width, cam.width / (width * 0.38))
-    : Math.max(cam.width / width, cam.height / (width * 0.59));
+/** Compute a background camera without temporarily mutating the active projection. */
+function landingFrame(sheet: Sheet, panelOpen: boolean): Framing {
+  if (sheet.data.schematic) {
+    if (!mobile()) return networkFrame(true, sheet, panelOpen);
+    return { center: sheet.projection.focus!, scale: Math.max(cam.width / 1.05, cam.height / 0.78) };
+  }
+  const { center, mobileCenter, width } = sheet.data.zone;
+  return {
+    center: project(mobile() ? mobileCenter || center : center),
+    scale: mobile()
+      ? Math.max(1150 / width, cam.width / (width * 0.38))
+      : Math.max(cam.width / width, cam.height / (width * 0.59))
+  };
 }
 
 /**
  * Fit the measured paper and lettering. Landing reserves less padding than the explicit Fit action.
  */
-function fitNetwork(landing = false) {
+function fitNetwork() {
   closeDetail();
-  const frame = landing ? networkFrame(true) : overview;
-  position(frame.center, frame.scale);
+  position(overview.center, overview.scale);
 }
 
 /** Measure the usable rectangle only when the map or its controls change size. */
-function networkFrame(landing = false) {
+function networkFrame(landing = false, sheet = atlas, panelOpen = expanded) {
   const compact = mobile();
   // Fit within the unobstructed rectangle. With the panel collapsed
   // the opposing margins are equal. The open panel reserves its own gutter.
   const right = compact ? 22 : landing ? 56 : 84;
-  const left = compact || !expanded ? right : landing ? 296 : 306;
-  const padding = expanded && !compact ? (landing ? 52 : 70) : 88;
+  const left = compact || !panelOpen ? right : landing ? 296 : 306;
+  const padding = panelOpen && !compact ? (landing ? 52 : 70) : 88;
   // On a landscape phone two desktop gutters can push Fit below the
   // minimum scale. Reserve the bottom switch first on these short screens.
   const vertical = Math.min(2 * padding, cam.height / 4);
   const bottom = Math.min(padding, vertical, Math.max(vertical / 2, 66));
   const top = vertical - bottom;
-  return frameArtwork((level) => atlas.projection.fitting[level], [left, top, right, bottom]);
+  return frameArtwork((level) => sheet.projection.fitting[level], [left, top, right, bottom], sheet);
 }
 
 /** Preserve both overview choices across rotation, without resetting a closer view. */
@@ -246,24 +250,27 @@ function refreshOverview() {
  * Expand the route bounds by each sheet's measured text overhang. The catalog
  * stores these margins in native pixels, while frameArtwork expects world units.
  */
-function fitService(route: Route) {
+function serviceFrame(sheet: Sheet, route: Route): Framing {
   // The desktop detail card is 302px wide. On mobile the card is a bottom
   // sheet capped at 40dvh. Leave the mode control clear of the last stop.
   const inset: Insets = mobile() ? [10, 14, 10, window.innerHeight * 0.4 + 28] : [342, 34, 84, 90];
   const [x, y, u, v] = bounds(route.paths.flat());
-  const frame = frameArtwork((level) => {
-    const [left, top, right, bottom] = route.margins![level];
-    return [x - left / level, y - top / level, u + right / level, v + bottom / level];
-  }, inset);
-  position(frame.center, frame.scale);
+  return frameArtwork(
+    (level) => {
+      const [left, top, right, bottom] = route.margins![level];
+      return [x - left / level, y - top / level, u + right / level, v + bottom / level];
+    },
+    inset,
+    sheet
+  );
 }
 
 /**
  * The set of printed names changes with scale. Try each sheet's extents
  * at its own zoom range, from the most detailed sheet down.
  */
-function frameArtwork(extent: (level: number) => Box, [left, top, right, bottom]: Insets): Framing {
-  const { levels } = atlas.projection;
+function frameArtwork(extent: (level: number) => Box, [left, top, right, bottom]: Insets, sheet: Sheet): Framing {
+  const { levels } = sheet.projection;
   // Sheet validates that there is at least one level. The first level
   // has no lower switching point and fits even on a very small viewport.
   for (let i = levels.length - 1; ; i--) {
@@ -271,7 +278,7 @@ function frameArtwork(extent: (level: number) => Box, [left, top, right, bottom]
     // Viewer.update chooses the nearest scale by ratio. The geometric
     // mean is the switching point. Stay one unit below the upper boundary
     // so rounding the scale in a copied URL cannot change the fitted sheet.
-    const max = i + 1 < levels.length ? Math.sqrt(levels[i] * levels[i + 1]) - 1 : maxZoom();
+    const max = i + 1 < levels.length ? Math.sqrt(levels[i] * levels[i + 1]) - 1 : maxZoom(sheet);
     const scale = Math.max(
       1,
       Math.min(max, (cam.width - left - right) / (x2 - x1), (cam.height - top - bottom) / (y2 - y1))
@@ -296,7 +303,7 @@ function zoom(k: number, p: XY = [cam.width / 2, cam.height / 2]) {
 function toggleLayers(show: boolean) {
   expanded = show;
   refreshOverview();
-  redrawUI();
+  render();
 }
 
 /** Clear both focus modes before opening another panel. The scheduled draw sees the final state. */
@@ -312,17 +319,23 @@ function showNetwork(id: string) {
   panel = { type: "network", id };
 }
 
+/** Reserve space for the station card in the destination projection. */
+function stationFrame(sheet: Sheet, [x, y]: XY): Framing {
+  const scale = Math.min(maxZoom(sheet), Math.max(cam.scale, sheet.data.schematic ? 3600 : 4400));
+  return {
+    center: [x - (mobile() ? 0 : 130) / scale, y + (mobile() ? cam.height * 0.17 : 0) / scale],
+    scale
+  };
+}
+
 /** Focus by station index, retaining the route for Back. Pass false to restore a saved camera. */
 function station(i: number, focus = true) {
   const s = data.rail.stations[i];
   if (!s) return;
   if (focus) {
     for (const r of s.routes) view.visible.add(data.routes.get(r)!.network);
-    const scale = Math.min(maxZoom(), Math.max(cam.scale, data.schematic ? 3600 : 4400));
-    position(
-      [s.xy[0] - (mobile() ? 0 : 130) / scale, s.xy[1] + (mobile() ? cam.height * 0.17 : 0) / scale],
-      scale
-    );
+    const frame = stationFrame(atlas, s.xy);
+    position(frame.center, frame.scale);
   }
   const previous = view.highlight;
   closeDetail();
@@ -339,7 +352,10 @@ function line(id: string, focus = true) {
   view.visible.add(r.network);
   view.highlight = id;
   panel = { type: "line", id, prev };
-  if (focus) fitService(r);
+  if (focus) {
+    const frame = serviceFrame(atlas, r);
+    position(frame.center, frame.scale);
+  }
 }
 
 /**
@@ -351,7 +367,7 @@ function inspectTrack(id: string, p: XY) {
   const { left, top } = map.getBoundingClientRect();
   const ids = new Set([id]);
   for (const el of document.elementsFromPoint(p[0] + left, p[1] + top)) {
-    if (!(el instanceof SVGElement)) continue;
+    if (!(el instanceof SVGElement) || !viewer.active.contains(el)) continue;
     const services = el.dataset.corridor || el.dataset.services || el.dataset.route;
     if (services)
       for (const r of services.split(" ")) if (view.visible.has(data.routes.get(r)!.network)) ids.add(r);
@@ -506,33 +522,111 @@ new ResizeObserver(() => {
   draw();
 }).observe(map);
 
-/** Load both projections from one catalog, then apply optional URL state over the zone defaults. */
-async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
-  // A second region can finish loading first. Only the latest request
-  // may replace the active projection, layer filters and document title.
-  const epoch = ++currentLoad;
-  if (!map.querySelector("svg")) $("loading").hidden = false;
+/** Keep a resolved entry for synchronous switches and share in-flight reads.
+ * A rejected catalog is evicted so a future selection can retry. */
+type ZoneSheets = { geographic: Sheet; schematic?: Sheet };
+const catalogs = new Map<RegisteredZone, Promise<ZoneSheets>>();
+const readyZones = new Map<RegisteredZone, ZoneSheets>();
+
+async function readZone(zone: RegisteredZone) {
   const response = await fetch(zone.catalog);
   if (!response.ok) throw new Error("Map data not available: " + zone.id);
   const catalog: Catalog = await response.json();
+  return {
+    geographic: new Sheet(zone, catalog, "geographic"),
+    schematic: catalog.schematic ? new Sheet(zone, catalog, "schematic") : undefined
+  };
+}
+
+function sheetsFor(zone: RegisteredZone) {
+  let pending = catalogs.get(zone);
+  if (!pending) {
+    pending = readZone(zone).finally(() => catalogs.delete(zone));
+    catalogs.set(zone, pending);
+  }
+  return pending;
+}
+
+function defaultPanel() {
+  return cam.width > 980 && cam.height > 560;
+}
+
+function defaultView(sheet: Sheet): View {
+  return { visible: new Set(sheet.data.networks.keys()), showNames: true };
+}
+
+// Keep speculative SVG work off the frame that presents a new selection.
+// Coalesce rapid changes, including multiple changes to the layer filters.
+let preparation = 0;
+function schedulePreparation() {
+  clearTimeout(preparation);
+  preparation = window.setTimeout(prepareAlternate, 40);
+}
+
+/** Predict the same camera the mode switch will choose, including pins
+ * and highlighted routes. Skip redundant work during ordinary pans. */
+function prepareAlternate() {
+  const other = data.schematic ? geographic : schematic;
+  if (!other) return;
+  const { selected, highlight } = view;
+  let frame: Framing;
+  if (selected !== undefined) frame = stationFrame(other, other.data.rail.stations[selected].xy);
+  else if (highlight) frame = serviceFrame(other, other.data.routes.get(highlight)!);
+  else frame = landingFrame(other, expanded);
+  void viewer.prepare(other, { ...cam, ...frame }, { ...view, visible: new Set(view.visible) }).catch(() => {
+    // A failed prediction must leave the current map usable. A click retries.
+  });
+}
+
+/** Bound the working set to the current and most recently visited zone.
+ * With no previous visit, prepare just the first alternative in the picker.
+ * Never fetch every city in an expanding registry. */
+function keepNeighbor(zone: RegisteredZone, previous?: RegisteredZone) {
+  const neighbors = previous ? [previous] : zones.filter((candidate) => candidate !== zone).slice(0, 1);
+  const keep = new Set([zone, ...neighbors]);
+  viewer.retain(keep);
+  for (const cached of readyZones.keys()) if (!keep.has(cached)) readyZones.delete(cached);
+  return neighbors;
+}
+
+/** Start with the current mode. Check the navigation epoch after every
+ * download so a slow response cannot repopulate an evicted city. */
+async function prepareNeighbor(next: RegisteredZone, epoch: number) {
+  const region = readyZones.get(next) ?? (await sheetsFor(next));
+  const order = [region.geographic, region.schematic];
+  if (data.schematic) order.reverse();
+  for (const sheet of order) {
+    if (epoch !== currentLoad) return;
+    readyZones.set(next, region);
+    if (sheet) await viewer.prepare(sheet, { ...cam, ...landingFrame(sheet, defaultPanel()) }, defaultView(sheet));
+  }
+}
+
+/** Load both projections from one catalog, then apply optional URL state over the zone defaults. */
+async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
+  // Only the latest request may replace the active projection, filters and title.
+  const epoch = ++currentLoad;
+  const previous = data?.zone as RegisteredZone | undefined;
+  if (!viewer.active.querySelector("svg")) $("loading").hidden = false;
+  const region = readyZones.get(zone) ?? (await sheetsFor(zone));
   if (epoch !== currentLoad) return;
-  geographic = new Sheet(zone, catalog, "geographic");
-  schematic = catalog.schematic ? new Sheet(zone, catalog, "schematic") : undefined;
+  readyZones.set(zone, region);
+  ({ geographic, schematic } = region);
   // The initial HTML already contains one parsed sheet. Keep it available
   // even when the URL opens directly on the other projection.
   const initial = schematic ?? geographic;
-  const embedded = map.querySelector<SVGSVGElement>(`svg[data-sheet^="${initial.prefix}"]`);
+  const embedded = viewer.active.querySelector<SVGSVGElement>(`svg[data-sheet^="${initial.prefix}"]`);
   if (embedded) initial.remember(embedded);
-  sources = catalog.source;
-  expanded = cam.width > 980 && cam.height > 560;
+  sources = geographic.catalog.source;
+  expanded = defaultPanel();
   // Only startup supplies URL parameters. Read the active mode after the
   // fetch so a toggle made while the new catalog loads also carries over.
   const useGeographic = params ? params.get("view") === "geographic" : !data.schematic;
   setMap(useGeographic ? "geographic" : "schematic");
   // A bookmarked view can mount its controls before its SVG arrives. Keep
   // the preview cached for a return trip, but never reveal it under those controls.
-  if (params && (atlas !== initial || !embedded)) map.replaceChildren();
-  view = { visible: new Set(data.networks.keys()), showNames: true };
+  if (params && (atlas !== initial || !embedded)) viewer.active.replaceChildren();
+  view = defaultView(atlas);
   reset();
   if (params?.has("networks"))
     view.visible = new Set(
@@ -556,9 +650,18 @@ async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
 
   document.title = "Railmap — " + zone.name;
   $("loading").hidden = true;
+  const neighbors = keepNeighbor(zone, previous);
   render();
-  if (data.schematic && !view.highlight && view.selected === undefined)
-    void geographic.prepare(geographicScale());
+  // Give the selected projection priority over speculative downloads.
+  void viewer.ready().then(() => {
+    for (const next of neighbors) {
+      setTimeout(() => {
+        void prepareNeighbor(next, epoch).catch(() => {
+          // Foreground requests retry unavailable catalogs and drawings.
+        });
+      }, 80);
+    }
+  });
 }
 
 /**
@@ -569,7 +672,7 @@ async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
 const controls = {
   get state() {
     return {
-      map,
+      map: viewer.active,
       cam,
       data,
       geographic: geographic.data,
@@ -631,7 +734,7 @@ async function start() {
     controls.zone(zones.find((z) => z.id === p.get("z")) || zones[0], p)
   ]);
   redrawUI = mountControls(controls, () => {
-    map.dataset.ready = "true";
+    viewer.active.dataset.ready = "true";
     document.documentElement.classList.remove("restoring");
   });
 }

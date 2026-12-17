@@ -43,10 +43,12 @@
     <header id="header"></header>
     <main>
       <div
-        id="map"
+        id="viewport"
         role="region"
         aria-label="Interactive rail map. Use arrow keys to pan, plus and minus to zoom, or search to choose a station."
-      ></div>
+      >
+        <div id="map"></div>
+      </div>
       <div id="loading" role="status">Loading map…</div>
       <div id="controls"></div>
       <div id="tooltip" hidden></div>

@@ -51,11 +51,10 @@ export class Sheet {
   readonly data: ZoneData;
   readonly projection: Projection;
   readonly prefix: string;
-  // Keep the two most recent native levels and the active line per projection.
-  // Detached SVGs retain their layout and filter state without duplicating IDs
-  // in the document. Changing zones releases the whole cache with this Sheet.
+  // Keep the last two native levels and one service per projection. Only the
+  // current level has a live rendering surface. Zooming reuses the other SVG.
   private readonly drawings = new Map<string, SVGSVGElement>();
-  private warming?: { id: string; ready: Promise<SVGSVGElement> };
+  private readonly preparing = new Map<string, Promise<SVGSVGElement>>();
   service?: { id: string; levels: Record<number, SVGSymbolElement> };
   constructor(
     zone: Zone,
@@ -86,7 +85,9 @@ export class Sheet {
     return this.prefix + level;
   }
 
-  remember(svg: SVGSVGElement) {
+  /** Commit only a result that still matches the requested camera and selection. */
+  remember(svg: SVGSVGElement, service = this.service) {
+    this.service = service;
     const id = svg.dataset.sheet!;
     this.drawings.delete(id);
     this.drawings.set(id, svg);
@@ -97,24 +98,32 @@ export class Sheet {
     return this.drawings.get(id);
   }
 
-  /** Prepare one alternate landing view at low priority. A rapid first switch
-   * joins the request. A failed speculative fetch never replaces the live map
-   * or prevents a normal foreground retry. */
-  async prepare(scale: number) {
-    const id = this.drawingId(scale);
-    const ready = readDrawing(id, { priority: "low" });
-    this.warming = { id, ready };
-    try {
-      this.remember(await ready);
-    } catch {
-      // The foreground loader owns error reporting and retry.
-    } finally {
-      this.warming = undefined;
-    }
+  /** Share speculative downloads with a click arriving mid-request. Only a
+   * foreground-only fetch is tied to the gesture that started it. */
+  private load(id: string, read: typeof asset, signal?: AbortSignal) {
+    const pending = this.preparing.get(id);
+    if (pending) return pending;
+    const options: RequestInit = signal ? { signal } : { priority: "low" };
+    const ready = read(id, options);
+    if (signal) return ready;
+    this.preparing.set(id, ready);
+    return ready.finally(() => this.preparing.delete(id));
   }
 
-  load(id: string, signal: AbortSignal) {
-    return this.warming?.id === id ? this.warming.ready : readDrawing(id, { signal });
+  /** A line overlay uses an independent sprite containing every zoom level. */
+  serviceId(view: View) {
+    return view.highlight ? this.prefix + "line-" + view.highlight : "";
+  }
+
+  async artwork(id: string, serviceId: string, signal?: AbortSignal) {
+    const [svg, detail] = await Promise.all([
+      this.cached(id) ?? this.load(id, readDrawing, signal),
+      serviceId && this.service?.id !== serviceId ? this.load(serviceId, asset, signal) : undefined
+    ]);
+    return {
+      svg,
+      service: detail ? { id: serviceId, levels: serviceLayers(detail, this.projection.levels) } : undefined
+    };
   }
 
   /**
@@ -218,16 +227,131 @@ function applyFilters(
   }
 }
 
+/** Place the camera and filter the map before exposing it to the user. */
+function place(svg: SVGSVGElement, sheet: Sheet, cam: Camera, view: View, serviceId: string) {
+  const current = Number(svg.dataset.sheet!.slice(sheet.prefix.length));
+  const [cx, cy] = screen(sheet.dimensions(current), cam.center);
+  const width = (cam.width * current) / cam.scale,
+    height = (cam.height * current) / cam.scale;
+  const box = [cx - width / 2, cy - height / 2, width, height].join(" ");
+  if (svg.getAttribute("viewBox") !== box) svg.setAttribute("viewBox", box);
+  if (svg.getAttribute("width") !== String(cam.width)) svg.setAttribute("width", String(cam.width));
+  if (svg.getAttribute("height") !== String(cam.height)) svg.setAttribute("height", String(cam.height));
+  applyFilters(svg, sheet, current, view, sheet.service?.id === serviceId ? sheet.service.levels[current] : undefined);
+}
+
 /**
- * Own the visible sheet and one cancellable foreground load.
- * Zone catalog changes are handled separately by changeZone in main.ts.
+ * SVG paint URLs resolve across the whole document. The first surface owns
+ * the original names. Scope every other drawing once, before insertion.
+ * Rewriting clip paths on each switch would invalidate the rasterized map.
  */
+function scopePaint(svg: SVGSVGElement) {
+  const prefix = svg.dataset.sheet + "-";
+  for (const node of svg.querySelectorAll("[id]:not(#targets,#pin,#selection)")) node.id = prefix + node.id;
+  for (const name of ["clip-path", "filter", "mask"]) {
+    for (const node of svg.querySelectorAll("[" + name + "]")) {
+      const url = node.getAttribute(name)!;
+      node.setAttribute(name, url.replaceAll("url(#", "url(#" + prefix));
+    }
+  }
+}
+
+/** Only the foreground exposes the interaction IDs used by export and picking. */
+function park(svg: SVGSVGElement) {
+  for (const node of svg.querySelectorAll<SVGElement>("#targets,#pin,#selection")) {
+    node.dataset.parked = node.id;
+    node.removeAttribute("id");
+  }
+}
+
+function restore(svg: SVGSVGElement) {
+  for (const node of svg.querySelectorAll<SVGElement>("[data-parked]")) {
+    node.id = node.dataset.parked!;
+    delete node.dataset.parked;
+  }
+}
+
+/** One full-size surface per prepared projection. Keep surfaces mounted
+ * behind the opaque active map so a switch needs no SVG layout or paint. */
 export class Viewer {
   private pending?: { id: string; abort: AbortController; done: Promise<void> };
+  private readonly layers = new Map<Sheet, HTMLElement>();
+  private readonly scoped = new WeakSet<SVGSVGElement>();
+  private readonly forecasts = new Map<Sheet, symbol>();
+
   constructor(
-    private map: HTMLElement,
-    private loading: HTMLElement
-  ) {}
+    public active: HTMLElement,
+    private readonly loading: HTMLElement
+  ) {
+    // The inline drawing owns unprefixed IDs for the lifetime of this layer.
+    active.dataset.original = "";
+  }
+
+  /** Release the old city's composited surfaces as well as its JS references. */
+  retain(zones: Set<Zone>) {
+    // Switching cities resets the camera and filters. Keep shared downloads,
+    // but never apply the old city's predicted selection after the switch.
+    this.forecasts.clear();
+    for (const [sheet, layer] of this.layers) {
+      if (layer !== this.active && !zones.has(sheet.data.zone)) {
+        layer.remove();
+        this.layers.delete(sheet);
+      }
+    }
+  }
+
+  /** A background fetch can finish after a new camera or projection wins. */
+  async prepare(sheet: Sheet, cam: Camera, view: View) {
+    const id = sheet.drawingId(cam.scale);
+    const serviceId = sheet.serviceId(view);
+    const ticket = Symbol();
+    this.forecasts.set(sheet, ticket);
+    const { svg, service } = await sheet.artwork(id, serviceId);
+    if (this.forecasts.get(sheet) !== ticket || this.layers.get(sheet) === this.active) return;
+    sheet.remember(svg, service);
+    const layer = this.layerFor(sheet);
+    restore(svg);
+    place(svg, sheet, cam, view, serviceId);
+    park(svg);
+    this.mount(layer, svg);
+  }
+
+  private layerFor(sheet: Sheet) {
+    let layer = this.layers.get(sheet);
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.setAttribute("aria-hidden", "true");
+      this.active.after(layer);
+      this.layers.set(sheet, layer);
+    }
+    return layer;
+  }
+
+  private mount(layer: HTMLElement, svg: SVGSVGElement) {
+    if (svg.parentElement === layer) return;
+    if (!layer.hasAttribute("data-original") && !this.scoped.has(svg)) {
+      scopePaint(svg);
+      this.scoped.add(svg);
+    }
+    layer.replaceChildren(svg);
+  }
+
+  private show(sheet: Sheet, svg: SVGSVGElement) {
+    const previous = this.active.querySelector("svg");
+    if (!previous) this.layers.set(sheet, this.active);
+    const layer = this.layerFor(sheet);
+    if (layer !== this.active) {
+      park(previous!);
+      this.active.removeAttribute("id");
+      this.active.setAttribute("aria-hidden", "true");
+      this.active = layer;
+      layer.id = "map";
+      layer.removeAttribute("aria-hidden");
+      layer.dataset.ready = "true";
+    }
+    restore(svg);
+    this.mount(layer, svg);
+  }
 
   /** Wait for the current sheet and service request before a current-view export reads the DOM. */
   async ready() {
@@ -242,29 +366,19 @@ export class Viewer {
    */
   update(sheet: Sheet, cam: Camera, view: View) {
     const id = sheet.drawingId(cam.scale);
-    const serviceId = view.highlight ? sheet.prefix + "line-" + view.highlight : "";
+    const serviceId = sheet.serviceId(view);
+    // A foreground gesture takes ownership of this sheet, even if it
+    // shares the pending network request with an older background camera.
+    this.forecasts.delete(sheet);
     const request = id + ":" + serviceId;
-    const root = this.map.querySelector("svg");
+    const root = this.active.querySelector("svg");
     const sameMode = root?.dataset.sheet?.startsWith(sheet.prefix);
     // While zooming, the mounted sheet can differ from the requested one.
     // Transform the viewport using the mounted sheet's native pixel scale.
-    const place = (svg: SVGSVGElement) => {
-      const current = Number(svg.dataset.sheet!.slice(sheet.prefix.length));
-      const [cx, cy] = screen(sheet.dimensions(current), cam.center);
-      const width = (cam.width * current) / cam.scale,
-        height = (cam.height * current) / cam.scale;
-      svg.setAttribute("viewBox", [cx - width / 2, cy - height / 2, width, height].join(" "));
-      if (svg.getAttribute("width") !== String(cam.width)) svg.setAttribute("width", String(cam.width));
-      if (svg.getAttribute("height") !== String(cam.height)) svg.setAttribute("height", String(cam.height));
-      applyFilters(
-        svg,
-        sheet,
-        current,
-        view,
-        sheet.service?.id === serviceId ? sheet.service.levels[current] : undefined
-      );
-    };
-    if (sameMode) place(root!);
+    if (sameMode) {
+      this.layers.set(sheet, this.active);
+      place(root!, sheet, cam, view, serviceId);
+    }
     if (this.pending?.id === request) return;
     this.pending?.abort.abort();
     this.pending = undefined;
@@ -272,12 +386,12 @@ export class Viewer {
     const needService = serviceId && sheet.service?.id !== serviceId;
     this.loading.hidden = !!sameMode || !!cached;
 
-    // A warm switch is synchronous. Reapply the current filters and camera,
-    // then move the actual node back into the viewport without parsing XML.
-    const display = (svg: SVGSVGElement) => {
-      place(svg);
-      sheet.remember(svg);
-      if (svg !== root) this.map.replaceChildren(svg);
+    // A prepared surface is already laid out. Bring it to the front in
+    // the click handler without replacing its SVG or rewriting paint URLs.
+    const display = (svg: SVGSVGElement, service?: Sheet["service"]) => {
+      sheet.remember(svg, service);
+      if (svg !== root) this.show(sheet, svg);
+      place(svg, sheet, cam, view, serviceId);
       this.loading.hidden = true;
     };
     if (cached && !needService) {
@@ -290,15 +404,10 @@ export class Viewer {
       if (sameMode && !cached) await new Promise((resolve) => setTimeout(resolve, 110));
       if (abort.signal.aborted) return;
       try {
-        const [svg, detail] = await Promise.all([
-          cached ?? sheet.load(id, abort.signal),
-          needService ? asset(serviceId, { signal: abort.signal }) : undefined
-        ]);
+        const { svg, service } = await sheet.artwork(id, serviceId, abort.signal);
         // A background download may have finished after a newer selection.
         if (abort.signal.aborted) return;
-        if (detail !== undefined)
-          sheet.service = { id: serviceId, levels: serviceLayers(detail, sheet.projection.levels) };
-        display(svg);
+        display(svg, service);
       } catch (e) {
         if (!abort.signal.aborted) {
           this.loading.textContent = "Could not load this view. Move the map to retry.";

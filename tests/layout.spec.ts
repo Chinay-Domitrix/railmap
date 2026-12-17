@@ -466,7 +466,7 @@ test("a landscape phone can fit either map above the floating switch", async ({ 
     await page.locator("#fit").click();
     const sheet = page.locator(`#map > svg[data-sheet^="ny-${mode}-"]`);
     await expect(page.locator("#out")).toBeEnabled();
-    const outline = sheet.locator("#coverage rect, #zoneBoundary");
+    const outline = sheet.locator('[id$="coverage"] rect, [id$="zoneBoundary"]');
     await expect
       .poll(() =>
         outline.evaluate((element: SVGGraphicsElement) => {
