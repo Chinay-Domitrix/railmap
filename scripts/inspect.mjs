@@ -1,5 +1,5 @@
-// Reproduce the NYC visual review at native CSS pixel density, bypassing the
-// viewer's minimum zoom so even sheets normally used on phones can be checked.
+// Capture each New York sheet at its native scale, including levels that
+// fall outside the desktop viewer's zoom range.
 // Usage after a build: pnpm inspect:maps [output directory] [sheet directory]
 import { mkdir, readFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";

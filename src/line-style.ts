@@ -1,10 +1,9 @@
 /**
  * Choose the amount of route detail *before* ordering or offsetting lines.
  *
- * All dimensions here are CSS pixels at the sheet's native scale. Dividing a
- * fixed width by the number of services made the busiest trunks a set of
- * subpixel hairlines. Keep a readable pitch instead. At smaller scales show
- * the operator or its named route families if the separate colors won't fit.
+ * All dimensions are CSS pixels at the sheet's native scale. At smaller
+ * scales, group routes by family or network to preserve the minimum stripe
+ * width as the number of services on a corridor increases.
  * Every band carries all its service IDs for search, clicks and highlighting.
  */
 import type { ZoneData } from "./geo";

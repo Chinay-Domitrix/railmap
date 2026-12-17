@@ -87,6 +87,19 @@ test.describe("mobile", () => {
   });
 });
 
+test("About links to the source and serves the project license verbatim", async ({ page }) => {
+  await page.getByRole("button", { name: "About Railmap" }).click();
+  const about = page.getByRole("dialog", { name: "About Railmap" });
+  await expect(about.getByRole("link", { name: "Source code" })).toHaveAttribute(
+    "href",
+    "https://github.com/Chinay-Domitrix/railmap"
+  );
+  const license = about.getByRole("link", { name: "GNU AGPL v3" });
+  const response = await page.request.get(await license.evaluate((a: HTMLAnchorElement) => a.href));
+  expect(response.ok()).toBe(true);
+  expect(await response.text()).toBe(await readFile("LICENSE.md", "utf8"));
+});
+
 test("map and network key are present without JavaScript", async ({ browser, baseURL }) => {
   const context = await browser.newContext({
     baseURL,

@@ -49,8 +49,8 @@ function stationPriority(data: ZoneData) {
 type Stop = ReturnType<typeof stationPriority>[number];
 
 /**
- * Keep quiet local stops available for search at every scale. Drawing every
- * subway dot at regional scale turns the Manhattan lines into solid ladders.
+ * Choose which station names to place at this scale. All stations remain
+ * searchable regardless of their label priority.
  */
 function showName(stop: Stop, scale: number, schematic: boolean) {
   if (stop.rank >= 0 || stop.transfer) return true;
@@ -171,8 +171,8 @@ export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, mea
       layout.place(request) ||
       (headline && !detailed && layout.place({ ...request, size: 9.5, maxLeader: 48 })) ||
       ((shortName || major || detailed) && layout.place(compact)) ||
-      // At regional scale the Manhattan hubs can be surrounded by track
-      // on every side. Prefer a longer pointer to losing the terminal.
+      // Allow a longer leader for the two highest-priority stations when
+      // the surrounding tracks leave no room for a nearby label.
       (schematic && rank >= 0 && rank < 2 && !detailed && layout.place({ ...request, size: 9.5, maxLeader: 96 })) ||
       (hub && layout.place({ ...compact, maxLeader: headline ? 68 : 42 }));
     if (placed) {

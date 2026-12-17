@@ -1,8 +1,8 @@
 /**
  * Build-only collision tests in sheet pixels. The grid indexes rectangles,
  * including the short pieces of a curve. It is never sent to the viewer.
- * A label therefore costs roughly the same to place in a small zone or a
- * continental one, provided the local density stays similar.
+ * A placement query visits only the cells that intersect the candidate
+ * label, so its cost depends on local density and label size.
  */
 import { intersects, type Box, type XY } from "./geo";
 

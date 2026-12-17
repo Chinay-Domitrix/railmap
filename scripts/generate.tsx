@@ -38,8 +38,8 @@ const out = "dist/zones/";
 mkdirSync(out, { recursive: true });
 const save = (name: string, body: string) => writeFileSync(out + name, body);
 save("index.json", JSON.stringify(zones));
-// Native pixels per world unit. Geographic detail continues past the last
-// schematic sheet because Manhattan occupies less of the real-world map.
+// Native pixels per world unit. Geographic maps need additional scales
+// because the schematic expands densely spaced stations.
 const overview = [245, 390, 555, 700, 1030, 1650, 2700, 4400];
 for (const zone of zones) {
   // Project a fresh copy once. The zone boundary and geographic place

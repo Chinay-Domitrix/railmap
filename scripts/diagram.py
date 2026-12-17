@@ -614,8 +614,7 @@ subway("N R W", [786, 791, 786, 818], "_ R39:R41")
 subway("N", [786, 818, 824, 818, 824, 866, 810, 880], "_ N02:N10 _")
 subway("W", [786, 818, 824, 818, 824, 866, *platform("N10")], "")
 subway("R", [786, 818, 764, 840, 764, 863], "_ R42:R45")
-# The G joins the Culver Line south of Hoyt. Its final platform is
-# Church Avenue. Only F trains continue toward Coney Island.
+# Split the Culver Line at F27, where the set of through services changes.
 subway(
     "F FX", [796, 637, 819, 637, 836, 654, 836, 677, 804, 709, 804, 728], "_ F14:F18 _"
 )
@@ -757,9 +756,9 @@ anchor("R13", 818, 535)
 def validate_service(uid, route):
     """Check one route after all manual platform adjustments.
 
-    Each listed station must touch this service's own path. A shared
-    platform on the F can still be detached from the G. Conversely, each
-    loose end needs a served station or an explicit out-of-zone continuation.
+    Check shared platforms against each service independently. Each station
+    must touch the service's path, and every open end must meet a served
+    station or an explicit out-of-zone continuation.
     Allow 0.05 diagram units for rounding interpolated positions.
     """
     alignment = union_all(

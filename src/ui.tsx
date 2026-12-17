@@ -452,11 +452,18 @@ export function Header({ ctrl }: Props) {
               <h3>Map data</h3>
               <div dangerouslySetInnerHTML={{ __html: sources }} />
               <p>
-                The schematic spaces stations for readability. Switch to Geographic for real distances. Lines show
-                simplified passenger service corridors. The faded area lies outside the mapped zone.
+                The schematic spaces stations for readability. The geographic view shows approximate route
+                alignments. Shading marks areas outside the mapped region.
               </p>
+              <p>Railmap is independent. Check with the operator for schedules, closures, and accessible trips.</p>
               <p className="fine">
-                Independent map. Check with the operator for schedules, closures and accessible trips.
+                <a href="https://github.com/Chinay-Domitrix/railmap" target="_blank" rel="noopener">
+                  Source code
+                </a>
+                {" · "}
+                <a href="/LICENSE.txt" target="_blank" rel="noopener">
+                  GNU AGPL v3
+                </a>
               </p>
             </div>
           </Modal>

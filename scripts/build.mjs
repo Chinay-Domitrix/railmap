@@ -16,6 +16,7 @@ await build({
   build: { ssr: "scripts/generate.tsx", outDir: ".generated", emptyOutDir: true }
 });
 await import("../.generated/generate.js");
+await copyFile("LICENSE.md", "dist/LICENSE.txt");
 await copyFile("node_modules/@fontsource-variable/inter/LICENSE", "dist/Inter-LICENSE.txt");
 await import("./measure.mjs");
 await import("./downloads.mjs");

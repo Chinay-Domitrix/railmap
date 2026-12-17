@@ -1,25 +1,27 @@
 # Railmap
 
-Railmap is an interactive passenger rail map of the New York metropolitan area. It shows how nine networks
-connect across New York, New Jersey, and Connecticut, from the NYC Subway and PATH to Amtrak.
+Railmap is an interactive map of passenger rail in the New York metropolitan area. It shows where subway,
+light rail, commuter rail, intercity, and airport services connect.
 
 **[Open Railmap](https://railmap.chinay.dev/)** · [Report an issue](https://github.com/Chinay-Domitrix/railmap/issues/new) · [Contribute](CONTRIBUTING.md)
 
-[![Railmap in schematic view, showing the nine rail networks from Trenton to New Haven and Montauk](docs/railmap.png)](https://railmap.chinay.dev/)
+[![Schematic map of passenger rail across New York, New Jersey, and Connecticut with the network filters open](docs/railmap.png)](https://railmap.chinay.dev/)
 
 ## Explore the map
 
 - See how lines connect in the [schematic view](https://railmap.chinay.dev/#z=ny&view=schematic)
   and where they run in the [geographic view](https://railmap.chinay.dev/#z=ny&view=geographic).
-- Select a station to see connections, or click a shared stretch of track to see which services use it.
+- Search for a station to find connections or select a line to see its stops and branches.
+- Select a shared stretch of track to see which services use it.
 - Filter by network and copy the URL to share your view, including the selected station or line.
 - Download the full network or just the area on screen as SVG, PNG, lossless JPEG XL, or lossy JPEG.
 
-Railmap uses a snapshot of scheduled service. Check with the operator for departures and temporary service changes.
+Railmap shows scheduled service as of the [latest data snapshot](docs/maintenance.md#new-york-data-sources-and-coverage).
+Check with the operator for live departures and service changes.
 
 ## Run locally
 
-You'll need Node.js 24 or later and [pnpm](https://pnpm.io/installation). Use the pnpm version pinned in
+Install Node.js 24 or later and the version of [pnpm](https://pnpm.io/installation) pinned in
 [package.json](package.json). The repository includes the map data.
 
 ```sh
@@ -35,11 +37,9 @@ Restart `pnpm dev` after edits to rebuild the maps.
 
 ## Contributing
 
-Map corrections, new regions, and code contributions are welcome. If you spot a map error, please include
-the URL of the affected view in your [issue](https://github.com/Chinay-Domitrix/railmap/issues).
-
-See the [contributing guide](CONTRIBUTING.md) for development and testing, or the
-[cartography guide](docs/cartography.md) to learn how Railmap draws shared tracks and places station labels.
+Map corrections, new regions, and code contributions are welcome. The [contributing guide](CONTRIBUTING.md)
+covers bug reports, development, and testing. The [cartography guide](docs/cartography.md) explains how
+to edit an existing map or add a region.
 
 ## Data and credits
 
@@ -49,4 +49,5 @@ See [New York data sources and coverage](docs/maintenance.md#new-york-data-sourc
 
 ## License
 
-Railmap's source code does not yet have a license.
+Railmap's source code is licensed under the [GNU Affero General Public License, version 3](LICENSE.md)
+(`AGPL-3.0-only`). Third-party data and dependencies retain their own licenses.

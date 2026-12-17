@@ -51,8 +51,8 @@ class Route(TypedDict):
     continuation: NotRequired[dict[str, int]]
 
 
-# Cross-feed joins use namespaced IDs such as subway-G. Station names are
-# only candidate keys because unrelated platforms can have the same name.
+# Prefix each route ID with its feed key to prevent collisions across feeds.
+# Unrelated platforms can share a name, so names alone cannot identify a stop.
 routes: dict[str, Route] = {}
 stations = {}
 # Keep geometry independent of calling patterns. A local and an express

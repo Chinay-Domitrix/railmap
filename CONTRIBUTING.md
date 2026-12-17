@@ -1,20 +1,19 @@
 # Contributing to Railmap
 
-You can help by reporting a missing stop, correcting a route, improving the map's legibility, or adding a region.
+You can report a problem without setting up a development environment. To work on the map or the viewer,
+start with the [local setup](README.md#run-locally).
 
 ## Report a problem
 
 [Search existing issues](https://github.com/Chinay-Domitrix/railmap/issues) or
-[open a new one](https://github.com/Chinay-Domitrix/railmap/issues/new). Copy the URL after you pan or zoom
-to the problem. It records the view, scale, visible networks, and selected station or line.
+[open a new one](https://github.com/Chinay-Domitrix/railmap/issues/new). Describe what you expected and
+what you saw. For a map issue, copy the URL from your browser so others can open the same view.
 
-For a service correction, name the line and neighboring stops and link to the operator's map or timetable.
-For a drawing problem, include a screenshot and your browser or device. A label can fit at one zoom level
-and overlap a neighboring track at the next.
+- **Service or station data** — Identify the affected service and link to the operator's map or timetable.
+- **Map layout or controls** — Include a screenshot, your browser, and the steps to reproduce the problem.
+- **Build or export failures** — Include the command or export settings and the error message.
 
 ## Find the right file
-
-Start with the [local setup](README.md#run-locally). The checked-in map data is enough for most changes.
 
 | Change | Where to start |
 | --- | --- |
@@ -22,7 +21,7 @@ Start with the [local setup](README.md#run-locally). The checked-in map data is 
 | Panning, zoom, or shared links | [src/main.ts](src/main.ts) and [src/viewer.ts](src/viewer.ts) |
 | Station names, track spacing, or schematic artwork | [Editing the rail map](docs/cartography.md#where-to-make-a-change) |
 | Stops, service patterns, or geographic routes | [Refreshing the New York data](docs/maintenance.md#refresh-the-new-york-data) |
-| Coverage beyond New York | [Adding a zone](docs/cartography.md#add-a-zone) |
+| New region | [Adding a zone](docs/cartography.md#add-a-zone) |
 | Map downloads | [Rendering and exports](docs/cartography.md#rendering-and-exports) |
 
 ## Check your changes
@@ -48,4 +47,4 @@ changed and how you tested it. Before-and-after screenshots help reviewers compa
 scale. If you change a data generator, include the updated files under `public/zones/` and leave raw downloads
 in `data/raw/` out of the commit.
 
-The [maintainer guide](docs/maintenance.md) covers data updates, automated analysis, and publishing.
+The [maintainer guide](docs/maintenance.md) covers feed updates and releases.
