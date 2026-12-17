@@ -2,6 +2,7 @@
 // See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
 
 /** Validate incomplete catalogs, bad deep links, and interrupted downloads. */
+import { readFile } from "node:fs/promises";
 import { test, expect, type Page } from "./fixtures";
 
 async function visit(page: Page, hash = "") {
@@ -65,6 +66,53 @@ test("wheel deltas in lines and pages zoom without opening a panel", async ({ pa
   await expect.poll(zoom).toBeLessThan(before);
   await map.click({ button: "right", position: { x: 680, y: 370 } });
   await expect(page.locator("#detail")).toBeHidden();
+});
+
+test("downloaded artwork cannot introduce active content into the map or its export", async ({ page }) => {
+  // Preserve the real sheet name, symbols and hit targets. Checking those
+  // identifiers alone would accept both of these altered responses.
+  const external: string[] = [];
+  await page.route("https://example.invalid/**", (route) => {
+    external.push(route.request().url());
+    return route.abort();
+  });
+  await page.route("**/zones/ny-geographic-*.svg", async (route) => {
+    const response = await route.fetch();
+    const sprite = route.request().url().includes("-line-");
+    const marker = sprite ? "overlay-probe" : "sheet-probe";
+    const extra = `<g id="${marker}" onmouseover="document.body.dataset.probe='fired'">
+      <script>document.body.dataset.probe='fired'</script>
+      <foreignObject><div xmlns="http://www.w3.org/1999/xhtml">unexpected HTML</div></foreignObject>
+      <use href="https://example.invalid/test.svg#part"/>
+      <path style="display:none" fill="url(https://example.invalid/test.svg#paint)" d="M0 0"/>
+    </g>`;
+    const end = sprite ? "</symbol>" : "</svg>";
+    const body = (await response.text()).replaceAll(end, extra + end);
+    await route.fulfill({ response, body });
+  });
+  await visit(page, "#view=geographic&line=subway-G&s=555&lon=-73.94&lat=40.72");
+  const map = page.locator("#map");
+  await expect(map.locator("#selection #overlay-probe")).toBeAttached();
+  await expect(map.locator('use[href="#landscape"]').first()).toBeAttached();
+  await expect(map.locator("#zoneBoundary")).toBeAttached();
+  await expect(map.locator("filter feGaussianBlur").first()).toBeAttached();
+  for (const marker of ["#sheet-probe", "#overlay-probe"]) {
+    const probe = map.locator(marker);
+    await probe.dispatchEvent("mouseover");
+    await expect(probe.locator("script, foreignObject, [href], [style], [fill]")).toHaveCount(0);
+    await expect(probe).not.toHaveAttribute("onmouseover");
+  }
+  expect(await page.locator("body").getAttribute("data-probe")).toBeNull();
+  expect(external).toEqual([]);
+
+  await page.locator("#export").click();
+  await page.getByText("Current view", { exact: true }).click();
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download SVG" }).click();
+  const svg = await readFile(await (await pending).path(), "utf8");
+  expect(svg).toContain("overlay-probe");
+  expect(svg).toContain("sheet-probe");
+  expect(svg).not.toMatch(/<script|foreignObject|onmouseover|example\.invalid|unexpected HTML/i);
 });
 
 test("the original sheet survives mislabeled replacements and truncated service sprites", async ({ page }) => {
@@ -237,6 +285,8 @@ test("reversing a zoom during the gesture delay cancels the intermediate sheet",
   await visit(page, "#s=1030&lon=0.8&lat=0.5");
   const map = page.locator("#map > svg");
   await expect(map).toHaveAttribute("data-sheet", "ny-schematic-1030");
+  await expect(map.locator('rect[filter="url(#paperBlur)"]')).toBeAttached();
+  await expect(map.locator("filter#paperBlur feGaussianBlur")).toBeAttached();
   const requested: string[] = [];
   page.on("request", (request) => {
     if (request.url().includes("ny-schematic-")) requested.push(request.url());

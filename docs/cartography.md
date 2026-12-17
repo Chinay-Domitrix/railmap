@@ -166,8 +166,14 @@ a sheet reapplies the current camera and filters. Changing zones releases both p
 | `data-services` | Lists the services represented by one stripe. |
 | `data-corridor` | Lists all services on a shared section of track. |
 
+Every downloaded sheet and service sprite passes through the [SVG sanitizer](../src/map-svg.ts) before
+the viewer caches it. DOMPurify returns detached nodes. The viewer mounts those nodes or clones them
+directly, so exported selections use the same sanitized artwork. The geographic background can reference
+its own landscape, boundary, masks, and filters. When adding an SVG feature, check the element, attributes,
+and any references against this policy and test the rendered map and a current-view download.
+
 Each service has one SVG sprite per view. The build writes a `level-<scale>` symbol for each sheet in catalog
-order. The viewer reads the symbols in that order and mounts the current one when the user selects a line.
+order. The viewer checks that all levels exist and clones the current symbol's contents into the map.
 Each symbol uses the service's own centerline and label layout. The catalog stores the label margins used
 to fit the line around the map controls.
 

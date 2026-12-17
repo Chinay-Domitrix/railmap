@@ -7,6 +7,8 @@
   Cache-Control: public, max-age=31536000, immutable
 /zones/*
   Cache-Control: public, max-age=0, must-revalidate
+/zones/*.svg
+  Content-Security-Policy: default-src 'none'; base-uri 'none'; frame-ancestors 'none'; sandbox
 /downloads/*
   Content-Disposition: attachment
   Cache-Control: public, max-age=0, must-revalidate

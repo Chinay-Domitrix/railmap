@@ -17,6 +17,7 @@ import {
   type View,
   type ZoneData
 } from "./geo";
+import { parseMapSvg } from "./map-svg";
 
 /**
  * One projection of the compiled atlas. levels is ascending in pixels per
@@ -54,7 +55,7 @@ export class Sheet {
   // in the document. Changing zones releases the whole cache with this Sheet.
   private readonly drawings = new Map<string, SVGSVGElement>();
   private warming?: { id: string; ready: Promise<SVGSVGElement> };
-  service?: { id: string; levels: Record<number, string> };
+  service?: { id: string; levels: Record<number, SVGSymbolElement> };
   constructor(
     zone: Zone,
     readonly catalog: Catalog,
@@ -77,7 +78,10 @@ export class Sheet {
   /** Match the geometric midpoints used by the camera's fit calculation. */
   drawingId(scale: number) {
     const levels = this.projection.levels;
-    const level = levels.reduce((a, b) => (Math.abs(Math.log(scale / a)) < Math.abs(Math.log(scale / b)) ? a : b));
+    const level = levels.reduce(
+      (a, b) => (Math.abs(Math.log(scale / a)) < Math.abs(Math.log(scale / b)) ? a : b),
+      levels[0]
+    );
     return this.prefix + level;
   }
 
@@ -126,33 +130,26 @@ const svgNS = "http://www.w3.org/2000/svg";
 async function asset(id: string, options: RequestInit) {
   const response = await fetch("/zones/" + id + ".svg", options);
   if (!response.ok) throw Error("Map unavailable");
-  return response.text();
+  return parseMapSvg(await response.text());
 }
 
 /** Validate the native level before caching a response, including speculative loads. */
 async function readDrawing(id: string, options: RequestInit) {
-  const staging = document.createElement("template");
-  staging.innerHTML = await asset(id, options);
-  const svg = staging.content.querySelector("svg");
-  if (svg?.dataset.sheet !== id) throw Error("Unexpected sheet");
+  const svg = await asset(id, options);
+  if (svg.dataset.sheet !== id) throw Error("Unexpected sheet");
   return svg;
 }
 
 /**
- * Read the flat sequence of symbols emitted by generate.tsx in level order.
- * Keep unused levels as text to avoid building a second DOM with thousands
- * of invisible markers. Reject missing levels before caching the sprite.
+ * Keep one sanitized sprite per projection. Resolve every native level
+ * before replacing the active service so a truncated sprite cannot be cached.
  */
-function serviceLayers(sprite: string, levels: number[]) {
-  const layers: Record<number, string> = {};
-  let offset = 0;
+function serviceLayers(sprite: SVGSVGElement, levels: number[]) {
+  const layers: Record<number, SVGSymbolElement> = {};
   for (const level of levels) {
-    const tag = `<symbol id="level-${level}">`;
-    const start = sprite.indexOf(tag, offset);
-    const end = sprite.indexOf("</symbol>", start);
-    if (start < 0 || end < 0) throw Error("Missing service layer");
-    layers[level] = sprite.slice(start + tag.length, end);
-    offset = end + "</symbol>".length;
+    const symbol = sprite.querySelector<SVGSymbolElement>(`:scope > symbol#level-${level}`);
+    if (!symbol) throw Error("Missing service layer");
+    layers[level] = symbol;
   }
   return layers;
 }
@@ -163,7 +160,13 @@ function serviceLayers(sprite: string, levels: number[]) {
  * matching service artwork is available. Rebuild the pin or highlight last
  * so a station hidden by the overview can still be selected by search.
  */
-function applyFilters(root: SVGSVGElement, sheet: Sheet, level: number, view: View, foreground?: string) {
+function applyFilters(
+  root: SVGSVGElement,
+  sheet: Sheet,
+  level: number,
+  view: View,
+  foreground?: SVGSymbolElement
+) {
   const { visible, showNames, selected } = view;
   const highlight = foreground ? view.highlight : undefined;
   const key = [[...visible].join(","), showNames, selected, highlight].join("|");
@@ -194,7 +197,8 @@ function applyFilters(root: SVGSVGElement, sheet: Sheet, level: number, view: Vi
     const group = document.createElementNS(svgNS, "g");
     group.id = "selection";
     group.dataset.service = highlight;
-    group.innerHTML = foreground;
+    // Caption visibility is per view. Leave the cached symbol untouched.
+    for (const child of foreground.children) group.append(child.cloneNode(true));
     if (!showNames)
       for (const caption of group.querySelectorAll("[data-caption]")) {
         caption.setAttribute("display", "none");

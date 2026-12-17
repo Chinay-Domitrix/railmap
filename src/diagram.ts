@@ -85,11 +85,13 @@ export class Diagram {
     const shape = `x="${cx - halfWidth}" y="${cy - halfHeight}" width="${halfWidth * 2}" height="${halfHeight * 2}" rx="${scale * 0.13}"`;
     const paths = (polygons: string[], fill: string) =>
       polygons.map((d) => `<path fill="${fill}" d="${d}"/>`).join("");
-    const halo = scale < 2500 ? `<rect ${shape} fill="white" filter="url(#blur)" opacity=".7"/>` : "";
+    // Keep the filter ID distinct from window.blur. The viewer removes
+    // names that could shadow browser APIs when it sanitizes a sheet.
+    const halo = scale < 2500 ? `<rect ${shape} fill="white" filter="url(#paperBlur)" opacity=".7"/>` : "";
     return `<rect width="${width}" height="${height}" fill="#e9eef1"/>
       <defs>
         <clipPath id="coverage"><rect ${shape}/></clipPath>
-        <filter id="blur"><feGaussianBlur stdDeviation="5"/></filter>
+        <filter id="paperBlur"><feGaussianBlur stdDeviation="5"/></filter>
       </defs>
       ${halo}
       <g id="paper" clip-path="url(#coverage)">
