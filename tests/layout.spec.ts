@@ -113,6 +113,7 @@ for (const mode of ["schematic", "geographic"] as const) {
         ? corridors(JSON.parse(read("public/zones/ny-diagram.json")))
         : geographicCorridors(source);
     const svg = read("dist/downloads/railmap-ny-" + mode + ".svg");
+    expect(svg).not.toMatch(/<use\b|\bhref=/i);
     await page.setContent("<style>body{margin:0}svg{display:block}</style><main>" + svg + "</main>");
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -211,7 +212,9 @@ for (const mode of ["schematic", "geographic"] as const) {
     await page.evaluate(() => document.fonts.load("570 12px Inter").then(() => true));
     for (const level of projection.levels) {
       const file = "ny-" + mode + "-" + level;
-      const audit = await page.evaluate(inspectSheet, read("dist/zones/" + file + ".svg"));
+      const markup = read("dist/zones/" + file + ".svg");
+      expect(markup, file).not.toMatch(/<use\b|\bhref=/i);
+      const audit = await page.evaluate(inspectSheet, markup);
       expect(audit.railCount, file).toBe(audit.targets);
       expect(audit.services, file).toEqual(projection.rail.routes.map((route) => route.id).sort());
       expect(audit.narrowest, file).toBeGreaterThanOrEqual(2.5);

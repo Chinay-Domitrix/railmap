@@ -176,10 +176,14 @@ a sheet reapplies the current camera and filters. Changing zones releases both p
 | `data-corridor` | Lists all services on a shared section of track. |
 
 Every downloaded sheet and service sprite passes through the [SVG sanitizer](../src/map-svg.ts) before
-the viewer caches it. DOMPurify returns detached nodes. The viewer mounts those nodes or clones them
-directly, so exported selections use the same sanitized artwork. The geographic background can reference
-its own landscape, boundary, masks, and filters. When adding an SVG feature, check the element, attributes,
-and any references against this policy and test the rendered map and a current-view download.
+the viewer caches it. The viewer first checks that the XML is complete. It creates a detached SVG root
+and uses the [HTML Sanitizer API](https://html.spec.whatwg.org/#html-sanitization) to parse the drawing
+in the SVG namespace. Browsers without `Sanitizer` or safe `setHTML()` load DOMPurify on demand.
+
+Both paths share the same element and attribute lists. A second check restricts IDs, paint values, and
+references to the map's own filters, mask, and clip path. Emit geometry directly because the native safe
+parser removes SVG `use` elements. The viewer and current-view exports reuse the checked nodes. When
+extending the drawing vocabulary, test both paths with a sheet, a service overlay, and an SVG download.
 
 Each service has one SVG sprite per view. The build writes a `level-<scale>` symbol for each sheet in catalog
 order. The viewer checks that all levels exist and clones the current symbol's contents into the map.

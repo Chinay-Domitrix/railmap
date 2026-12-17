@@ -76,16 +76,27 @@ export class Cartography {
     const { width: w, height: h, scale: s } = c;
     const box: Box = [...world(c, [-70, -70]), ...world(c, [w + 70, h + 70])];
     const level = s < 550 ? 0 : s < 1900 ? 1 : 2;
+    const blur = s < 2000;
     const coast: string[] = [];
+    const surround: string[] = [];
     for (const group of this.coast) {
       if (!intersects(group.box, box)) continue;
       for (const ring of group.levels[level]) {
-        coast.push(pathD(toPath(ring, c)) + "Z");
+        const path = toPath(ring, c);
+        coast.push(pathD(path) + "Z");
+        // The surround is blurred by six pixels. Simplify only this copy
+        // to avoid sending the detailed coastline twice on overview sheets.
+        if (blur) {
+          const outline = simplify(path, 1.5);
+          if (outline.length > 3) surround.push(pathD(outline) + "Z");
+        }
       }
     }
     const sea =
       '<rect x="-100" y="-100" width="' + (w + 200) + '" height="' + (h + 200) + '" fill="' + water + '"/>';
-    const geography = sea + '<path fill="' + land + '" fill-rule="evenodd" d="' + coast.join("") + '"/>';
+    const landscape = (rings: string[]) =>
+      sea + '<path fill="' + land + '" fill-rule="evenodd" d="' + rings.join("") + '"/>';
+    const geography = landscape(coast);
     const maskArea = toPath(this.boundary, c);
     const mask = roundedBoundary([...maskArea, maskArea[0], maskArea[1]], s * 0.09) + "Z";
     // Blur the geography beyond the current zone without shifting any coordinates.
@@ -98,16 +109,19 @@ export class Cartography {
     // polygons reach farther still. Bound the muted copy and its filter
     // output together so neither can paint outside the sheet.
     const sheet = `x="0" y="0" width="${w}" height="${h}"`;
-    const blur = s < 2000 ? 'filter="url(#unmapped)"' : "";
     // Posters have tighter margins than interactive sheets. The outer half
     // of the stroke uses 40% of the smallest margin, leaving room for four
     // standard deviations of blur before the edge. Cap the cost on close-ups.
     const [left, top, right, bottom] = bounds(maskArea);
     const margin = Math.max(0, Math.min(left, top, w - right, h - bottom));
     const feather = Math.min(margin / 8, 24);
+    // At overview scales the halo blurs the coast under a sharp copy.
+    // Close-ups can draw the detailed coast just once. The mask combines
+    // a translucent surround with a completely opaque interior.
+    const interior = `<g clip-path="url(#coverage)">${blur ? geography : `<rect ${sheet} fill="white"/>`}</g>`;
+    const backdrop = blur ? `<g filter="url(#unmapped)">${landscape(surround)}</g>` : geography;
     return `<rect ${sheet} fill="#e9eef1"/>
     <defs>
-      <g id="landscape">${geography}</g>
       <clipPath id="coverage"><path id="zoneBoundary" d="${mask}"/></clipPath>
       <filter id="unmapped" filterUnits="userSpaceOnUse" ${sheet}>
         <feGaussianBlur stdDeviation="6"/>
@@ -116,12 +130,13 @@ export class Cartography {
         <feGaussianBlur stdDeviation="${feather}"/>
       </filter>
       <mask id="surround" maskUnits="userSpaceOnUse" ${sheet}>
-        <use href="#zoneBoundary" fill="white" stroke="white" stroke-width="${margin * 0.8}"
+        <path d="${mask}" opacity=".3" fill="white" stroke="white" stroke-width="${margin * 0.8}"
           stroke-linejoin="round" filter="url(#feather)"/>
+        ${blur ? "" : interior}
       </mask>
     </defs>
-    <g mask="url(#surround)" opacity=".3"><use href="#landscape" ${blur}/></g>
-    <use href="#landscape" clip-path="url(#coverage)"/>`;
+    <g mask="url(#surround)">${backdrop}</g>
+    ${blur ? interior : ""}`;
   }
 
   /** Station lettering has first claim on the paper. Context is optional. */

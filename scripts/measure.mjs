@@ -56,7 +56,7 @@ try {
         // Preserve text transforms and station symbols, discarding the
         // expensive coastline and track paths. Route bounds below still
         // contribute endpoints even when no marker or label was printed.
-        const text = svg.replace(/<path\b[^>]*\/>/g, "").replace(/<use\b[^>]*\/>/g, "");
+        const text = svg.replace(/<path\b[^>]*\/>/g, "");
         const box = await page.evaluate((text) => {
           const stage = document.querySelector("main");
           stage.innerHTML = text;
