@@ -393,11 +393,11 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
   useEffect(() => onReady?.(), [onReady]);
   return (
     <>
-      <button id="home" aria-label="Railmap home" onClick={ctrl.home} title="Return to the starting view">
-        <img src="/railmap.svg" width="36" height="36" alt="" />
-        Railmap
-      </button>
       <div className="area">
+        <button id="home" aria-label="Railmap home" onClick={ctrl.home} title="Return to the starting view">
+          <img src="/railmap.svg" width="36" height="36" alt="" />
+          Railmap
+        </button>
         {canSwitch && (
           <ToggleGroup
             id="modes"

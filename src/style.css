@@ -108,7 +108,11 @@ svg.lucide {
   background: #0b1625;
 }
 header {
-  display: flex;
+  /* Equal outer columns keep search on the viewport centerline regardless
+     of the selected region or the width of the export button. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(232px, 24vw, 420px) minmax(0, 1fr);
+  column-gap: 16px;
   align-items: center;
   padding: 0 26px;
   position: relative;
@@ -118,6 +122,10 @@ header {
   border-bottom: 1px solid #dce2e7;
 }
 #home {
+  position: relative;
+  flex: none;
+  padding-right: 23px;
+  margin-right: 17px;
   font-size: 26px;
   letter-spacing: -1.38px;
   font-weight: 780;
@@ -127,21 +135,20 @@ header {
   background: none;
 }
 .area {
-  position: relative;
   display: flex;
   align-items: center;
-  margin-left: 23px;
-  padding-left: 17px;
+  min-width: 0;
 }
-.area:before {
+#home::after {
   content: "";
   position: absolute;
-  left: 0;
+  right: 0;
   width: 1px;
   height: 26px;
   background: var(--line);
 }
 #zone {
+  min-width: 0;
   height: 40px;
   font-size: 14px;
   padding: 0 9px;
@@ -149,18 +156,16 @@ header {
   white-space: nowrap;
   letter-spacing: -0.25px;
 }
+#zone span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 #zone svg {
   width: 16px;
   color: #596576;
 }
 #zone svg:last-child {
   width: 15px;
-}
-#searchbox {
-  position: absolute;
-  width: min(30vw, 420px);
-  left: 50%;
-  transform: translateX(-50%);
 }
 .input {
   display: flex;
@@ -838,32 +843,17 @@ form .primary {
 #error {
   color: #bf2a37;
 }
-@media (max-width: 1080px) {
-  #searchbox {
-    position: relative;
-    left: auto;
-    transform: none;
-    margin: 0 auto;
-    width: 32vw;
-  }
-  .actions {
-    margin: 0;
-    gap: 7px;
-  }
+@media (width < 1720px) {
   header {
     padding: 0 18px;
+    column-gap: 12px;
   }
-  .area {
-    padding-left: 8px;
-    margin-left: 14px;
+  #home {
+    padding-right: 14px;
+    margin-right: 8px;
   }
 }
-@media (max-width: 850px) {
-  :root {
-    --pad: 14px;
-    --header: 62px;
-    --panel: 245px;
-  }
+@media (width < 1360px) {
   #home {
     font-size: 22px;
     gap: 7px;
@@ -872,9 +862,34 @@ form .primary {
     width: 31px;
     height: 31px;
   }
-  #zone svg:first-child,
-  #export span,
+  #zone {
+    font-size: 13px;
+    gap: 5px;
+    padding: 0 4px;
+  }
+  #zone svg:first-child {
+    display: none;
+  }
+}
+@media (max-width: 1080px) {
+  .actions {
+    gap: 7px;
+  }
+  .input {
+    padding: 0 9px;
+    gap: 7px;
+  }
   kbd {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  :root {
+    --pad: 14px;
+    --header: 62px;
+    --panel: 245px;
+  }
+  #export span {
     display: none;
   }
   #export {
@@ -882,12 +897,7 @@ form .primary {
     padding: 0;
     height: 39px;
   }
-  #searchbox {
-    width: 30vw;
-  }
   .input {
-    padding: 0 9px;
-    gap: 7px;
     height: 39px;
   }
   .input input {
@@ -911,9 +921,18 @@ form .primary {
     padding: 12px;
   }
 }
-/* Let search take over the header when the two selectors leave too
-   little space for a usable text field. */
+@media (700px < width < 824px) {
+  #home {
+    font-size: 0;
+    gap: 0;
+  }
+}
+/* Narrow headers show a search button. Opening it uses the whole row. */
 @media (max-width: 700px), (768px <= width < 930px) and (min-height: 500px) and (orientation: landscape) {
+  header {
+    display: flex;
+    gap: 0;
+  }
   #searchMobile {
     display: flex;
     margin-left: auto;
@@ -956,11 +975,9 @@ form .primary {
     gap: 4px;
     padding: 0 3px;
   }
-  .area {
-    margin-left: 10px;
-    padding-left: 7px;
-  }
   #home {
+    padding-right: 10px;
+    margin-right: 7px;
     font-size: 20px;
   }
   #home img {
@@ -1026,10 +1043,8 @@ form .primary {
   }
   #home {
     font-size: 19px;
-  }
-  .area {
-    margin-left: 8px;
-    padding-left: 6px;
+    padding-right: 8px;
+    margin-right: 6px;
   }
   #zone {
     font-size: 11.5px;
@@ -1107,22 +1122,7 @@ form .primary {
     height: 34px;
     padding: 0 12px;
   }
-  /* Center search in the space left between the selectors and actions.
-     It can shrink without covering either group on a landscape tablet. */
-  header:has(#modes) #searchbox {
-    position: relative;
-    left: auto;
-    transform: none;
-    min-width: 0;
-    margin: 0 auto;
-  }
-  header:has(#modes) .area {
-    margin-right: 16px;
-  }
-  header:has(#modes) .actions {
-    margin-left: 16px;
-  }
-  @media (max-width: 1140px) {
+  @media (width < 1720px) {
     #modes {
       margin-right: 6px;
     }
@@ -1131,7 +1131,35 @@ form .primary {
       gap: 5px;
       font-size: 12px;
     }
-    header:has(#modes) :is(#export span, kbd) {
+  }
+  /* Keep both mode names and the zone visible as the left column narrows. */
+  @media (930px <= width < 1536px) {
+    #modes svg,
+    header:has(#modes) #zone svg:first-child {
+      display: none;
+    }
+  }
+  @media (930px <= width < 1240px) {
+    header:has(#modes) #home {
+      font-size: 0;
+      gap: 0;
+    }
+  }
+  @media (930px <= width < 1040px) {
+    header:has(#modes) #home {
+      padding-right: 9px;
+      margin-right: 4px;
+    }
+    #modes button {
+      padding: 0 5px;
+    }
+    header:has(#modes) #zone {
+      font-size: 12px;
+      padding: 0 2px;
+    }
+  }
+  @media (max-width: 1140px) {
+    header:has(#modes) #export span {
       display: none;
     }
     header:has(#modes) #export {

@@ -200,6 +200,39 @@ test("map and network key are present without JavaScript", async ({ browser, bas
   }
 });
 
+test("search stays centered in the viewport with room for both region names", async ({ page }) => {
+  for (const region of ["New York Metro", "Washington, DC"]) {
+    if (region === "Washington, DC") {
+      await page.locator("#zone").click();
+      await page.getByRole("menuitem", { name: region }).click();
+    }
+    await expect(page.locator("#zone")).toHaveText(region);
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    for (const [width, height] of [
+      [1920, 1080],
+      [1536, 864],
+      [1440, 900],
+      [1366, 768],
+      [1280, 800],
+      [1024, 768],
+      [930, 640],
+      [768, 1024]
+    ]) {
+      await page.setViewportSize({ width, height });
+      const geometry = await page.evaluate(() => {
+        const field = document.querySelector("#searchbox .input")!.getBoundingClientRect();
+        const name = document.querySelector("#zone span")!;
+        return {
+          offset: Math.abs(field.x + field.width / 2 - innerWidth / 2),
+          clipped: name.scrollWidth > name.clientWidth
+        };
+      });
+      expect(geometry.offset, region + " at " + width).toBeLessThan(0.5);
+      expect(geometry.clipped, region + " at " + width).toBe(false);
+    }
+  }
+});
+
 test("the map style switch fits between the logo and zone and follows tablet rotation", async ({ page }) => {
   const modes = page.locator("#modes");
   await expect(modes).toHaveCount(1);
