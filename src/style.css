@@ -221,6 +221,7 @@ kbd {
   display: flex;
   align-items: center;
   gap: 15px;
+  white-space: nowrap;
 }
 #info svg {
   width: 20px;
@@ -887,10 +888,9 @@ form .primary {
     padding: 12px;
   }
 }
-@media (max-width: 700px) {
-  header {
-    padding: 0 12px;
-  }
+/* Let search take over the header when the two selectors leave too
+   little space for a usable text field. */
+@media (max-width: 700px), (768px <= width < 930px) and (min-height: 500px) and (orientation: landscape) {
   #searchMobile {
     display: flex;
     margin-left: auto;
@@ -907,6 +907,11 @@ form .primary {
   }
   header:has(#searchbox[data-open="true"]) > :not(#searchbox) {
     display: none;
+  }
+}
+@media (max-width: 700px) {
+  header {
+    padding: 0 12px;
   }
   .actions {
     margin-left: auto;
@@ -1043,10 +1048,10 @@ form .primary {
 .detailed [data-network="subway"] .track:after {
   border-color: #23405f;
 }
-/* The projection switch and the last stop of a fitted route must remain
-   separated. Its desktop height is part of fitService's bottom inset. */
+/* Keep one pre-rendered switch in the header. On small and portrait
+   screens, anchor it to the viewport so it floats over the map. */
 #modes {
-  position: absolute;
+  position: fixed;
   bottom: var(--pad);
   left: 50%;
   transform: translateX(-50%);
@@ -1070,6 +1075,54 @@ form .primary {
 #modes svg {
   width: 16px;
 }
+@media (width > 1080px), (min-width: 768px) and (min-height: 500px) and (orientation: landscape) {
+  #modes {
+    position: static;
+    transform: none;
+    margin-right: 16px;
+    padding: 3px;
+    background: #f6f7f9;
+    border-color: var(--line);
+    box-shadow: none;
+    border-radius: 10px;
+  }
+  #modes button {
+    height: 34px;
+    padding: 0 12px;
+  }
+  /* Center search in the space left between the selectors and actions.
+     It can shrink without covering either group on a landscape tablet. */
+  header:has(#modes) #searchbox {
+    position: relative;
+    left: auto;
+    transform: none;
+    min-width: 0;
+    margin: 0 auto;
+  }
+  header:has(#modes) .area {
+    margin-right: 16px;
+  }
+  header:has(#modes) .actions {
+    margin-left: 16px;
+  }
+  @media (max-width: 1140px) {
+    #modes {
+      margin-right: 6px;
+    }
+    #modes button {
+      padding: 0 9px;
+      gap: 5px;
+      font-size: 12px;
+    }
+    header:has(#modes) :is(#export span, kbd) {
+      display: none;
+    }
+    header:has(#modes) #export {
+      width: 40px;
+      padding: 0;
+    }
+  }
+}
 .schematic [data-network="amtrak"] .track {
   --color: #192f55 !important;
 }
@@ -1090,7 +1143,7 @@ form .primary {
     height: 32px;
     font-size: 12px;
   }
-  main:has(#detail) #modes {
+  body:has(#detail) #modes {
     display: none;
   }
   #panel {

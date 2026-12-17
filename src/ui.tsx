@@ -425,7 +425,7 @@ function SearchBox({ ctrl }: Props) {
 
 /** Render the zone picker, search and dialogs separately from the controls over the map. */
 export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
-  const { data, zones, sources } = ctrl.state;
+  const { data, zones, sources, canSwitch } = ctrl.state;
   const [about, setAbout] = useState(false);
   // Hydration is asynchronous. Wait for child effects, including the search
   // shortcut listener, before reporting that the map accepts keyboard input.
@@ -437,6 +437,24 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
         Railmap
       </button>
       <div className="area">
+        {canSwitch && (
+          <ToggleGroup
+            id="modes"
+            className="card"
+            aria-label="Map style"
+            value={[data.schematic ? "schematic" : "geographic"]}
+            onValueChange={([v]) => v && ctrl.switchView(v)}
+          >
+            <Toggle id="schematic" value="schematic">
+              <Waypoints />
+              Schematic
+            </Toggle>
+            <Toggle id="geographic" value="geographic">
+              <MapIcon />
+              Geographic
+            </Toggle>
+          </ToggleGroup>
+        )}
         <Menu.Root>
           <Menu.Trigger id="zone">
             <MapPin />
@@ -724,7 +742,7 @@ function Details({ ctrl, panel: p }: Props & { panel: Panel }) {
 
 /** Render controls over the map. Viewer owns the SVG independently of the React tree. */
 export function App({ ctrl }: Props) {
-  const { panel, canSwitch, data, canZoomIn, canZoomOut } = ctrl.state;
+  const { panel, canZoomIn, canZoomOut } = ctrl.state;
   return (
     <>
       {panel ? <Details ctrl={ctrl} panel={panel} /> : <Networks ctrl={ctrl} />}
@@ -778,24 +796,6 @@ export function App({ ctrl }: Props) {
           Interchange
         </span>
       </div>
-      {canSwitch && (
-        <ToggleGroup
-          id="modes"
-          className="card"
-          aria-label="Map style"
-          value={[data.schematic ? "schematic" : "geographic"]}
-          onValueChange={([v]) => v && ctrl.switchView(v)}
-        >
-          <Toggle id="schematic" value="schematic">
-            <Waypoints />
-            Schematic
-          </Toggle>
-          <Toggle id="geographic" value="geographic">
-            <MapIcon />
-            Geographic
-          </Toggle>
-        </ToggleGroup>
-      )}
     </>
   );
 }

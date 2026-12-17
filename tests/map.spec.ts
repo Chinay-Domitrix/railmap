@@ -172,10 +172,54 @@ test("map and network key are present without JavaScript", async ({ browser, bas
     await expect(page.locator("#map>svg")).toBeVisible();
     await expect(page.locator("#map text").filter({ hasText: "Grand Central" })).toBeVisible();
     await expect(page.locator("#networks .network")).toHaveCount(9);
+    await expect(page.locator("header #modes")).toBeVisible();
     await expect(page.locator("#loading")).toBeHidden();
   } finally {
     await context.close();
   }
+});
+
+test("the map style switch fits between the logo and zone and follows tablet rotation", async ({ page }) => {
+  const modes = page.locator("#modes");
+  await expect(modes).toHaveCount(1);
+  for (const [width, height] of [
+    [1440, 900],
+    [1141, 730],
+    [1024, 768],
+    [930, 640],
+    [768, 560]
+  ]) {
+    await page.setViewportSize({ width, height });
+    const layout = await page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const search = box("#searchbox").width ? box("#searchbox") : box("#searchMobile");
+      return {
+        inHeader: box("#modes").top >= 0 && box("#modes").bottom <= box("header").bottom,
+        ordered: box("#home").right < box("#modes").left && box("#modes").right < box("#zone").left,
+        roomForSearch: box("#zone").right < search.left && search.right < box("#info").left,
+        exportFits: box("#export").right <= innerWidth && box("#export span").height < 24
+      };
+    });
+    for (const [check, ok] of Object.entries(layout)) expect(ok, check + " at " + width).toBe(true);
+  }
+  await page.locator("#searchMobile").click();
+  await expect(page.getByRole("combobox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.locator("#geographic").click();
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
+  for (const [width, height] of [
+    [768, 1024],
+    [1024, 1366],
+    [844, 390],
+    [390, 844]
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(modes).toBeVisible();
+    expect((await modes.boundingBox())!.y).toBeGreaterThan(height - 90);
+    await expect(page.locator("#geographic")).toHaveAttribute("aria-pressed", "true");
+  }
+  await page.locator("#schematic").click();
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
 });
 
 test("full-network maps download directly and geographic mode retains selection", async ({ page }) => {
