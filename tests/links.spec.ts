@@ -1,7 +1,54 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
 
-import { test, expect } from "./fixtures";
+import { test, expect, type Page } from "./fixtures";
+
+async function holdRequest(page: Page, pattern: string) {
+  let resume!: () => void;
+  const paused = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route(pattern, async (route) => {
+    await paused;
+    await route.continue();
+  });
+  return resume;
+}
+
+// Pause each stage of a real reload. Checking only the settled DOM misses
+// a stale preview both before the module runs and while the SVG is in flight.
+for (const [zone, view] of [
+  ["ny", "geographic"],
+  ["dc", "schematic"],
+  ["dc", "geographic"]
+]) {
+  test(`reloading ${zone} ${view} never paints the default preview`, async ({ page }) => {
+    const sheet = page.locator(`#map > svg[data-sheet^="${zone}-${view}-"]`);
+    await page.goto(`/#z=${zone}&view=${view}`);
+    await expect(sheet).toBeVisible();
+    await expect(page.locator("#map[data-ready]")).toBeVisible();
+
+    const startApp = await holdRequest(page, "**/assets/index-*.js");
+    const showDrawing = await holdRequest(page, `**/zones/${zone}-${view}-*.svg`);
+    await page.reload({ waitUntil: "commit" });
+    const preview = page.locator('#map > svg[data-sheet^="ny-schematic-"]');
+    await expect(preview).toBeAttached();
+    await expect(preview).toBeHidden();
+    await expect(page.locator("#modes")).toBeHidden();
+    await expect(page.locator("#zone")).toBeHidden();
+    await expect(page.locator("#panel")).toBeHidden();
+
+    startApp();
+    await expect(page.locator("#map[data-ready]")).toBeVisible();
+    await expect(page.locator("#" + view)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#loading")).toBeVisible();
+    await expect(preview).toBeHidden();
+
+    showDrawing();
+    await expect(sheet).toBeVisible();
+    await expect(page.locator("#loading")).toBeHidden();
+  });
+}
 
 // Start shared links on a fresh page. A viewer that is already open
 // periodically saves its own position to the URL fragment.

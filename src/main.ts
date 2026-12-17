@@ -529,6 +529,9 @@ async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
   // fetch so a toggle made while the new catalog loads also carries over.
   const useGeographic = params ? params.get("view") === "geographic" : !data.schematic;
   setMap(useGeographic ? "geographic" : "schematic");
+  // A bookmarked view can mount its controls before its SVG arrives. Keep
+  // the preview cached for a return trip, but never reveal it under those controls.
+  if (params && (atlas !== initial || !embedded)) map.replaceChildren();
   view = { visible: new Set(data.networks.keys()), showNames: true };
   reset();
   if (params?.has("networks"))
@@ -624,6 +627,7 @@ async function start() {
   await controls.zone(zones.find((z) => z.id === p.get("z")) || zones[0], p);
   redrawUI = mountControls(controls, () => {
     map.dataset.ready = "true";
+    document.documentElement.classList.remove("restoring");
   });
 }
 start().catch((e) => {

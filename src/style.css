@@ -262,6 +262,11 @@ main {
   display: block;
   overflow: visible;
 }
+/* Reserve the layout while a link opens a different zone or projection.
+   The logo, search box and loading/error message can still be shown. */
+.restoring :is(#map > svg, #controls, #zone, #modes, #north, #scale) {
+  visibility: hidden;
+}
 #map [data-st],
 #map [data-route] {
   cursor: pointer;

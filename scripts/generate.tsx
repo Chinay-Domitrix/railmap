@@ -185,6 +185,7 @@ for (const zone of zones) {
           )
           .replace(/width="[^"]+" height="[^"]+"/, 'width="100%" height="100%"');
         const body = html
+          .replace("<html ", `<html data-preview-zone="${zone.id}" data-preview-view="${type}" `)
           .replace(
             '<header id="header"></header>',
             () => '<header id="header">' + renderToString(<Header ctrl={ctrl} />) + "</header>"

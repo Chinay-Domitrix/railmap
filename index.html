@@ -6,6 +6,18 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // The server never sees the URL fragment. Check it before the browser
+      // can paint the embedded map or its selected controls.
+      {
+        const link = new URLSearchParams(location.hash.slice(1));
+        const root = document.documentElement;
+        const { previewZone, previewView } = root.dataset;
+        if ((link.get("z") || previewZone) !== previewZone || (link.get("view") || previewView) !== previewView) {
+          root.classList.add("restoring");
+        }
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
     <meta
