@@ -21,7 +21,7 @@ Check with the operator for live departures and service changes.
 
 ## Run locally
 
-Railmap requires Node.js 26 LTS (26.15.0 or later within 26.x) and the version of
+Railmap requires Node.js 26.15.0 or later and the version of
 [pnpm](https://pnpm.io/installation) pinned in [package.json](package.json). The repository
 includes the map data.
 
@@ -31,7 +31,7 @@ cd railmap
 ```
 
 If you use [nvm](https://github.com/nvm-sh/nvm), run `nvm install` in the repository to install
-and select the version in [`.nvmrc`](.nvmrc). Use `nvm use` in subsequent shells.
+and select the latest LTS release specified by [`.nvmrc`](.nvmrc). Use `nvm use` in subsequent shells.
 
 ```sh
 pnpm install --frozen-lockfile
