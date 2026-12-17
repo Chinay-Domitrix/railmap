@@ -91,7 +91,9 @@ jobs:
     # Only the trusted branch can use the sonar environment. Never expose a
     # personal token to PR code or run the build in the scanner's job.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    environment: sonar
+    environment:
+      name: sonar
+      deployment: false
     outputs:
       processed: ${{ steps.policy.outputs.processed }}
     runs-on: ubuntu-24.04
