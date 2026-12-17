@@ -22,6 +22,22 @@ patterns, and a station complex can have multiple platform records.
 The Meadowlands spur, Waterbury branch, and Newark AirTrain have approximate alignments. The JFK feed is
 archived. Verify airport stops against current operator information when refreshing the data.
 
+## Washington data sources and coverage
+
+The December 17, 2026 snapshot covers all six Metrorail lines, MARC and Virginia Railway Express to
+their outer terminals, Baltimore's two local rail systems, and the Dulles AeroTrain. Amtrak coverage
+extends to Perryville, Martinsburg, Culpeper, and Spotsylvania. A route combines its stopping patterns,
+so individual trains can skip stations. The Lorton Auto Train terminal and Lorton VRE station are separate.
+
+| Source | Use |
+| --- | --- |
+| [WMATA](https://developer.wmata.com/) via [Mobility Database](https://mobilitydatabase.org/feeds/gtfs/mdb-1847) | Station locations and track geometry from the 2024 rail archive. Service patterns follow the [Metro system map](https://www.wmata.com/schedules/maps/). |
+| [Maryland Transit Administration](https://www.mta.maryland.gov/developer-resources) | MARC, including the [Brunswick–Camden through train](https://www.mta.maryland.gov/Brunswick-Camden), Metro SubwayLink, and Light RailLink |
+| [VRE schedules](https://www.vre.org/schedule/) and [feed](https://gtfs.vre.org/containercdngtfsupload/google_transit.zip) | Manassas and Fredericksburg lines |
+| [Amtrak](https://content.amtrak.com/content/gtfs/GTFS.zip) | Intercity stops, the Auto Train approach, and the route to Culpeper. Trains on MARC or VRE tracks use the corresponding commuter rail geometry. |
+| [Metropolitan Washington Airports Authority](https://www.flydulles.com/travel-information/services-amenities/aerotrain-washington-dulles-international-airport) | Approximate AeroTrain alignment and airside stops |
+| [U.S. Census Bureau](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html) | County and water polygons |
+
 ## Python setup
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run these commands from the
@@ -36,6 +52,25 @@ pnpm run check:python
 packages from the project environment. `uv run --locked` selects that environment automatically and
 fails if the lockfile needs updating. To run either check independently, use `uv run --locked ruff check`
 or `uv run --locked ty check`.
+
+## Refresh the Washington data
+
+The [corridor plan](cartography.md#washington-corridor-plan) specifies which scheduled services and
+stop patterns appear on the map. The importer reads coordinates and traces from the cached GTFS feeds.
+Check the plan against operator schedules when updating a snapshot. Shape and platform IDs can change
+between releases. The Metro archive supplies geometry only.
+
+```sh
+uv run --locked python scripts/fetch.py --dc --refresh
+uv run --locked python scripts/coast.py --dc
+uv run --locked python scripts/washington.py
+pnpm build
+pnpm test
+```
+
+Omit `--refresh` to reuse cached archives. Both regions share the Amtrak and national county files.
+Review the changes in `public/zones/dc-*.json` and update the snapshot date in
+[services.json](../data/dc/services.json) when the service review is complete.
 
 ## Refresh the New York data
 

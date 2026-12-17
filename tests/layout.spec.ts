@@ -102,130 +102,142 @@ function inspectSheet(markup: string) {
   };
 }
 
-for (const mode of ["schematic", "geographic"] as const) {
-  test(mode + " print master includes every full-size station and every service stripe", async ({ page }) => {
-    const projection = catalog[mode]!;
-    const source: Rail = JSON.parse(read("public/zones/ny-rail.json"));
-    source.stations.forEach((s) => (s.xy = project(s.xy)));
-    source.routes.forEach((r) => (r.paths = r.paths.map((path) => path.map(project))));
-    const edges =
-      mode === "schematic"
-        ? corridors(JSON.parse(read("public/zones/ny-diagram.json")))
-        : geographicCorridors(source);
-    const svg = read("dist/downloads/railmap-ny-" + mode + ".svg");
-    expect(svg).not.toMatch(/<use\b|\bhref=/i);
-    await page.setContent("<style>body{margin:0}svg{display:block}</style><main>" + svg + "</main>");
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-    });
-    const audit = await page.evaluate(inspectSheet, svg);
-    expect(audit.collisions).toEqual([]);
-    const result = await page.evaluate((stations) => {
-      const root = document.querySelector("svg")!;
-      const text = [...root.querySelectorAll<SVGTextElement>("text[data-st]")];
-      const labels = text
-        .sort((a, b) => Number(a.dataset.st) - Number(b.dataset.st))
-        .map((t) => [Number(t.dataset.st), t.textContent!.trim().replace(/\s+/g, " ")]);
-      const markers = [...root.querySelectorAll<SVGGElement>("g[data-st]")];
-      const ids = [...root.querySelectorAll("[id]")].map((element) => element.id);
-      const detached: string[] = [];
-      const merged: string[] = [];
-      const clipped: string[] = [];
-      const ctx = document.createElement("canvas").getContext("2d")!;
-      for (const panel of root.querySelectorAll("svg")) {
-        const bounds = panel.getBoundingClientRect();
-        // A geographic route can include the same short section twice.
-        // Different services must never share a single painted path.
-        const painted = new Map<string, string>();
-        for (const path of panel.querySelectorAll<SVGPathElement>("path[data-route]")) {
-          const d = path.getAttribute("d")!;
-          const service = path.dataset.route!;
-          if (painted.has(d) && painted.get(d) !== service) merged.push(service);
-          painted.set(d, service);
-        }
-        for (const element of panel.querySelectorAll("text,g[data-st]")) {
-          const box = element.getBoundingClientRect();
-          if (
-            box.left < bounds.left ||
-            box.top < bounds.top ||
-            box.right > bounds.right ||
-            box.bottom > bounds.bottom
-          )
-            clipped.push(element.textContent || element.getAttribute("data-st")!);
-        }
-        const lines = [...panel.querySelectorAll<SVGPathElement>("path[data-route]")].map((line) => ({
-          id: line.dataset.route!,
-          ink: new Path2D(line.getAttribute("d")!),
-          width: Number(line.getAttribute("stroke-width"))
-        }));
-        // A circle swept along the center segment of a capsule describes
-        // the whole platform. Test against the final curves, after offsetting.
-        ctx.lineCap = ctx.lineJoin = "round";
-        for (const group of panel.querySelectorAll<SVGGElement>("g[data-st]")) {
-          const stop = stations[Number(group.dataset.st)];
-          const mark = group.querySelector<SVGGraphicsElement>(":scope > g > :first-child")!;
-          const box = mark.getBBox();
-          const matrix = panel.getScreenCTM()!.inverse().multiply(mark.getScreenCTM()!);
-          const reaches = lines.some((line) => {
-            if (!stop.routes.includes(line.id)) return false;
-            ctx.lineWidth = line.width + box.width;
-            const half = (box.height - box.width) / 2;
-            for (let j = -half; j <= half + 0.001; j += 0.5) {
-              if (ctx.isPointInStroke(line.ink, matrix.e + matrix.c * j, matrix.f + matrix.d * j)) return true;
+for (const zone of ["ny", "dc"]) {
+  const catalog: Catalog = JSON.parse(read(`dist/zones/${zone}-index.json`));
+  for (const mode of ["schematic", "geographic"] as const) {
+    test(
+      zone + " " + mode + " print master includes every full-size station and every service stripe",
+      async ({ page }) => {
+        const projection = catalog[mode]!;
+        const source: Rail = JSON.parse(read("public/zones/" + zone + "-rail.json"));
+        source.stations.forEach((s) => (s.xy = project(s.xy)));
+        source.routes.forEach((r) => (r.paths = r.paths.map((path) => path.map(project))));
+        const edges =
+          mode === "schematic"
+            ? corridors(JSON.parse(read("public/zones/" + zone + "-diagram.json")))
+            : geographicCorridors(source);
+        const svg = read("dist/downloads/railmap-" + zone + "-" + mode + ".svg");
+        expect(svg).not.toMatch(/<use\b|\bhref=/i);
+        await page.setContent("<style>body{margin:0}svg{display:block}</style><main>" + svg + "</main>");
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+        });
+        const audit = await page.evaluate(inspectSheet, svg);
+        expect(audit.collisions).toEqual([]);
+        const result = await page.evaluate((stations) => {
+          const root = document.querySelector("svg")!;
+          const text = [...root.querySelectorAll<SVGTextElement>("text[data-st]")];
+          const labels = text
+            .sort((a, b) => Number(a.dataset.st) - Number(b.dataset.st))
+            .map((t) => [Number(t.dataset.st), t.textContent!.trim().replace(/\s+/g, " ")]);
+          const markers = [...root.querySelectorAll<SVGGElement>("g[data-st]")];
+          const ids = [...root.querySelectorAll("[id]")].map((element) => element.id);
+          const detached: string[] = [];
+          const merged: string[] = [];
+          const clipped: string[] = [];
+          const ctx = document.createElement("canvas").getContext("2d")!;
+          for (const panel of root.querySelectorAll("svg")) {
+            const bounds = panel.getBoundingClientRect();
+            // A geographic route can include the same short section twice.
+            // Different services must never share a single painted path.
+            const painted = new Map<string, string>();
+            for (const path of panel.querySelectorAll<SVGPathElement>("path[data-route]")) {
+              const d = path.getAttribute("d")!;
+              const service = path.dataset.route!;
+              if (painted.has(d) && painted.get(d) !== service) merged.push(service);
+              painted.set(d, service);
             }
-            return false;
-          });
-          if (!reaches) detached.push(stop.name);
+            for (const element of panel.querySelectorAll("text,g[data-st]")) {
+              const box = element.getBoundingClientRect();
+              if (
+                box.left < bounds.left ||
+                box.top < bounds.top ||
+                box.right > bounds.right ||
+                box.bottom > bounds.bottom
+              )
+                clipped.push(element.textContent || element.getAttribute("data-st")!);
+            }
+            const lines = [...panel.querySelectorAll<SVGPathElement>("path[data-route]")].map((line) => ({
+              id: line.dataset.route!,
+              ink: new Path2D(line.getAttribute("d")!),
+              width: Number(line.getAttribute("stroke-width"))
+            }));
+            // A circle swept along the center segment of a capsule describes
+            // the whole platform. Test against the final curves, after offsetting.
+            ctx.lineCap = ctx.lineJoin = "round";
+            for (const group of panel.querySelectorAll<SVGGElement>("g[data-st]")) {
+              const stop = stations[Number(group.dataset.st)];
+              const mark = group.querySelector<SVGGraphicsElement>(":scope > g > :first-child")!;
+              const box = mark.getBBox();
+              const matrix = panel.getScreenCTM()!.inverse().multiply(mark.getScreenCTM()!);
+              const reaches = lines.some((line) => {
+                if (!stop.routes.includes(line.id)) return false;
+                ctx.lineWidth = line.width + box.width;
+                const half = (box.height - box.width) / 2;
+                for (let j = -half; j <= half + 0.001; j += 0.5) {
+                  if (ctx.isPointInStroke(line.ink, matrix.e + matrix.c * j, matrix.f + matrix.d * j))
+                    return true;
+                }
+                return false;
+              });
+              if (!reaches) detached.push(stop.name);
+            }
+          }
+          const lanes = [...root.querySelector("svg")!.querySelectorAll<SVGPathElement>("path[data-route]")];
+          return {
+            clipped,
+            detached,
+            merged,
+            labels,
+            ids,
+            dimensions: [root.width.baseVal.value, root.height.baseVal.value],
+            smallest: Math.min(...text.map((t) => Number(t.getAttribute("font-size")))),
+            narrowest: Math.min(...lanes.map((line) => Number(line.getAttribute("stroke-width")))),
+            services: lanes.map((line) => line.dataset.route).sort(),
+            markers: markers.map((g) => Number(g.dataset.st)).sort((a, b) => a - b)
+          };
+        }, source.stations);
+        expect(result.clipped).toEqual([]);
+        expect(result.detached).toEqual([]);
+        expect(result.merged).toEqual([]);
+        expect(new Set(result.ids).size).toBe(result.ids.length);
+        expect(result.dimensions).toEqual(projection.posterSize);
+        expect(result.smallest).toBeGreaterThanOrEqual(11.4);
+        expect(result.narrowest).toBeGreaterThanOrEqual(3);
+        expect(result.services).toEqual(edges.flatMap((e) => e.services).sort());
+        expect(result.markers).toEqual(source.stations.map((_, i) => i));
+        expect(result.labels).toEqual(
+          source.stations.map((s, i) => [i, catalog.labels.labels[s.name] || s.name])
+        );
+      }
+    );
+
+    test(
+      zone + " " + mode + " names clear markers, text and painted tracks on every sheet",
+      async ({ page }) => {
+        const projection = catalog[mode]!;
+        await page.setContent(
+          `<style>@font-face{font-family:Inter;src:url(data:font/woff2;base64,${inter});font-weight:100 900}body{margin:0}svg{display:block}</style><main></main>`
+        );
+        await page.evaluate(() => document.fonts.load("570 12px Inter").then(() => true));
+        for (const level of projection.levels) {
+          const file = zone + "-" + mode + "-" + level;
+          const markup = read("dist/zones/" + file + ".svg");
+          expect(markup, file).not.toMatch(/<use\b|\bhref=/i);
+          const audit = await page.evaluate(inspectSheet, markup);
+          expect(audit.railCount, file).toBe(audit.targets);
+          expect(audit.services, file).toEqual(projection.rail.routes.map((route) => route.id).sort());
+          expect(audit.narrowest, file).toBeGreaterThanOrEqual(2.5);
+          expect(audit.count, file).toBeGreaterThan(25);
+          expect.soft(audit.collisions, file).toEqual([]);
+          if (mode === "schematic") {
+            expect(audit.leaked, file).toBe(false);
+            for (const error of audit.imbalance!) expect(Math.abs(error), file).toBeLessThan(0.01);
+          }
         }
       }
-      const lanes = [...root.querySelector("svg")!.querySelectorAll<SVGPathElement>("path[data-route]")];
-      return {
-        clipped,
-        detached,
-        merged,
-        labels,
-        ids,
-        dimensions: [root.width.baseVal.value, root.height.baseVal.value],
-        smallest: Math.min(...text.map((t) => Number(t.getAttribute("font-size")))),
-        narrowest: Math.min(...lanes.map((line) => Number(line.getAttribute("stroke-width")))),
-        services: lanes.map((line) => line.dataset.route).sort(),
-        markers: markers.map((g) => Number(g.dataset.st)).sort((a, b) => a - b)
-      };
-    }, source.stations);
-    expect(result.clipped).toEqual([]);
-    expect(result.detached).toEqual([]);
-    expect(result.merged).toEqual([]);
-    expect(new Set(result.ids).size).toBe(result.ids.length);
-    expect(result.dimensions).toEqual(projection.posterSize);
-    expect(result.smallest).toBeGreaterThanOrEqual(11.4);
-    expect(result.narrowest).toBeGreaterThanOrEqual(3);
-    expect(result.services).toEqual(edges.flatMap((e) => e.services).sort());
-    expect(result.markers).toEqual(source.stations.map((_, i) => i));
-    expect(result.labels).toEqual(source.stations.map((s, i) => [i, catalog.labels.labels[s.name] || s.name]));
-  });
-
-  test(mode + " names clear markers, text and painted tracks on every sheet", async ({ page }) => {
-    const projection = catalog[mode]!;
-    await page.setContent(
-      `<style>@font-face{font-family:Inter;src:url(data:font/woff2;base64,${inter});font-weight:100 900}body{margin:0}svg{display:block}</style><main></main>`
     );
-    await page.evaluate(() => document.fonts.load("570 12px Inter").then(() => true));
-    for (const level of projection.levels) {
-      const file = "ny-" + mode + "-" + level;
-      const markup = read("dist/zones/" + file + ".svg");
-      expect(markup, file).not.toMatch(/<use\b|\bhref=/i);
-      const audit = await page.evaluate(inspectSheet, markup);
-      expect(audit.railCount, file).toBe(audit.targets);
-      expect(audit.services, file).toEqual(projection.rail.routes.map((route) => route.id).sort());
-      expect(audit.narrowest, file).toBeGreaterThanOrEqual(2.5);
-      expect(audit.count, file).toBeGreaterThan(25);
-      expect.soft(audit.collisions, file).toEqual([]);
-      if (mode === "schematic") {
-        expect(audit.leaked, file).toBe(false);
-        for (const error of audit.imbalance!) expect(Math.abs(error), file).toBeLessThan(0.01);
-      }
-    }
-  });
+  }
 }
 
 test("geographic land, water and blur fade out before every sheet edge", async ({ page }) => {

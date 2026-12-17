@@ -43,8 +43,23 @@ type Lane = { band: Band; path: Path; start: Tip; end: Tip; shift: number };
 
 /** A centerline segment with stripe dimensions, kept for station placement after painting. */
 type Span = { a: XY; b: XY; span: number; bands: Band[]; pitch: number };
-const regionalNetwork = (network: string) => ["amtrak", "njt", "mnr", "lirr"].includes(network);
-const zOrder = ["subway", "light", "air", "sir", "path", "mnr", "lirr", "njt", "amtrak"];
+const regionalNetwork = (network: string) =>
+  ["amtrak", "njt", "mnr", "lirr", "marc", "vre"].includes(network);
+const zOrder = [
+  "subway",
+  "light",
+  "air",
+  "sir",
+  "path",
+  "metro",
+  "baltimore",
+  "marc",
+  "vre",
+  "mnr",
+  "lirr",
+  "njt",
+  "amtrak"
+];
 
 // Intersect adjacent parallel offsets, limiting the miter on hairpins.
 function offset(path: Path, shift: number) {

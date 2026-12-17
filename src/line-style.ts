@@ -18,7 +18,7 @@ function serviceColor(data: ZoneData, id: string, scale: number) {
   if (route.network === "subway" && scale < (data.schematic ? 1450 : 2600)) {
     return data.schematic ? "#798496" : operator.color;
   }
-  if (!data.schematic && scale < 950) return operator.color;
+  if (!data.schematic && scale < 950 && route.network !== "metro") return operator.color;
   return route.color || operator.color;
 }
 

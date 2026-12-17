@@ -6,8 +6,8 @@ a separate SVG, called a **sheet**, for each view and level of detail.
 
 ## Where to make a change
 
-The paths below refer to the New York zone. Other zones list their input files in the
-[zone index](../public/zones/index.json).
+The table uses New York as an example. Washington has a [corridor plan](#washington-corridor-plan).
+The [zone index](../public/zones/index.json) lists each region's inputs.
 
 | Change | Edit | Verify |
 | --- | --- | --- |
@@ -55,9 +55,30 @@ The [service renderer](../src/service.ts) marks 0, 3, and 4 as terminals. Statio
 
 [Geographic alignment](../scripts/alignment.py) inserts station coordinates into the simplified route paths.
 The diagram generator checks each service separately. Every station it serves must lie on its path, and every
-open end must meet a served station or a declared `continuation`. Use `continuation.boundary` for the station
-where a train leaves the zone without stopping and `continuation.stop` for the last station it serves inside
-the zone. An arrow marks the direction of travel beyond the boundary.
+open end must meet a served station or an entry in `route.continuations`. Each entry pairs a `boundary`
+station the train passes without stopping with its last in-zone `stop`. The selected line has an arrow
+at each such boundary.
+
+## Washington corridor plan
+
+The [Washington compiler](../scripts/washington.py) reads three files in [data/dc](../data/dc).
+
+1. [stations.csv](../data/dc/stations.csv) assigns each stop a code, a geographic source, schematic
+   coordinates, a preferred label side, and a name. Use `feed:stop_id` for GTFS platforms or
+   `@longitude:latitude` for surveyed points outside the feeds. Row order determines station IDs.
+   Append new stations to preserve bookmarked indices.
+2. Each [corridor](../data/dc/corridors.json) pairs a `feed:shape_id` or an explicit polyline with a
+   schematic path. Station codes anchor both views. Coordinate pairs such as `740,450` bend the
+   schematic between stops. The importer clips each shape between successive platforms and joins it
+   to the station anchor. Services on that corridor share the resulting path.
+3. Each [service](../data/dc/services.json) lists its main run followed by any branches. Each run is
+   a space-separated list of corridors. A leading minus reverses travel on that corridor. The last
+   station on one corridor must match the first on the next. Use `calls` for express stop lists and
+   `exits` for pairs of boundary and last-served station codes. For example, Acela uses the Penn
+   Line corridor but skips New Carrollton. The two services share a track there without sharing a stop.
+
+Edit the [schematic shoreline](../public/zones/dc-paper.json) and [label priorities and search aliases](../public/zones/dc-labels.json)
+directly. [Refresh the Washington data](maintenance.md#refresh-the-washington-data) after editing the plan.
 
 ## Drawing a shared corridor
 
@@ -203,6 +224,8 @@ records the final width and height, including the key, in `posterSize`. SVG, PNG
 share the same layout. The browser downloads the finished file without running the layout or encoder.
 
 The schematic fits on one panel. The geographic map can pair a regional panel with a city enlargement.
+The optional `posterScale` sets pixels per degree of longitude on the regional panel. Washington uses
+a larger scale to accommodate the closely spaced Baltimore stations outside its downtown DC enlargement.
 Set the optional `detail` field in the [zone index](../public/zones/index.json) to configure its title
 (`name`), center in longitude and latitude, Mercator `scale` in pixels per degree of longitude, and
 `width` and `height` in pixels. The dashed rectangle on the regional panel marks the stations assigned

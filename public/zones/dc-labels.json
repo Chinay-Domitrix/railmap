@@ -1,0 +1,73 @@
+{
+  "minorNetworks": ["light", "baltimore", "air"],
+  "major": [
+    "Washington Union Station", "Metro Center", "L’Enfant Plaza", "Baltimore Penn Station",
+    "King St-Old Town / Alexandria", "Gallery Place-Chinatown", "Washington Dulles International Airport",
+    "Fort Totten", "Silver Spring", "New Carrollton", "Rosslyn", "Pentagon", "Greenbelt", "Rockville",
+    "BWI Rail Station", "Ronald Reagan Washington National Airport", "Fredericksburg", "Martinsburg",
+    "Frederick", "Manassas", "Perryville", "Camden Station", "Bethesda", "Shady Grove", "Glenmont",
+    "Ashburn", "Vienna-Fairfax-GMU", "Downtown Largo", "Branch Avenue", "Franconia-Springfield",
+    "Huntington", "Culpeper", "Broad Run", "Spotsylvania", "Harpers Ferry", "Owings Mills",
+    "Hunt Valley", "Johns Hopkins Hospital", "BWI Airport", "Glen Burnie (Cromwell)", "Dulles Main Terminal",
+    "Concourse B", "Concourse E"
+  ],
+  "labels": {
+    "Washington Union Station": "Union Station",
+    "Gallery Place-Chinatown": "Gallery Place",
+    "King St-Old Town / Alexandria": "Alexandria–King St",
+    "Ronald Reagan Washington National Airport": "Reagan National Airport",
+    "Washington Dulles International Airport": "Dulles Airport",
+    "Woodley Park-Zoo/Adams Morgan": "Woodley Park",
+    "Vienna-Fairfax-GMU": "Vienna",
+    "Dunn Loring-Merrifield": "Dunn Loring",
+    "Archives-Navy Memorial": "Archives",
+    "Glen Burnie (Cromwell)": "Glen Burnie"
+  },
+  "compact": {
+    "Washington Union Station": "Union Station",
+    "Ronald Reagan Washington National Airport": "DCA",
+    "Washington Dulles International Airport": "Dulles",
+    "King St-Old Town / Alexandria": "Alexandria",
+    "Baltimore Penn Station": "Baltimore Penn",
+    "College Park-U of Md": "College Park",
+    "Franconia-Springfield": "Franconia"
+  },
+  "aliases": {
+    "Concourse E": ["E Gates", "Concourse C", "C Gates"],
+    "Washington Union Station": ["WAS", "Washington DC", "Union Station"],
+    "Washington Dulles International Airport": ["IAD", "Dulles International Airport"],
+    "Ronald Reagan Washington National Airport": ["DCA", "National Airport"],
+    "King St-Old Town / Alexandria": ["ALX", "Old Town Alexandria", "King Street"],
+    "BWI Rail Station": ["Baltimore Washington International", "BWI Marshall Rail"],
+    "Baltimore Penn Station": ["BAL", "Penn Station Baltimore", "Pennsylvania Station"],
+    "Camden Station": ["Camden Yards"],
+    "College Park-U of Md": ["University of Maryland", "UMD"],
+    "L’Enfant Plaza": ["L'Enfant", "L Enfant Plaza"],
+    "North Bethesda": ["White Flint"],
+    "Hyattsville Crossing": ["Prince George's Plaza"],
+    "Downtown Largo": ["Largo Town Center"],
+    "Potomac Yard-VT": ["Virginia Tech"],
+    "U Street": ["Cardozo", "African American Civil War Memorial"]
+  },
+  "align": {
+    "Washington Union Station": "e", "L’Enfant Plaza": "s", "Baltimore Penn Station": "ne",
+    "Ronald Reagan Washington National Airport": "e", "Metro Center": "nw"
+  },
+  "places": [
+    ["MARYLAND", -77.15, 39.266, 0, 0],
+    ["VIRGINIA", -77.46, 38.579, 0, 0],
+    ["WEST VIRGINIA", -77.886, 39.44, 0, 950],
+    ["WASHINGTON", -77.036, 38.921, 0, 2600],
+    ["ARLINGTON", -77.112, 38.864, 0, 1650],
+    ["ALEXANDRIA", -77.096, 38.816, 0, 1650],
+    ["BALTIMORE", -76.574, 39.296, 0, 1000],
+    ["ANNAPOLIS", -76.509, 38.983, 0, 1000],
+    ["FAIRFAX", -77.306, 38.827, 0, 1100],
+    ["LOUDOUN", -77.436, 39.079, 0, 1100]
+  ],
+  "water": [
+    ["CHESAPEAKE BAY", -76.405, 39.078, -72, 550],
+    ["POTOMAC RIVER", -77.034, 38.804, -82, 4200],
+    ["ANACOSTIA RIVER", -76.981, 38.868, -45, 6900]
+  ]
+}

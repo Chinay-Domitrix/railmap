@@ -13971,7 +13971,7 @@
       "id": "amtrak-40751",
       "network": "amtrak",
       "name": "Acela",
-      "continuation": { "boundary": 352, "stop": 358 },
+      "continuations": [{ "boundary": 352, "stop": 358 }],
       "note": "Acela continues south beyond the map. It passes through Trenton without stopping.",
       "paths": [
         [

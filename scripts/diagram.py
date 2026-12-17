@@ -892,8 +892,10 @@ def validate_service(uid, route):
     for vertex, count in degree.items():
         if count != 1:
             continue
-        through = route.get("continuation")
-        if through and vertex == tuple(stations[through["boundary"]]["xy"]):
+        if any(
+            vertex == tuple(stations[exit["boundary"]]["xy"])
+            for exit in route.get("continuations", [])
+        ):
             continue
         assert min(p.distance(Point(vertex)) for p in served) < 0.05, (
             uid,

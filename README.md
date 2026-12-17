@@ -1,7 +1,7 @@
 # Railmap
 
-Railmap is an interactive map of passenger rail in the New York metropolitan area. It shows where subway,
-light rail, commuter rail, intercity, and airport services connect.
+Railmap shows where subway, light rail, commuter rail, intercity trains, and airport services connect in
+[New York](https://railmap.chinay.dev/#z=ny) and [Washington, DC](https://railmap.chinay.dev/#z=dc).
 
 **[Open Railmap](https://railmap.chinay.dev/)** · [Report an issue](https://github.com/Chinay-Domitrix/railmap/issues/new) · [Contribute](CONTRIBUTING.md)
 
@@ -9,8 +9,8 @@ light rail, commuter rail, intercity, and airport services connect.
 
 ## Explore the map
 
-- See how lines connect in the [schematic view](https://railmap.chinay.dev/#z=ny&view=schematic)
-  and where they run in the [geographic view](https://railmap.chinay.dev/#z=ny&view=geographic).
+- Choose a region from the map menu. Use the schematic to follow connections or the geographic
+  view to see where trains run.
 - Search for a station to find connections or select a line to see its stops and branches.
 - Select a shared stretch of track to see which services use it.
 - Filter by network and copy the URL to share your view, including the selected station or line.
@@ -18,7 +18,7 @@ light rail, commuter rail, intercity, and airport services connect.
   station label. The geographic map pairs a regional overview with an enlarged city map.
   **Current view** keeps the zoom, visible networks, and selection on screen.
 
-Railmap shows scheduled service as of the [latest data snapshot](docs/maintenance.md#new-york-data-sources-and-coverage).
+Railmap shows scheduled service as of each [region's data snapshot](docs/maintenance.md).
 Check with the operator for live departures and service changes.
 
 ## Run locally
@@ -52,9 +52,11 @@ to edit an existing map or add a region.
 
 ## Data and credits
 
-Railmap uses transit feeds from the MTA, NJ Transit, Amtrak, PATH, and 511NY, and shoreline data from the
-U.S. Census Bureau. Newark AirTrain stops © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
-See [New York data sources and coverage](docs/maintenance.md#new-york-data-sources-and-coverage) for details.
+Railmap uses operator maps and transit feeds from Amtrak, WMATA, Maryland Transit Administration, VRE,
+MTA, NJ Transit, PATH, and 511NY. Shorelines come from the U.S. Census Bureau.
+Newark AirTrain stops © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+See the sources and coverage for [New York](docs/maintenance.md#new-york-data-sources-and-coverage)
+and [Washington](docs/maintenance.md#washington-data-sources-and-coverage).
 
 ## License
 

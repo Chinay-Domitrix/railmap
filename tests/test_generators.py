@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from shapely import LineString, Point
+from shapely import LineString, Point, Polygon, STRtree
 
 from scripts import fetch
 from scripts.alignment import align
@@ -44,6 +44,23 @@ class ScheduleTests(unittest.TestCase):
 
 
 class MapTests(unittest.TestCase):
+    def test_washington_tracks_and_platforms_fit_the_region(self):
+        """Check the published coordinates against the shoreline and zone mask."""
+        zones = Path("public/zones")
+        catalog = json.loads((zones / "index.json").read_text())
+        region = next(zone for zone in catalog if zone["id"] == "dc")
+        boundary = Polygon(region["boundary"])
+        coast = json.loads((zones / region["coast"]).read_text())
+        land = STRtree([Polygon(shell, holes) for shell, *holes in coast])
+        rail = json.loads((zones / region["rail"]).read_text())
+        for station in rail["stations"]:
+            point = Point(station["xy"])
+            self.assertTrue(station["routes"], station["name"])
+            self.assertGreater(len(land.query(point, predicate="within")), 0, station["name"])
+        for route in rail["routes"]:
+            for path in route["paths"]:
+                self.assertTrue(boundary.covers(LineString(path)), route["id"])
+
     def test_midtown_terminals_follow_their_street_and_avenue_grid(self):
         """Check relative placement so the entire island can move or be rescaled."""
         rail = json.loads(Path("public/zones/ny-rail.json").read_text())
@@ -126,7 +143,7 @@ class DownloadTests(unittest.TestCase):
             root = Path(tmp)
             raw = root / "data/raw"
             raw.mkdir(parents=True)
-            for name in fetch.SOURCES:
+            for name in fetch.SOURCES | fetch.DC_SOURCES:
                 with ZipFile(raw / f"{name}.zip", "w"):
                     pass
             with (
@@ -134,6 +151,8 @@ class DownloadTests(unittest.TestCase):
                 patch.object(fetch.subprocess, "run") as download,
             ):
                 runpy.run_path("scripts/fetch.py", run_name="__main__")
+                with patch.object(sys, "argv", ["fetch.py", "--dc"]):
+                    runpy.run_path("scripts/fetch.py", run_name="__main__")
             download.assert_not_called()
 
     def test_cached_zip_survives_an_invalid_refresh(self):

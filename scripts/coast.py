@@ -4,14 +4,18 @@
 """Join TIGER/Line water and county boundaries, retaining a generalized outer context."""
 
 import json
+import sys
 
 import shapefile
 import shapely as g
-from fetch import RAW, WATER
+from fetch import DC_WATER, RAW, WATER
 from shapely.geometry import shape
 
 OUT = RAW.parents[1] / "public/zones"
-region = g.box(-78.5, 37.8, -68.6, 44)
+if "--dc" in sys.argv:
+    zone, codes, region = "dc", DC_WATER, g.box(-79.5, 36.9, -74.5, 41)
+else:
+    zone, codes, region = "ny", WATER, g.box(-78.5, 37.8, -68.6, 44)
 
 
 def rows(name):
@@ -32,15 +36,15 @@ def points(ring):
 # Avoid overlaying coarse land on the detailed counties. Otherwise it would
 # fill narrow channels that the county water polygons cut out below.
 coarse = g.union_all(
-    [geom for rec, geom in rows("county") if rec.GEOID not in WATER]
+    [geom for rec, geom in rows("county") if rec.GEOID not in codes]
 ).intersection(region)
-counties = [geom for rec, geom in rows("counties") if rec.GEOID in WATER]
+counties = [geom for rec, geom in rows("counties") if rec.GEOID in codes]
 print("Detailed land", len(counties), flush=True)
-assert len(counties) == len(WATER)
+assert len(counties) == len(codes)
 # Census AWATER is in square metres. Keep smaller features for the two
 # listed feature classes. Shapely's degree-based area is used only later.
 water = []
-for code in WATER:
+for code in codes:
     water += [
         geo
         for rec, geo in rows(code)
@@ -71,6 +75,6 @@ def render(tol, cutoff):
     return result
 
 
-(OUT / "ny-coast.json").write_text(
+(OUT / f"{zone}-coast.json").write_text(
     json.dumps(render(0.00045, 0.000012), separators=(",", ":"))
 )

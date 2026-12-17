@@ -20,7 +20,7 @@ what you saw. For a map issue, copy the URL from your browser so others can open
 | Search, network filters, station details, or export controls | [src/ui.tsx](src/ui.tsx) |
 | Panning, zoom, or shared links | [src/main.ts](src/main.ts) and [src/viewer.ts](src/viewer.ts) |
 | Station names, track spacing, or schematic artwork | [Editing the rail map](docs/cartography.md#where-to-make-a-change) |
-| Stops, service patterns, or geographic routes | [Refreshing the New York data](docs/maintenance.md#refresh-the-new-york-data) |
+| Stops, service patterns, or geographic routes | Refresh the data for [New York](docs/maintenance.md#refresh-the-new-york-data) or [Washington](docs/maintenance.md#refresh-the-washington-data) |
 | New region | [Adding a zone](docs/cartography.md#add-a-zone) |
 | Map downloads | [Rendering and exports](docs/cartography.md#rendering-and-exports) |
 

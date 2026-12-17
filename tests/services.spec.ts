@@ -11,8 +11,6 @@ import { terminalIds } from "../src/service";
 
 const read = (file: string) => JSON.parse(readFileSync(file, "utf8"));
 const rail: Rail = read("public/zones/ny-rail.json");
-const art: Art = read("public/zones/ny-diagram.json");
-const catalog: Catalog = read("dist/zones/ny-index.json");
 const crosstown = [
   "Court Sq",
   "21 St",
@@ -38,7 +36,9 @@ const crosstown = [
 ];
 
 function sections(id: string) {
-  return rail.routes.find((r) => r.id === id)!.stopSequences.map((seq) => seq.map((i) => rail.stations[i].name));
+  return rail.routes
+    .find((r) => r.id === id)!
+    .stopSequences.map((seq) => seq.map((i) => rail.stations[i].name));
 }
 
 test("ordered sections cover every service, keep branches separate and retain loop returns", () => {
@@ -91,94 +91,105 @@ test("ordered sections cover every service, keep branches separate and retain lo
   ]);
 });
 
-test("no service leaves a bare tail beyond its last stop", () => {
-  for (const route of rail.routes) {
-    for (const mode of ["schematic", "geographic"] as const) {
-      const schematic = mode === "schematic";
-      const paths = schematic
-        ? art.segments.filter((s) => s.routes.includes(route.id)).map((s) => s.path)
-        : route.paths;
-      const ids = new Set(route.stopSequences.flat());
-      if (route.continuation && schematic) ids.add(route.continuation.boundary);
-      const stops = [...ids].map((i) => (schematic ? art.stations[i].xy : rail.stations[i].xy));
-      const tolerance = schematic ? 0.05 : 0.000001;
-      for (const path of paths) {
-        // A closed loop has no loose end. The first vertex on the JFK
-        // terminal circuit is a junction on the loop, outside any station.
-        if (path[0][0] === path.at(-1)![0] && path[0][1] === path.at(-1)![1]) continue;
-        for (const [x, y] of [path[0], path.at(-1)!]) {
-          if (stops.some(([u, v]) => Math.hypot(x - u, y - v) < tolerance)) continue;
-          if (route.continuation && !schematic) {
-            const [u, v] = rail.stations[route.continuation.boundary].xy;
-            if (Math.hypot(x - u, y - v) < 0.003) continue;
-          }
-          // A segment may end in the middle of another segment on its own line.
-          // Geographic feed shapes are complete traces between platforms.
-          const junction =
-            schematic &&
-            paths.some(
+for (const zone of ["ny", "dc"]) {
+  const art: Art = read(`public/zones/${zone}-diagram.json`);
+  const rail: Rail = read(`public/zones/${zone}-rail.json`);
+  const catalog: Catalog = read(`dist/zones/${zone}-index.json`);
+  test(zone + " no service leaves a bare tail beyond its last stop", () => {
+    for (const route of rail.routes) {
+      for (const mode of ["schematic", "geographic"] as const) {
+        const schematic = mode === "schematic";
+        const paths = schematic
+          ? art.segments.filter((s) => s.routes.includes(route.id)).map((s) => s.path)
+          : route.paths;
+        const ids = new Set(route.stopSequences.flat());
+        const exits = route.continuations ?? [];
+        if (schematic) for (const exit of exits) ids.add(exit.boundary);
+        const stops = [...ids].map((i) => (schematic ? art.stations[i].xy : rail.stations[i].xy));
+        const tolerance = schematic ? 0.05 : 0.000001;
+        for (const path of paths) {
+          // A closed loop has no loose end. The first vertex on the JFK
+          // terminal circuit is a junction on the loop, outside any station.
+          if (path[0][0] === path.at(-1)![0] && path[0][1] === path.at(-1)![1]) continue;
+          for (const [x, y] of [path[0], path.at(-1)!]) {
+            if (stops.some(([u, v]) => Math.hypot(x - u, y - v) < tolerance)) continue;
+            if (
+              !schematic &&
+              exits.some(({ boundary }) => {
+                const [u, v] = rail.stations[boundary].xy;
+                return Math.hypot(x - u, y - v) < 0.003;
+              })
+            )
+              continue;
+            // A through service can consist of several shared track segments.
+            const junction = paths.some(
               (other) =>
                 other !== path &&
                 other.slice(1).some(([u, v], i) => {
                   const [a, b] = other[i];
                   const dx = u - a,
                     dy = v - b;
-                  const fraction = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy)));
+                  const fraction = Math.max(
+                    0,
+                    Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy))
+                  );
                   return Math.hypot(a + fraction * dx - x, b + fraction * dy - y) < tolerance;
                 })
             );
-          expect(junction, `${mode} ${route.id} at ${x},${y}`).toBe(true);
+            expect(junction, `${mode} ${route.id} at ${x},${y}`).toBe(true);
+          }
         }
       }
     }
-  }
-});
-
-for (const mode of ["schematic", "geographic"] as const) {
-  test(`${mode} service markers touch their own painted paths and terminal names survive every zoom`, async ({
-    page
-  }) => {
-    const { levels, rail } = catalog[mode]!;
-    await page.setContent('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
-    const errors: string[] = [];
-    for (const route of rail.routes) {
-      const sprite = readFileSync(`dist/zones/ny-${mode}-line-${route.id}.svg`, "utf8");
-      const ends = [...terminalIds(route.stopSequences)];
-      const ids = [...new Set(route.stopSequences.flat())];
-      const issues = await page.evaluate(
-        ({ levels, ids, ends, sprite }) => {
-          const root = document.querySelector("svg")!;
-          const doc = new DOMParser().parseFromString(sprite, "image/svg+xml");
-          if (doc.querySelector("parsererror")) return ["Invalid SVG sprite"];
-          const issues: string[] = [];
-          for (const level of levels) {
-            const symbol = doc.getElementById("level-" + level);
-            if (!symbol) return ["Missing symbol for " + level];
-            root.replaceChildren(...symbol.childNodes);
-            const track = root.querySelector<SVGPathElement>('path[stroke-width="5"]')!;
-            const markers = [...root.querySelectorAll<SVGGElement>("g[data-st]")];
-            const labels = new Set(
-              [...root.querySelectorAll<SVGTextElement>("text[data-st]")].map((n) => Number(n.dataset.st))
-            );
-            for (const id of ends) if (!labels.has(id)) issues.push(`${level} missing terminal ${id}`);
-            if (level === levels.at(-1) && labels.size !== ids.length)
-              issues.push(`${level} expected ${ids.length} names, found ${labels.size}`);
-            if (level === levels.at(-1) && markers.length !== ids.length)
-              issues.push(`${level} expected ${ids.length} markers, found ${markers.length}`);
-            for (const marker of markers) {
-              const id = Number(marker.dataset.st);
-              const point = new DOMPoint().matrixTransform(marker.transform.baseVal.consolidate()!.matrix);
-              if (!ids.includes(id) || !track.isPointInStroke(point)) issues.push(`${level} detached marker ${id}`);
-            }
-          }
-          return issues;
-        },
-        { levels, ids, ends, sprite }
-      );
-      errors.push(...issues.map((issue) => route.id + " " + issue));
-    }
-    expect(errors).toEqual([]);
   });
+
+  for (const mode of ["schematic", "geographic"] as const) {
+    test(`${zone} ${mode} service markers touch their own painted paths and terminal names survive every zoom`, async ({
+      page
+    }) => {
+      const { levels, rail } = catalog[mode]!;
+      await page.setContent('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+      const errors: string[] = [];
+      for (const route of rail.routes) {
+        const sprite = readFileSync(`dist/zones/${zone}-${mode}-line-${route.id}.svg`, "utf8");
+        const ends = [...terminalIds(route.stopSequences)];
+        const ids = [...new Set(route.stopSequences.flat())];
+        const issues = await page.evaluate(
+          ({ levels, ids, ends, sprite }) => {
+            const root = document.querySelector("svg")!;
+            const doc = new DOMParser().parseFromString(sprite, "image/svg+xml");
+            if (doc.querySelector("parsererror")) return ["Invalid SVG sprite"];
+            const issues: string[] = [];
+            for (const level of levels) {
+              const symbol = doc.getElementById("level-" + level);
+              if (!symbol) return ["Missing symbol for " + level];
+              root.replaceChildren(...symbol.childNodes);
+              const track = root.querySelector<SVGPathElement>('path[stroke-width="5"]')!;
+              const markers = [...root.querySelectorAll<SVGGElement>("g[data-st]")];
+              const labels = new Set(
+                [...root.querySelectorAll<SVGTextElement>("text[data-st]")].map((n) => Number(n.dataset.st))
+              );
+              for (const id of ends) if (!labels.has(id)) issues.push(`${level} missing terminal ${id}`);
+              if (level === levels.at(-1) && labels.size !== ids.length)
+                issues.push(`${level} expected ${ids.length} names, found ${labels.size}`);
+              if (level === levels.at(-1) && markers.length !== ids.length)
+                issues.push(`${level} expected ${ids.length} markers, found ${markers.length}`);
+              for (const marker of markers) {
+                const id = Number(marker.dataset.st);
+                const point = new DOMPoint().matrixTransform(marker.transform.baseVal.consolidate()!.matrix);
+                if (!ids.includes(id) || !track.isPointInStroke(point))
+                  issues.push(`${level} detached marker ${id}`);
+              }
+            }
+            return issues;
+          },
+          { levels, ids, ends, sprite }
+        );
+        errors.push(...issues.map((issue) => route.id + " " + issue));
+      }
+      expect(errors).toEqual([]);
+    });
+  }
 }
 
 for (const width of [390, 1366]) {
@@ -209,7 +220,10 @@ for (const width of [390, 1366]) {
           if (
             [panel, modes].some(
               (rect) =>
-                box.left < rect.right && box.right > rect.left && box.top < rect.bottom && box.bottom > rect.top
+                box.left < rect.right &&
+                box.right > rect.left &&
+                box.top < rect.bottom &&
+                box.bottom > rect.top
             )
           )
             return "obstructed";

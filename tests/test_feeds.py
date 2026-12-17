@@ -15,9 +15,9 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import shapefile
-from shapely import Polygon, box
+from shapely import LineString, Polygon, box
 
-from scripts import alignment, fetch, stop_order
+from scripts import alignment, fetch, stop_order, washington
 
 
 def write_feed(raw, name, stations, runs):
@@ -76,20 +76,29 @@ class FeedTests(unittest.TestCase):
         )
 
     def test_county_water_cuts_holes_and_preserves_small_channels(self):
-        county = [(box(-74, 40, -73, 41), 0, "")]
+        county = [(box(-76, 40, -75, 41), 0, "")]
         write_shapes(self.raw, "county", county)
         write_shapes(self.raw, "counties", county)
         write_shapes(
             self.raw,
             "36061",
             [
-                (box(-73.9, 40.1, -73.8, 40.2), 95000, "H1010"),
-                (box(-73.6, 40.4, -73.5, 40.5), 30000, "H3010"),
-                (box(-73.3, 40.7, -73.2, 40.8), 10000, "H3010"),
+                (box(-75.9, 40.1, -75.8, 40.2), 95000, "H1010"),
+                (box(-75.6, 40.4, -75.5, 40.5), 30000, "H3010"),
+                (box(-75.3, 40.7, -75.2, 40.8), 10000, "H3010"),
             ],
         )
         with patch.object(fetch, "WATER", ["36061"]):
             module = runpy.run_path("scripts/coast.py")
+        with (
+            patch.object(fetch, "DC_WATER", ["36061"]),
+            patch.object(sys, "argv", ["coast.py", "--dc"]),
+        ):
+            runpy.run_path("scripts/coast.py")
+        self.assertEqual(
+            (self.out / "dc-coast.json").read_bytes(),
+            (self.out / "ny-coast.json").read_bytes(),
+        )
         [rings] = json.loads((self.out / "ny-coast.json").read_text())
         self.assertEqual(len(rings), 3)
         self.assertAlmostEqual(Polygon(rings[0], rings[1:]).area, 0.98)
@@ -102,6 +111,51 @@ class FeedTests(unittest.TestCase):
                 SimpleNamespace(shape=None)
             ]
             self.assertEqual(list(module["rows"]("empty")), [])
+
+    def test_shared_track_and_express_calls(self):
+        """Reverse the survey, skip a stop and keep the through train's arrow."""
+        root = self.raw.parents[1]
+        plan = root / "data/dc"
+        plan.mkdir()
+        (plan / "stations.csv").write_text(
+            "code,source,x,y,side,name\n"
+            "A,wmata:a,0,0,n,West\nB,wmata:b,10,0,s,Middle\n"
+            "C,wmata:c,20,0,n,East\nD,@-76.979:39,30,10,s,Terminal\n"
+        )
+        write_feed(
+            self.raw,
+            "wmata",
+            {
+                "a": ("West", -77, 39),
+                "b": ("Middle", -76.999, 39),
+                "c": ("East", -76.98, 39),
+            },
+            [(0, 2, "a b c", "c b a b a"), (1, 2, "a c", "a c")],
+        )
+        (plan / "corridors.json").write_text(
+            '{"west":["wmata:0","A B C"],"east":[[[-76.98,39],[-76.979,39]],"C 25,5 D"]}'
+        )
+        (plan / "services.json").write_text(
+            '{"routes":[{"id":"test-local","runs":["west east"]},'
+            '{"id":"test-fast","runs":["-west"],"calls":["C B"],"exits":[["A","B"]]}]}'
+        )
+        with patch.object(Path, "resolve", return_value=root / "scripts/washington.py"):
+            runpy.run_path("scripts/washington.py", run_name="__main__")
+        rail = json.loads((self.out / "dc-rail.json").read_text())
+        local, fast = rail["routes"]
+        self.assertEqual(local["stopSequences"], [[0, 1, 2, 3]])
+        self.assertEqual(fast["stopSequences"], [[2, 1]])
+        self.assertEqual(fast["continuations"], [{"boundary": 0, "stop": 1}])
+        self.assertEqual(rail["stations"][0]["routes"], ["test-local"])
+        self.assertEqual(local["paths"][0], fast["paths"][0])
+        self.assertEqual(local["paths"][0][0], [-77, 39])
+        self.assertEqual(local["paths"][1][-1], [-76.979, 39])
+        art = json.loads((self.out / "dc-diagram.json").read_text())
+        self.assertEqual(art["segments"][1]["path"][1], [25, 5])
+        with self.assertRaisesRegex(ValueError, "Disconnected"):
+            washington.sequence("a -a a a", {"a": ["A", "B"]})
+        with self.assertRaisesRegex(ValueError, "too far"):
+            washington.trace(LineString([(0, 0), (0, 1)]), [[1, 0]])
 
     def test_compile_seven_feeds_with_shared_hubs_and_an_express_boundary(self):
         branch = [
@@ -197,7 +251,7 @@ class FeedTests(unittest.TestCase):
         routes = {route["id"]: route for route in data["routes"]}
         names = [station["name"] for station in data["stations"]]
         acela = routes["amtrak-40751"]
-        self.assertEqual(names[acela["continuation"]["boundary"]], "Trenton")
+        self.assertEqual(names[acela["continuations"][0]["boundary"]], "Trenton")
         self.assertEqual(
             [names[i] for i in acela["stopSequences"][0]], ["Penn Station", "Metropark"]
         )

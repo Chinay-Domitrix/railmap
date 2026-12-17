@@ -1,0 +1,229 @@
+{
+  "date": "2026-12-17",
+  "networks": [
+    {
+      "id": "metro",
+      "name": "Metrorail",
+      "color": "#176797"
+    },
+    {
+      "id": "marc",
+      "name": "MARC",
+      "color": "#992e72"
+    },
+    {
+      "id": "vre",
+      "name": "Virginia Railway Express",
+      "color": "#077e8b"
+    },
+    {
+      "id": "amtrak",
+      "name": "Amtrak",
+      "color": "#192f55"
+    },
+    {
+      "id": "baltimore",
+      "name": "Metro SubwayLink",
+      "color": "#009447"
+    },
+    {
+      "id": "light",
+      "name": "Light RailLink",
+      "color": "#007fa6"
+    },
+    {
+      "id": "air",
+      "name": "Dulles AeroTrain",
+      "color": "#85532a"
+    }
+  ],
+  "routes": [
+    {
+      "id": "metro-red",
+      "name": "Red Line",
+      "color": "#d92745",
+      "runs": ["red"]
+    },
+    {
+      "id": "metro-blue",
+      "name": "Blue Line",
+      "color": "#0076c0",
+      "runs": ["springfield airport cemetery mall largo"]
+    },
+    {
+      "id": "metro-orange",
+      "name": "Orange Line",
+      "color": "#ed8019",
+      "runs": ["orange arlington mall carrollton"]
+    },
+    {
+      "id": "metro-green",
+      "name": "Green Line",
+      "color": "#00964a",
+      "runs": ["green district"]
+    },
+    {
+      "id": "metro-yellow",
+      "name": "Yellow Line",
+      "color": "#ecb900",
+      "runs": ["huntington airport bridge district"],
+      "note": "Some trains turn back at Mt Vernon Sq."
+    },
+    {
+      "id": "metro-silver",
+      "name": "Silver Line",
+      "color": "#828891",
+      "runs": ["silver arlington mall largo", "carrollton"]
+    },
+    {
+      "id": "marc-penn",
+      "name": "Penn Line",
+      "color": "#a52d6e",
+      "runs": ["penn"]
+    },
+    {
+      "id": "marc-camden",
+      "name": "Camden Line",
+      "color": "#7a46a0",
+      "runs": ["camden camdenNorth"]
+    },
+    {
+      "id": "marc-brunswick",
+      "name": "Brunswick Line",
+      "color": "#9e4834",
+      "runs": ["brunswick montgomery potomac westVirginia", "frederick"]
+    },
+    {
+      "id": "marc-through",
+      "name": "Brunswick–Camden",
+      "color": "#bf6177",
+      "runs": ["-potomac -montgomery through camdenNorth"],
+      "calls": ["BRU POR BAR GER MGR GAI A14 KEN B08 E09 LAU CAM"],
+      "note": "One weekday round trip bypasses Union Station."
+    },
+    {
+      "id": "vre-fredericksburg",
+      "name": "Fredericksburg Line",
+      "color": "#db374c",
+      "runs": ["longBridge springfieldRail fredericksburg stafford"]
+    },
+    {
+      "id": "vre-manassas",
+      "name": "Manassas Line",
+      "color": "#167994",
+      "runs": ["longBridge manassas broadRun"]
+    },
+    {
+      "id": "amtrak-88",
+      "name": "Northeast Regional",
+      "runs": ["-penn longBridge springfieldRail fredericksburg stafford", "manassas culpeper"],
+      "calls": ["ABE BAL BWI NCR WAS ALX WDB QAN FBG", "ALX BCV MSS CLP"],
+      "exits": [
+        ["PRV", "ABE"],
+        ["SPV", "FBG"]
+      ]
+    },
+    {
+      "id": "amtrak-40751",
+      "name": "Acela",
+      "runs": ["penn"],
+      "calls": ["WAS BWI BAL"],
+      "exits": [["PRV", "BAL"]]
+    },
+    {
+      "id": "amtrak-90",
+      "name": "Vermonter",
+      "runs": ["penn"],
+      "calls": ["WAS NCR BWI BAL"],
+      "exits": [["PRV", "BAL"]]
+    },
+    {
+      "id": "amtrak-36923",
+      "name": "Crescent",
+      "runs": ["-penn longBridge manassas culpeper"],
+      "calls": ["BAL BWI WAS ALX MSS CLP"],
+      "exits": [["PRV", "BAL"]]
+    },
+    {
+      "id": "amtrak-58",
+      "name": "Cardinal",
+      "runs": ["-penn longBridge manassas culpeper"],
+      "calls": ["BAL WAS ALX MSS CLP"],
+      "exits": [["PRV", "BAL"]]
+    },
+    {
+      "id": "amtrak-42994",
+      "name": "Floridian",
+      "runs": [
+        "-westVirginia -potomac -montgomery -brunswick longBridge springfieldRail fredericksburg stafford"
+      ],
+      "calls": ["MRB HFY A14 WAS ALX"],
+      "exits": [["SPV", "ALX"]]
+    },
+    {
+      "id": "amtrak-42947",
+      "name": "Silver Meteor",
+      "runs": ["-penn longBridge springfieldRail fredericksburg stafford"],
+      "calls": ["BAL WAS ALX FBG"],
+      "exits": [
+        ["PRV", "BAL"],
+        ["SPV", "FBG"]
+      ]
+    },
+    {
+      "id": "amtrak-85",
+      "name": "Carolinian",
+      "runs": ["-penn longBridge springfieldRail fredericksburg stafford"],
+      "calls": ["BAL BWI WAS ALX QAN FBG"],
+      "exits": [
+        ["PRV", "BAL"],
+        ["SPV", "FBG"]
+      ]
+    },
+    {
+      "id": "amtrak-69",
+      "name": "Palmetto",
+      "runs": ["-penn longBridge springfieldRail fredericksburg stafford"],
+      "calls": ["BAL BWI NCR WAS ALX"],
+      "exits": [
+        ["PRV", "BAL"],
+        ["SPV", "ALX"]
+      ]
+    },
+    {
+      "id": "amtrak-77",
+      "name": "Auto Train",
+      "runs": ["autoTrain stafford"],
+      "calls": ["AUT"],
+      "note": "Nonstop to Sanford, Florida. Vehicles required.",
+      "exits": [["SPV", "AUT"]]
+    },
+    {
+      "id": "baltimore-metro",
+      "name": "Baltimore Metro SubwayLink",
+      "runs": ["baltimoreMetro"]
+    },
+    {
+      "id": "light-bwi",
+      "name": "BWI Airport–Hunt Valley",
+      "runs": ["bwi south howardStreet north"]
+    },
+    {
+      "id": "light-cromwell",
+      "name": "Glen Burnie–Hunt Valley",
+      "runs": ["glenBurnie south howardStreet north"]
+    },
+    {
+      "id": "light-penn",
+      "name": "Penn Station–Camden Shuttle",
+      "runs": ["-pennShuttle -howardStreet"]
+    },
+    {
+      "id": "air-iad",
+      "name": "Dulles AeroTrain",
+      "runs": ["aeroTrain"],
+      "approximate": true,
+      "note": "Beyond security. Change at the main terminal for B Gates. Walk from E Gates to C Gates."
+    }
+  ]
+}

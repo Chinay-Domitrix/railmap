@@ -40,6 +40,8 @@ export type Zone = {
   diagram?: string;
   paper?: string;
   /** Optional geographic enlargement for the poster, in longitude and latitude. */
+  /** Native pixels per longitude degree on the regional panel of a geographic export. */
+  posterScale?: number;
   detail?: { name: string; center: XY; scale: number; width: number; height: number };
 };
 
@@ -60,7 +62,7 @@ export type Route = {
   /** Ordered station IDs per trunk or branch. Junctions can occur in two sections. */
   stopSequences: number[][];
   /** A train passes this zone boundary without calling at the boundary station. */
-  continuation?: { boundary: number; stop: number };
+  continuations?: { boundary: number; stop: number }[];
   /** Pixel overhang of the focused labels beyond route bounds at each sheet level. */
   margins?: Record<number, Insets>;
   approximate?: boolean;

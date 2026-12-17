@@ -243,28 +243,38 @@ test("the map style switch fits between the logo and zone and follows tablet rot
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
 });
 
-for (const view of ["schematic", "geographic"] as const) {
-  test(view + " full-network downloads use the prebuilt files at the advertised size", async ({ page }) => {
-    const catalog: Catalog = JSON.parse(await readFile("dist/zones/ny-index.json", "utf8"));
-    if (view === "geographic") await page.locator("#geographic").click();
-    await expect(page.locator(`#map svg[data-sheet^="ny-${view}"]`)).toBeVisible();
-    const requests: string[] = [];
-    page.on("request", (req) => requests.push(req.url()));
-    for (const ext of ["svg", "png", "jpeg", "jxl"]) {
-      await page.locator("#export").click();
-      await expect(page.getByText(catalog[view]!.posterSize.join(" × ") + " px")).toBeVisible();
-      await page.getByRole("radio", { name: ext.toUpperCase() }).click();
-      const download = page.waitForEvent("download");
-      await page.getByRole("button", { name: "Download " + ext.toUpperCase() }).click();
-      const file = await download;
-      expect(file.suggestedFilename()).toBe(`railmap-ny-${view}.${ext}`);
-      expect(await file.failure()).toBeNull();
-      const bytes = await readFile(await file.path());
-      const built = await readFile(`dist/downloads/railmap-ny-${view}.${ext}`);
-      expect(bytes.equals(built)).toBe(true);
-    }
-    expect(requests.some((url) => url.endsWith(".wasm") || url.includes("jxl.worker-"))).toBe(false);
-  });
+for (const zone of ["ny", "dc"]) {
+  for (const view of ["schematic", "geographic"] as const) {
+    test(
+      zone + " " + view + " full-network downloads use the prebuilt files at the advertised size",
+      async ({ page }) => {
+        const catalog: Catalog = JSON.parse(await readFile("dist/zones/" + zone + "-index.json", "utf8"));
+        if (zone === "dc") {
+          await page.locator("#zone").click();
+          await page.getByRole("menuitem", { name: "Washington, DC" }).click();
+          await expect(page.locator('#map svg[data-sheet^="dc-schematic-"]')).toBeVisible();
+        }
+        if (view === "geographic") await page.locator("#geographic").click();
+        await expect(page.locator(`#map svg[data-sheet^="${zone}-${view}"]`)).toBeVisible();
+        const requests: string[] = [];
+        page.on("request", (req) => requests.push(req.url()));
+        for (const ext of ["svg", "png", "jpeg", "jxl"]) {
+          await page.locator("#export").click();
+          await expect(page.getByText(catalog[view]!.posterSize.join(" × ") + " px")).toBeVisible();
+          await page.getByRole("radio", { name: ext.toUpperCase() }).click();
+          const download = page.waitForEvent("download");
+          await page.getByRole("button", { name: "Download " + ext.toUpperCase() }).click();
+          const file = await download;
+          expect(file.suggestedFilename()).toBe(`railmap-${zone}-${view}.${ext}`);
+          expect(await file.failure()).toBeNull();
+          const bytes = await readFile(await file.path());
+          const built = await readFile(`dist/downloads/railmap-${zone}-${view}.${ext}`);
+          expect(bytes.equals(built)).toBe(true);
+        }
+        expect(requests.some((url) => url.endsWith(".wasm") || url.includes("jxl.worker-"))).toBe(false);
+      }
+    );
+  }
 }
 
 test("geographic mode retains selection", async ({ page }) => {

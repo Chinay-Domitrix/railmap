@@ -51,7 +51,7 @@ class Route(TypedDict):
     color: NotRequired[str]
     note: NotRequired[str]
     approximate: NotRequired[bool]
-    continuation: NotRequired[dict[str, int]]
+    continuations: NotRequired[list[dict[str, int]]]
 
 
 # Prefix each route ID with its feed key to prevent collisions across feeds.
@@ -442,10 +442,12 @@ def sections(uid: str) -> list[list[int]]:
 
 # The Acela alignment runs to the edge of the zone without a Trenton
 # stop. Keep the through track and distinguish it from a dangling stub.
-routes["amtrak-40751"]["continuation"] = {
-    "boundary": names.index("Trenton"),
-    "stop": names.index("Metropark"),
-}
+routes["amtrak-40751"]["continuations"] = [
+    {
+        "boundary": names.index("Trenton"),
+        "stop": names.index("Metropark"),
+    }
+]
 routes["amtrak-40751"]["note"] = (
     "Acela continues south beyond the map. It passes through Trenton without stopping."
 )

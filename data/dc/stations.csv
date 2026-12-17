@@ -1,0 +1,201 @@
+code,source,x,y,side,name
+MC,wmata:STN_A01_C01,770,450,n,Metro Center
+A02,wmata:STN_A02,692,402,n,Farragut North
+A03,wmata:STN_A03,654,364,n,Dupont Circle
+A04,wmata:STN_A04,619,329,n,Woodley Park-Zoo/Adams Morgan
+A05,wmata:STN_A05,594,304,n,Cleveland Park
+A06,wmata:STN_A06,570,280,n,Van Ness-UDC
+A07,wmata:STN_A07,546,256,n,Tenleytown-AU
+A08,wmata:STN_A08,521,231,n,Friendship Heights
+A09,wmata:STN_A09,497,207,n,Bethesda
+A10,wmata:STN_A10,479,189,e,Medical Center
+A11,wmata:STN_A11,461,171,e,Grosvenor-Strathmore
+A12,wmata:STN_A12,442,152,e,North Bethesda
+A13,wmata:STN_A13,422,132,e,Twinbrook
+A14,wmata:STN_A14,400,110,n,Rockville
+A15,wmata:STN_A15,365,75,w,Shady Grove
+GP,wmata:STN_B01_F01,850,450,ne,Gallery Place-Chinatown
+B02,wmata:STN_B02,917,450,s,Judiciary Square
+WAS,wmata:STN_B03,990,450,e,Washington Union Station
+B35,wmata:STN_B35,990,394,w,NoMa-Gallaudet U
+B04,wmata:STN_B04,990,350,w,Rhode Island Ave-Brentwood
+B05,wmata:STN_B05,990,306,w,Brookland-CUA
+FT,wmata:STN_B06_E06,990,250,se,Fort Totten
+B07,wmata:STN_B07,990,209,e,Takoma
+B08,wmata:STN_B08,990,163,ne,Silver Spring
+B09,wmata:STN_B09,990,122,e,Forest Glen
+B10,wmata:STN_B10,990,83,e,Wheaton
+B11,wmata:STN_B11,990,44,e,Glenmont
+C02,wmata:STN_C02,706,450,s,McPherson Square
+C03,wmata:STN_C03,659,450,s,Farragut West
+C04,wmata:STN_C04,608,450,s,Foggy Bottom-GWU
+C05,wmata:STN_C05,525,450,n,Rosslyn
+C06,wmata:STN_C06,525,548,w,Arlington Cemetery
+C07,wmata:STN_C07,615,675,w,Pentagon
+C08,wmata:STN_C08,615,715,w,Pentagon City
+C09,wmata:STN_C09,615,752,w,Crystal City
+C10,wmata:STN_C10,615,786,w,Ronald Reagan Washington National Airport
+C11,wmata:STN_C11,615,820,w,Potomac Yard-VT
+C12,wmata:STN_C12,615,853,w,Braddock Road
+ALX,wmata:STN_C13,615,886,e,King St-Old Town / Alexandria
+C14,wmata:STN_C14,615,939,e,Eisenhower Avenue
+C15,wmata:STN_C15,615,987,e,Huntington
+D01,wmata:STN_D01,770,491,w,Federal Triangle
+D02,wmata:STN_D02,770,534,w,Smithsonian
+LE,wmata:STN_D03_F03,850,570,ne,L’Enfant Plaza
+D04,wmata:STN_D04,913,570,n,Federal Center SW
+D05,wmata:STN_D05,969,570,n,Capitol South
+D06,wmata:STN_D06,1014,570,n,Eastern Market
+D07,wmata:STN_D07,1056,570,n,Potomac Avenue
+D08,wmata:STN_D08,1102,570,n,Stadium-Armory
+D09,wmata:STN_D09,1180,520,e,Minnesota Avenue
+D10,wmata:STN_D10,1220,480,e,Deanwood
+D11,wmata:STN_D11,1260,440,e,Cheverly
+D12,wmata:STN_D12,1300,400,e,Landover
+NCR,wmata:STN_D13,1340,360,e,New Carrollton
+E01,wmata:STN_E01,850,402,w,Mt Vernon Sq
+E02,wmata:STN_E02,850,365,w,Shaw-Howard U
+E03,wmata:STN_E03,850,332,w,U Street
+E04,wmata:STN_E04,850,299,w,Columbia Heights
+E05,wmata:STN_E05,923,250,n,Georgia Ave-Petworth
+E07,wmata:STN_E07,1050,250,s,West Hyattsville
+E08,wmata:STN_E08,1103,250,s,Hyattsville Crossing
+E09,wmata:STN_E09,1159,224,n,College Park-U of Md
+E10,wmata:STN_E10,1197,186,n,Greenbelt
+F02,wmata:STN_F02,850,510,e,Archives-Navy Memorial
+F04,wmata:STN_F04,850,639,w,Waterfront
+F05,wmata:STN_F05,956,660,n,Navy Yard-Ballpark
+F06,wmata:STN_F06,1030,707,e,Anacostia
+F07,wmata:STN_F07,1069,746,e,Congress Heights
+F08,wmata:STN_F08,1108,785,e,Southern Avenue
+F09,wmata:STN_F09,1147,824,e,Naylor Road
+F10,wmata:STN_F10,1186,863,e,Suitland
+F11,wmata:STN_F11,1225,902,e,Branch Avenue
+G01,wmata:STN_G01,1204,570,s,Benning Road
+G02,wmata:STN_G02,1270,570,n,Capitol Heights
+G03,wmata:STN_G03,1336,570,s,Addison Road-Seat Pleasant
+G04,wmata:STN_G04,1402,570,n,Morgan Boulevard
+G05,wmata:STN_G05,1468,570,e,Downtown Largo
+J02,wmata:STN_J02,553,929,s,Van Dorn Street
+J03,wmata:STN_J03,488,929,s,Franconia-Springfield
+K01,wmata:STN_K01,493,450,s,Court House
+K02,wmata:STN_K02,461,450,n,Clarendon
+K03,wmata:STN_K03,429,450,s,Virginia Sq-GMU
+K04,wmata:STN_K04,397,450,n,Ballston-MU
+K05,wmata:STN_K05,353,450,s,East Falls Church
+K06,wmata:STN_K06,281,450,s,West Falls Church
+K07,wmata:STN_K07,206,450,n,Dunn Loring-Merrifield
+K08,wmata:STN_K08,131,450,w,Vienna-Fairfax-GMU
+N01,wmata:STN_N01,317,414,e,McLean
+N02,wmata:STN_N02,293,390,e,Tysons
+N03,wmata:STN_N03,269,366,e,Greensboro
+N04,wmata:STN_N04,245,342,e,Spring Hill
+N06,wmata:STN_N06,218,315,e,Wiehle-Reston East
+N07,wmata:STN_N07,185,300,s,Reston Town Center
+N08,wmata:STN_N08,150,300,n,Herndon
+N09,wmata:STN_N09,115,300,s,Innovation Center
+IAD,wmata:STN_N10,80,300,w,Washington Dulles International Airport
+N11,wmata:STN_N11,50,270,e,Loudoun Gateway
+N12,wmata:STN_N12,50,232,e,Ashburn
+MRB,marc:11940,42,37,e,Martinsburg
+DUF,marc:11941,81,76,e,Duffields
+HFY,marc:11942,115,110,s,Harpers Ferry
+BRU,marc:11943,168,110,s,Brunswick
+FRE,marc:11944,236,25,e,Frederick
+MON,marc:11945,236,58,e,Monocacy
+POR,marc:11946,236,110,s,Point of Rocks
+DIC,marc:11947,275,110,s,Dickerson
+BAR,marc:11948,296,110,n,Barnesville
+BOY,marc:11949,317,110,s,Boyds
+GER,marc:11950,338,110,n,Germantown
+MGR,marc:11951,355,110,s,Metropolitan Grove
+GAI,marc:11952,371,110,n,Gaithersburg
+WAG,marc:11953,386,110,s,Washington Grove
+GPK,marc:11955,630,163,s,Garrett Park
+KEN,marc:11956,785,163,n,Kensington
+PRV,marc:11976,1746,59,w,Perryville
+ABE,marc:11977,1709,96,w,Aberdeen
+EDG,marc:11978,1676,129,w,Edgewood
+MSA,marc:11979,1643,162,w,Martin State Airport
+BAL,marc:11980,1560,199,e,Baltimore Penn Station
+WBL,marc:11981,1460,236,w,West Baltimore
+HAE,marc:11982,1445,284,w,Halethorpe
+BWI,marc:11984,1445,333,w,BWI Rail Station
+OTN,marc:11985,1420,360,s,Odenton
+BWE,marc:11986,1396,360,n,Bowie State
+SEB,marc:11987,1371,360,s,Seabrook
+CAM,marc:12006,1504,288,e,Camden Station
+DEN,marc:12007,1411,266,n,St. Denis
+DOR,marc:12008,1384,239,e,Dorsey
+JES,marc:12009,1360,215,e,Jessup
+SAV,marc:12010,1331,186,e,Savage
+RAC,marc:12011,1304,186,n,Laurel Racetrack
+LAU,marc:12012,1277,186,s,Laurel
+MUI,marc:12013,1247,186,n,Muirkirk
+RIV,marc:12016,1159,305,e,Riverdale
+CRY,vre:00000000000000000000000000000003,680,752,e,Crystal City VRE
+LOR,vre:00000000000000000000000000000006,465,964,e,Lorton
+WDB,vre:00000000000000000000000000000007,441,988,e,Woodbridge
+RIP,vre:00000000000000000000000000000008,417,1012,e,Rippon
+QAN,vre:00000000000000000000000000000009,393,1036,e,Quantico
+BRO,vre:0000000000000000000000000000000A,365,1064,e,Brooke
+LEE,vre:0000000000000000000000000000000B,319,1064,n,Leeland Road
+FBG,vre:0000000000000000000000000000000C,258,1064,s,Fredericksburg
+SPV,vre:dc8e2e569500000066c00b02130a0000,188,1064,w,Spotsylvania
+BAC,vre:0000000000000000000000000000000D,433,886,n,Backlick Road
+ROL,vre:0000000000000000000000000000000E,367,886,s,Rolling Road
+BCV,vre:0000000000000000000000000000000F,302,886,n,Burke Centre
+MNP,vre:00000000000000000000000000000010,236,886,s,Manassas Park
+MSS,vre:00000000000000000000000000000011,170,886,n,Manassas
+BRD,vre:00000000000000000000000000000012,74,886,n,Broad Run
+CLP,amtrak:CLP,67,989,e,Culpeper
+AUT,amtrak:LOR,410,944,n,Lorton Auto Train
+L01,light:s7001,1604,439,e,Glen Burnie (Cromwell)
+L02,light:s7002,1572,407,e,Ferndale
+L03,light:s7003,1504,451,s,BWI Airport
+L04,light:s7004,1504,421,w,BWI Business District
+L05,light:s7005,1504,388,e,Linthicum
+L06,light:s7006,1504,373,e,North Linthicum
+L07,light:s7007,1504,358,e,Nursery Road
+L08,light:s7008,1504,345,e,Baltimore Highlands
+L09,light:s7009,1504,332,e,Patapsco
+L10,light:s7010,1504,321,e,Cherry Hill
+L11,light:s7011,1504,310,e,Westport
+L12,light:s7012,1504,299,e,Hamburg Street
+L14,light:s7014,1504,276,e,Convention Center
+L15,light:s7015,1504,264,e,Baltimore Arena
+L16,light:s7016,1504,252,w,Lexington Market
+L17,light:s7017,1504,240,e,Mt Vernon
+L18,light:s7018,1504,228,e,Cultural Center
+L19,light:s7019,1504,216,e,Mt Royal-MICA
+L21,light:s7021,1504,182,e,North Avenue
+L22,light:s7022,1504,169,e,Woodberry
+L23,light:s7023,1504,156,e,Cold Spring Lane
+L24,light:s7024,1504,143,e,Mt Washington
+L25,light:s7025,1504,130,e,Falls Road
+L26,light:s7026,1504,117,e,Lutherville
+L27,light:s7027,1504,104,e,Timonium
+L28,light:s7028,1504,91,e,Fairgrounds
+L29,light:s7029,1504,78,e,Warren Road
+L30,light:s7030,1504,65,e,Gilroy Road
+L31,light:s7031,1504,52,e,McCormick Road
+L32,light:s7032,1504,39,e,Pepper Road
+L33,light:s7033,1504,26,e,Hunt Valley
+M01,balt:s0001,1271,32,w,Owings Mills
+M02,balt:s0002,1292,53,n,Old Court
+M03,balt:s0003,1313,74,n,Milford Mill
+M04,balt:s0004,1334,95,n,Reisterstown Plaza
+M05,balt:s0005,1355,116,n,Rogers Avenue
+M06,balt:s0006,1376,137,n,West Cold Spring
+M07,balt:s0007,1397,158,n,Mondawmin
+M08,balt:s0008,1418,179,n,Penn North
+M09,balt:s0009,1439,200,n,Upton
+M10,balt:s0010,1467,228,w,State Center
+M11,balt:s0011,1491,252,w,Lexington Market Metro
+M12,balt:s0012,1540,252,n,Charles Center
+M13,balt:s0013,1590,252,s,Shot Tower
+M14,balt:s0014,1640,252,e,Johns Hopkins Hospital
+IAT,@-77.4467:38.9526,80,356,s,Dulles Main Terminal
+IAB,@-77.4501:38.9474,38,356,w,Concourse B
+IAA,@-77.4431:38.9478,125,356,n,Concourse A
+IAE,@-77.4428:38.9427,155,407,e,Concourse E

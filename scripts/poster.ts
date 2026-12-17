@@ -47,7 +47,7 @@ function locator(region: Camera, detail: Camera) {
 export function poster(atlas: Atlas, center: XY, span: XY, font: string) {
   const { zone, schematic } = atlas.data;
   const detail = schematic ? undefined : zone.detail;
-  const scale = schematic ? 7800 : 2600;
+  const scale = schematic ? 7800 : (zone.posterScale ?? 2600);
   const width = Math.ceil(span[0] * scale + 190);
   const height = Math.max(Math.ceil(span[1] * scale + 140), detail?.height ?? 0);
   const city = detail && { ...detail, center: project(detail.center) };

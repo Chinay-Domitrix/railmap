@@ -67,7 +67,7 @@ export function terminalIds(sequences: number[][]) {
 
 /**
  * Compile one route at one native scale. Route paths supply geometry,
- * stopSequences supplies marker membership, and continuation marks a through
+ * stopSequences supplies marker membership, and each continuation marks a through
  * train leaving the zone. A terminal always gets first claim on space.
  *
  * Return the SVG fragment for the service sprite and four pixel distances
@@ -79,9 +79,9 @@ export function drawService(data: ZoneData, route: Route, camera: Camera, measur
   const tracks = new Occupied();
   const terminals = terminalIds(route.stopSequences);
   let arrow = "";
-  if (route.continuation) {
-    terminals.delete(route.continuation.stop);
-    const boundary = data.rail.stations[route.continuation.boundary].xy;
+  for (const exit of route.continuations ?? []) {
+    terminals.delete(exit.stop);
+    const boundary = data.rail.stations[exit.boundary].xy;
     // Find the outward tangent even when the feed stored the path in reverse.
     // Pair each endpoint with its nearest interior vertex. Whichever end
     // is closest to the declared boundary supplies the outgoing tangent.
@@ -92,7 +92,7 @@ export function drawService(data: ZoneData, route: Route, camera: Camera, measur
     const [end, prev] = ends.sort(([a], [b]) => distance(a, boundary) - distance(b, boundary))[0];
     const [x, y] = screen(camera, end);
     const angle = (Math.atan2(end[1] - prev[1], end[0] - prev[0]) * 180) / Math.PI;
-    arrow = `<path d="M-7 -7L0 0L-7 7" stroke="${color}" stroke-width="5" transform="translate(${x} ${y}) rotate(${angle})"/>`;
+    arrow += `<path d="M-7 -7L0 0L-7 7" stroke="${color}" stroke-width="5" transform="translate(${x} ${y}) rotate(${angle})"/>`;
   }
   // A junction appears in more than one branch list. Draw it once.
   const ids = [...new Set(route.stopSequences.flat())];

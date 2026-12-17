@@ -645,7 +645,7 @@ function Details({ ctrl, panel: p }: Props & { panel: Panel }) {
     // only the headline count. The list needs each visit in travel order.
     const count = new Set(r.stopSequences.flat()).size;
     title = r.name;
-    subtitle = network.name + " · " + count + " stations";
+    subtitle = network.name + " · " + count + (count === 1 ? " station" : " stations");
     back = p.prev === undefined ? () => ctrl.showNetwork(r.network) : () => ctrl.station(p.prev!);
     content = (
       <>

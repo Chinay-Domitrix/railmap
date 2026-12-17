@@ -59,10 +59,55 @@ WATER = [
     "09140",
     "09130",
 ]
-for code in WATER:
-    SOURCES[code] = (
-        f"https://www2.census.gov/geo/tiger/TIGER2025/AREAWATER/tl_2025_{code}_areawater.zip"
-    )
+DC_WATER = [
+    "11001",
+    "24003",
+    "24005",
+    "24009",
+    "24013",
+    "24015",
+    "24017",
+    "24021",
+    "24025",
+    "24027",
+    "24029",
+    "24031",
+    "24033",
+    "24035",
+    "24041",
+    "24043",
+    "24510",
+    "51013",
+    "51043",
+    "51059",
+    "51061",
+    "51099",
+    "51107",
+    "51153",
+    "51177",
+    "51179",
+    "51510",
+    "51600",
+    "51610",
+    "51630",
+    "51683",
+    "51685",
+    "54003",
+    "54037",
+]
+DC_SOURCES = {
+    **{key: SOURCES[key] for key in ("county", "counties", "amtrak")},
+    "wmata": "https://storage.googleapis.com/storage/v1/b/mdb-latest/o/us-district-of-columbia-washington-wmata-gtfs-1847.zip?alt=media",
+    "vre": "https://gtfs.vre.org/containercdngtfsupload/google_transit.zip",
+    "marc": "https://feeds.mta.maryland.gov/gtfs/marc",
+    "light": "https://feeds.mta.maryland.gov/gtfs/light-rail",
+    "balt": "https://feeds.mta.maryland.gov/gtfs/metro",
+}
+for sources, counties in [(SOURCES, WATER), (DC_SOURCES, DC_WATER)]:
+    for code in counties:
+        sources[code] = (
+            f"https://www2.census.gov/geo/tiger/TIGER2025/AREAWATER/tl_2025_{code}_areawater.zip"
+        )
 
 
 def fetch(item):
@@ -89,4 +134,5 @@ def fetch(item):
 if __name__ == "__main__":
     RAW.mkdir(exist_ok=True, parents=True)
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(fetch, SOURCES.items()))
+        archives = DC_SOURCES if "--dc" in sys.argv else SOURCES
+        list(pool.map(fetch, archives.items()))
