@@ -4,6 +4,10 @@ Railmap uses the [standalone encoder from libjxl v0.13.0](https://github.com/lib
 The [TypeScript binding](../../src/jxl.ts) passes raw 8-bit RGBA pixels to the same WebAssembly module
 in Node and in a browser worker. The module contains no image decoder.
 
+The WebAssembly heap grows on demand up to 2 GiB. A full network map needs about 512 MiB for the
+input pixels alone, plus space for the encoder and its output. Only the build processes these large
+maps. The browser loads the encoder for current-view JPEG XL downloads.
+
 ## Verify the binary
 
 The normal site build checks [encoder.wasm](encoder.wasm) against [encoder.sha256](encoder.sha256).

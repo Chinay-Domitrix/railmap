@@ -32,7 +32,7 @@ fetch_archive "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sd
   cd "$work/libjxl"
   "$work/sdk/bin/clang++" -std=c++17 -O3 -DNDEBUG -DFJXL_STANDALONE=1 \
     -fno-exceptions -fno-rtti -flto -I. -mexec-model=reactor \
-    -Wl,--strip-all,--export=JxlFastLosslessEncode,--export=malloc,--export=free,-z,stack-size=1048576,--max-memory=536870912 \
+    -Wl,--strip-all,--export=JxlFastLosslessEncode,--export=malloc,--export=free,-z,stack-size=1048576,--max-memory=2147483648 \
     lib/jxl/enc_fast_lossless.cc -o "$work/encoder.wasm"
 )
 

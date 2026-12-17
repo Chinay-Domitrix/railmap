@@ -8,6 +8,13 @@
     "coast": "ny-coast.json",
     "annotations": "ny-labels.json",
     "center": [-74.045, 40.77],
+    "detail": {
+      "name": "New York City and vicinity",
+      "center": [-73.996, 40.737],
+      "scale": 19700,
+      "width": 7640,
+      "height": 7840
+    },
     "width": 1.32,
     "mobileCenter": [-73.976, 40.737],
     "boundary": [

@@ -39,6 +39,8 @@ export type Zone = {
   sourceNotes: string;
   diagram?: string;
   paper?: string;
+  /** Optional geographic enlargement for the poster, in longitude and latitude. */
+  detail?: { name: string; center: XY; scale: number; width: number; height: number };
 };
 
 /** An operator or layer controlled by one visibility toggle. Several services can share it. */
@@ -115,7 +117,14 @@ export type ZoneData = {
 };
 
 /** Center in projection units, scale in CSS pixels per unit, and viewport size in CSS pixels. */
-export type Camera = { center: XY; scale: number; width: number; height: number };
+export type Camera = {
+  center: XY;
+  scale: number;
+  width: number;
+  height: number;
+  /** The print compiler assigns each station to exactly one panel. Interactive sheets omit this. */
+  printStation?: (point: XY) => boolean;
+};
 const rad = Math.PI / 180;
 
 /** Convert longitude and latitude in degrees to Mercator units with positive Y pointing south. */

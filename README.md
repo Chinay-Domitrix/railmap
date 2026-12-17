@@ -14,7 +14,9 @@ light rail, commuter rail, intercity, and airport services connect.
 - Search for a station to find connections or select a line to see its stops and branches.
 - Select a shared stretch of track to see which services use it.
 - Filter by network and copy the URL to share your view, including the selected station or line.
-- Download the full network or just the area on screen as SVG, PNG, lossless JPEG XL, or lossy JPEG.
+- Download an SVG, PNG, lossless JPEG XL, or lossy JPEG. **Full network** includes every service and
+  station label. The geographic map pairs a regional overview with an enlarged city map.
+  **Current view** keeps the zoom, visible networks, and selection on screen.
 
 Railmap shows scheduled service as of the [latest data snapshot](docs/maintenance.md#new-york-data-sources-and-coverage).
 Check with the operator for live departures and service changes.

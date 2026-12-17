@@ -6,6 +6,7 @@
 import { chromium } from "@playwright/test";
 import { readFile, writeFile, readdir, mkdir, copyFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { inflateSync } from "node:zlib";
 import { encodeJxl } from "../src/jxl.ts";
 
 const folder = "dist/downloads/";
@@ -45,15 +46,25 @@ try {
       const canvas = document.createElement("canvas");
       const width = (canvas.width = img.width),
         height = (canvas.height = img.height);
-      const ctx = canvas.getContext("2d", { alpha: false });
+      const ctx = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
       ctx.drawImage(img, 0, 0);
-      const pixels = ctx.getImageData(0, 0, width, height);
+      // A full poster exceeds the maximum JS string length in base64.
+      // Compress scanline blocks as we read them to bound the transfer
+      // and avoid a second full-size canvas allocation in Chromium.
+      const stream = new CompressionStream("deflate");
+      const writer = stream.writable.getWriter();
+      const compressed = new Response(stream.readable).bytes();
+      for (let y = 0; y < height; y += 128) {
+        const block = ctx.getImageData(0, y, width, Math.min(128, height - y));
+        await writer.write(block.data);
+      }
+      await writer.close();
       return {
         width,
         height,
-        rgba: new Uint8Array(pixels.data.buffer).toBase64(),
+        rgba: (await compressed).toBase64(),
         png: canvas.toDataURL().split(",")[1],
-        jpeg: canvas.toDataURL("image/jpeg", 0.92).split(",")[1]
+        jpeg: canvas.toDataURL("image/jpeg", 0.96).split(",")[1]
       };
     }, vector.toString("base64"));
     await page.close();
@@ -61,7 +72,7 @@ try {
     // the PNG. JPEG's quantization must stay isolated to its own file.
     const jxl = await encodeJxl(
       (imports) => WebAssembly.instantiate(codec, imports),
-      Buffer.from(rgba, "base64"),
+      inflateSync(Buffer.from(rgba, "base64"), { maxOutputLength: width * height * 4 }),
       width,
       height
     );

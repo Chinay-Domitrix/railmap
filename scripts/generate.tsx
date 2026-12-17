@@ -13,9 +13,8 @@ import { renderToString } from "react-dom/server";
 import { Diagram, type Art, type Paper } from "../src/diagram";
 import { drawService } from "../src/service";
 import { Cartography } from "../src/map";
-import { footer } from "../src/key";
+import { poster } from "./poster";
 import {
-  esc,
   bounds,
   project,
   type Rail,
@@ -121,7 +120,9 @@ for (const zone of zones) {
       })
     };
     const levels = d.schematic ? overview : [...overview, 7200, 11800];
+    const { size, svg: posterSvg } = poster(atlas, center, [r - l, b - t], font);
     index[type] = {
+      posterSize: size,
       levels,
       rail: slim,
       limit,
@@ -130,18 +131,6 @@ for (const zone of zones) {
       focus: atlas instanceof Diagram ? atlas.focus : undefined
     };
     // Full-network exports are static assets. No client encoder or API for the default download.
-    const scale = d.schematic ? 1250 : 720;
-    const width = Math.ceil((r - l) * scale + 190);
-    const height = Math.ceil((b - t) * scale + 140);
-    const poster = { center, scale, width, height };
-    const key = footer({ cam: poster, data: d, view });
-    const art = atlas
-      .draw(poster)
-      .replace(/<g id="targets">.*?<\/g>/, "")
-      .replace(/ data-(st|net|route)="[^"]+"/g, "");
-    const total = height + key.height;
-    const title = esc(zone.name) + " passenger rail " + type;
-    const posterSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${total}" viewBox="0 0 ${width} ${total}" font-family="Inter,Arial,sans-serif"><title>${title}</title><style>@font-face{font-family:Inter;font-style:normal;font-weight:100 900;src:url(data:font/woff2;base64,${font}) format('woff2')}</style>${art}${key.content}</svg>`;
     writeFileSync("dist/downloads/railmap-" + zone.id + "-" + type + ".svg", posterSvg);
     // Bundle a service's levels together. Choosing a line costs one small
     // request, and zooming it needs no additional foreground downloads.
@@ -176,6 +165,7 @@ for (const zone of zones) {
         const ctrl = {
           state: {
             data: d,
+            posterSize: size,
             geographic: data,
             cam: start,
             view,

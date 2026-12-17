@@ -5,14 +5,16 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
 import type { Catalog } from "../src/viewer";
+import { corridors, geographicCorridors } from "../src/rail-graph";
+import { project } from "../src/geo";
 import type { Paper } from "../src/diagram";
 import type { Rail, ZoneData } from "../src/geo";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const catalog: Catalog = JSON.parse(read("dist/zones/ny-index.json"));
-const inter = readFileSync("node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2").toString(
-  "base64"
-);
+const inter = readFileSync(
+  "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"
+).toString("base64");
 
 /**
  * The last map is tens of thousands of pixels wide. Repaint only the obstacles
@@ -23,8 +25,10 @@ const inter = readFileSync("node_modules/@fontsource-variable/inter/files/inter-
 function inspectSheet(markup: string) {
   document.querySelector("main")!.innerHTML = markup;
   const svg = document.querySelector("svg")!;
-  const art = svg.querySelector("#targets")!.previousElementSibling!;
-  const rails = [...art.querySelectorAll<SVGPathElement>('path:not([stroke="white"])')];
+  const art = svg.querySelector("#targets")?.previousElementSibling;
+  const rails = art
+    ? [...art.querySelectorAll<SVGPathElement>('path:not([stroke="white"])')]
+    : [...svg.querySelectorAll<SVGPathElement>("path[data-route]")];
   const labels = [...svg.querySelectorAll<SVGTextElement>("text")];
   const markers = [...svg.querySelectorAll<SVGGeometryElement>("g[data-st] > g > :first-child")];
   const targets = [...svg.querySelectorAll<SVGPathElement>("#targets path")];
@@ -49,7 +53,7 @@ function inspectSheet(markup: string) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   const collisions: string[] = [];
   for (const { node, rect, box, matrix } of obstacles) {
-    if (!(node instanceof SVGTextElement) || !node.hasAttribute("data-st")) continue;
+    if (!(node instanceof SVGTextElement) || (art && !node.hasAttribute("data-st"))) continue;
     canvas.width = Math.floor(box.width);
     canvas.height = Math.floor(box.height - 2);
     const local = new DOMMatrix().translate(-box.x, -box.y - 1).multiply(matrix.inverse());
@@ -57,6 +61,10 @@ function inspectSheet(markup: string) {
       const bounds = other.rect;
       if (
         other.node === node ||
+        // The city panel clips its rails to a nested viewport. The same
+        // line can extend underneath a neighboring panel in DOM coordinates.
+        (other.path && other.node.ownerSVGElement !== node.ownerSVGElement) ||
+        (other.path && node.parentElement!.hasAttribute("data-route")) ||
         bounds.left > rect.right + 4 ||
         bounds.top > rect.bottom + 4 ||
         bounds.right < rect.left - 4 ||
@@ -95,6 +103,106 @@ function inspectSheet(markup: string) {
 }
 
 for (const mode of ["schematic", "geographic"] as const) {
+  test(mode + " print master includes every full-size station and every service stripe", async ({ page }) => {
+    const projection = catalog[mode]!;
+    const source: Rail = JSON.parse(read("public/zones/ny-rail.json"));
+    source.stations.forEach((s) => (s.xy = project(s.xy)));
+    source.routes.forEach((r) => (r.paths = r.paths.map((path) => path.map(project))));
+    const edges =
+      mode === "schematic"
+        ? corridors(JSON.parse(read("public/zones/ny-diagram.json")))
+        : geographicCorridors(source);
+    const svg = read("dist/downloads/railmap-ny-" + mode + ".svg");
+    await page.setContent("<style>body{margin:0}svg{display:block}</style><main>" + svg + "</main>");
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    const audit = await page.evaluate(inspectSheet, svg);
+    expect(audit.collisions).toEqual([]);
+    const result = await page.evaluate((stations) => {
+      const root = document.querySelector("svg")!;
+      const text = [...root.querySelectorAll<SVGTextElement>("text[data-st]")];
+      const labels = text
+        .sort((a, b) => Number(a.dataset.st) - Number(b.dataset.st))
+        .map((t) => [Number(t.dataset.st), t.textContent!.trim().replace(/\s+/g, " ")]);
+      const markers = [...root.querySelectorAll<SVGGElement>("g[data-st]")];
+      const ids = [...root.querySelectorAll("[id]")].map((element) => element.id);
+      const detached: string[] = [];
+      const merged: string[] = [];
+      const clipped: string[] = [];
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      for (const panel of root.querySelectorAll("svg")) {
+        const bounds = panel.getBoundingClientRect();
+        // A geographic route can include the same short section twice.
+        // Different services must never share a single painted path.
+        const painted = new Map<string, string>();
+        for (const path of panel.querySelectorAll<SVGPathElement>("path[data-route]")) {
+          const d = path.getAttribute("d")!;
+          const service = path.dataset.route!;
+          if (painted.has(d) && painted.get(d) !== service) merged.push(service);
+          painted.set(d, service);
+        }
+        for (const element of panel.querySelectorAll("text,g[data-st]")) {
+          const box = element.getBoundingClientRect();
+          if (
+            box.left < bounds.left ||
+            box.top < bounds.top ||
+            box.right > bounds.right ||
+            box.bottom > bounds.bottom
+          )
+            clipped.push(element.textContent || element.getAttribute("data-st")!);
+        }
+        const lines = [...panel.querySelectorAll<SVGPathElement>("path[data-route]")].map((line) => ({
+          id: line.dataset.route!,
+          ink: new Path2D(line.getAttribute("d")!),
+          width: Number(line.getAttribute("stroke-width"))
+        }));
+        // A circle swept along the center segment of a capsule describes
+        // the whole platform. Test against the final curves, after offsetting.
+        ctx.lineCap = ctx.lineJoin = "round";
+        for (const group of panel.querySelectorAll<SVGGElement>("g[data-st]")) {
+          const stop = stations[Number(group.dataset.st)];
+          const mark = group.querySelector<SVGGraphicsElement>(":scope > g > :first-child")!;
+          const box = mark.getBBox();
+          const matrix = panel.getScreenCTM()!.inverse().multiply(mark.getScreenCTM()!);
+          const reaches = lines.some((line) => {
+            if (!stop.routes.includes(line.id)) return false;
+            ctx.lineWidth = line.width + box.width;
+            const half = (box.height - box.width) / 2;
+            for (let j = -half; j <= half + 0.001; j += 0.5) {
+              if (ctx.isPointInStroke(line.ink, matrix.e + matrix.c * j, matrix.f + matrix.d * j)) return true;
+            }
+            return false;
+          });
+          if (!reaches) detached.push(stop.name);
+        }
+      }
+      const lanes = [...root.querySelector("svg")!.querySelectorAll<SVGPathElement>("path[data-route]")];
+      return {
+        clipped,
+        detached,
+        merged,
+        labels,
+        ids,
+        dimensions: [root.width.baseVal.value, root.height.baseVal.value],
+        smallest: Math.min(...text.map((t) => Number(t.getAttribute("font-size")))),
+        narrowest: Math.min(...lanes.map((line) => Number(line.getAttribute("stroke-width")))),
+        services: lanes.map((line) => line.dataset.route).sort(),
+        markers: markers.map((g) => Number(g.dataset.st)).sort((a, b) => a - b)
+      };
+    }, source.stations);
+    expect(result.clipped).toEqual([]);
+    expect(result.detached).toEqual([]);
+    expect(result.merged).toEqual([]);
+    expect(new Set(result.ids).size).toBe(result.ids.length);
+    expect(result.dimensions).toEqual(projection.posterSize);
+    expect(result.smallest).toBeGreaterThanOrEqual(11.4);
+    expect(result.narrowest).toBeGreaterThanOrEqual(3);
+    expect(result.services).toEqual(edges.flatMap((e) => e.services).sort());
+    expect(result.markers).toEqual(source.stations.map((_, i) => i));
+    expect(result.labels).toEqual(source.stations.map((s, i) => [i, catalog.labels.labels[s.name] || s.name]));
+  });
+
   test(mode + " names clear markers, text and painted tracks on every sheet", async ({ page }) => {
     const projection = catalog[mode]!;
     await page.setContent(

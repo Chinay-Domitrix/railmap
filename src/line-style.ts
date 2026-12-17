@@ -23,7 +23,15 @@ function serviceColor(data: ZoneData, id: string, scale: number) {
 }
 
 /** Never merge different operators, even if their displayed colors match. */
-export function displayBands(services: string[], data: ZoneData, scale: number): Band[] {
+export function displayBands(services: string[], data: ZoneData, scale: number, print: boolean): Band[] {
+  // A printed sheet never changes zoom. Preserve even the services sharing
+  // a color, so the number of stripes stays constant as a train passes a fork.
+  if (print)
+    return services.map((id) => ({
+      network: data.routes.get(id)!.network,
+      color: serviceColor(data, id, Infinity),
+      ids: [id]
+    }));
   function group(colorFor: (id: string) => string) {
     const grouped = new Map<string, Band>();
     for (const id of services) {
@@ -49,10 +57,18 @@ export function displayBands(services: string[], data: ZoneData, scale: number):
  * pitch is the distance between stripe centers and span includes the outer
  * half-strokes. The same dimensions drive lane offsets and platform lengths.
  */
-export function lineDimensions(bands: Band[], scale: number, schematic: boolean) {
-  const factor = Math.max(0.62, Math.min(schematic ? 1.32 : 1.22, Math.sqrt(scale / (schematic ? 1000 : 1150))));
+export function lineDimensions(bands: Band[], scale: number, schematic: boolean, print: boolean) {
+  const factor = Math.max(
+    0.62,
+    Math.min(schematic ? 1.32 : 1.22, Math.sqrt(scale / (schematic ? 1000 : 1150)))
+  );
   const subway = bands.every((band) => band.network === "subway");
   const light = bands.every((band) => ["light", "air", "sir"].includes(band.network));
+  if (print && bands.length > 1) {
+    const bar = subway ? 3 : 3.5;
+    const pitch = bar + 1.25;
+    return { bar, pitch, span: pitch * (bands.length - 1) + bar };
+  }
   const overview = scale < (schematic ? 1450 : 2600);
   const singleWidth = subway ? (overview ? 1.3 : 2.65) : light ? 3.2 : 4.15;
   if (bands.length === 1) {

@@ -10,6 +10,10 @@ import { drawCorridors } from "../src/corridors";
 import { Cartography } from "../src/map";
 import { corridors } from "../src/rail-graph";
 import { drawService } from "../src/service";
+import { Occupied } from "../src/layout-grid";
+import { LabelLayout } from "../src/labels";
+import { printPosition } from "../src/stations";
+import { lineDimensions } from "../src/line-style";
 
 test("repeated vertices do not add tracks and an off-axis section fails compilation", () => {
   const trace = (path) => corridors({ segments: [{ routes: ["coast"], path }] });
@@ -100,4 +104,36 @@ test("terminals keep both rings when their labels need the compact layout", () =
   for (const id of [0, 1]) {
     assert.match(markup, new RegExp('data-st="' + id + '"[^>]+><circle r="7"'));
   }
+});
+
+test("adding print lanes widens the corridor and preserves the stroke and gap", () => {
+  for (const network of ["amtrak", "subway"]) {
+    const bar = network === "subway" ? 3 : 3.5;
+    for (const count of [2, 3, 4, 8, 16, 32]) {
+      const bands = Array.from({ length: count }, () => ({ network }));
+      const { pitch, span, bar: width } = lineDimensions(bands, 2600, false, true);
+      assert.equal(width, bar);
+      assert.equal(pitch - width, 1.25);
+      assert.equal(span, count * bar + (count - 1) * 1.25);
+    }
+  }
+});
+
+test("printing fails explicitly if a station cannot sit on its tracks or fit its name", () => {
+  const empty = new Occupied();
+  assert.throws(() => printPosition([0, 0], 0, [2, 2], empty, [empty], "Island"), /serving tracks for Island/);
+  const page = new LabelLayout(40, 40, empty, () => 150);
+  const stop = {
+    name: "Harborside",
+    x: 20,
+    y: 20,
+    rx: 3,
+    ry: 3,
+    size: 12,
+    major: false,
+    preferred: [],
+    maxLeader: 0,
+    attributes: ""
+  };
+  assert.throws(() => page.placeAll([stop]), /No room for print labels — Harborside/);
 });

@@ -20,6 +20,10 @@ export function rectangle(x: number, y: number, halfWidth: number, halfHeight: n
 export class Occupied {
   private cells = new Map<number, Box[]>();
 
+  // Lettering needs a conservative clearance. Use a tighter tolerance
+  // when testing whether a marker actually touches a painted curve.
+  constructor(private readonly step = 3) {}
+
   /** Stop on the first occupied cell that actually intersects the query. */
   private visit(box: Box, check: (cell: number) => boolean) {
     const [left, top, right, bottom] = box;
@@ -53,7 +57,7 @@ export class Occupied {
   addStroke([x, y]: XY, [endX, endY]: XY, radius: number) {
     const dx = endX - x;
     const dy = endY - y;
-    const pieces = Math.max(1, Math.ceil(Math.min(Math.abs(dx), Math.abs(dy)) / 3));
+    const pieces = Math.max(1, Math.ceil(Math.min(Math.abs(dx), Math.abs(dy)) / this.step));
     for (let i = 0; i < pieces; i++) {
       const t = (i + 0.5) / pieces;
       this.add(

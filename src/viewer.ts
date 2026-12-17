@@ -25,6 +25,7 @@ import { parseMapSvg } from "./map-svg";
  * restricts the camera center. extent includes extra sheet space for labels.
  */
 type Projection = {
+  posterSize: XY;
   levels: number[];
   fitting: Record<number, Box>;
   rail: Rail;

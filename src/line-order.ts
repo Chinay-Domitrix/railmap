@@ -88,13 +88,13 @@ function divergence(p: Port, a: Band, b: Band) {
  * A previously ordered through pair gets weight 10, greater than any turn
  * difference in radians. This keeps its order stable across a minor junction.
  */
-export function orderLines(edges: Corridor[], data: ZoneData, scale: number) {
+export function orderLines(edges: Corridor[], data: ZoneData, scale: number, print = false) {
   const nodes = new Map<string, Port[]>();
   const hubs = new Set(data.rail.stations.filter((s) => s.routes.length >= 4).map((s) => keyOf(s.xy)));
   const runs = edges.map((edge) => {
     const run: Run = {
       ...edge,
-      bands: displayBands(edge.services, data, scale),
+      bands: displayBands(edge.services, data, scale, print),
       get ends() {
         return ports;
       }

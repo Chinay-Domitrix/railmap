@@ -185,7 +185,7 @@ export class Cartography {
   /**
    * Render a complete geographic SVG. Reserve track and station space before fitting context labels.
    */
-  draw(camera: Camera) {
+  draw(camera: Camera, locator = "") {
     const { width, height } = camera;
     const tracks = drawCorridors(this.tracks, this.data, camera);
     const stops = drawStations(this.data, camera, tracks, this.measure);
@@ -193,7 +193,7 @@ export class Cartography {
     const badges = this.badges(camera, stops.layout);
     const title = esc(this.data.zone.name);
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Inter,Arial,sans-serif" role="img" aria-label="${title} passenger rail map">
-      <g>${this.background(camera)}</g>
+      <g>${this.background(camera)}${locator}</g>
       <g data-context="" stroke-linejoin="round" paint-order="stroke" dominant-baseline="central">${places}</g>
       ${railLayers(tracks, stops)}
       <g data-context="">${badges}</g>

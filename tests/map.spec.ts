@@ -3,27 +3,38 @@
 
 import { test, expect, type Page } from "./fixtures";
 import { readFile } from "node:fs/promises";
+import type { Catalog } from "../src/viewer";
 
 /** Decode with Chromium, independently of the encoder. A correct file
  * signature alone cannot detect a wrong stride, channel order or alpha. */
-async function expectLosslessJxl(page: Page, pngUrl: string, jxlUrl: string) {
+async function expectLosslessJxl(page: Page, pngUrl: string, jxlUrl: string, size?: number[]) {
   const mismatch = await page.evaluate(
-    async ([png, jxl]) => {
-      async function decode(url: string) {
-        const image = await createImageBitmap(await (await fetch(url)).blob());
-        const { width, height } = image;
-        const context = new OffscreenCanvas(width, height).getContext("2d")!;
-        context.drawImage(image, 0, 0);
-        image.close();
-        const pixels = context.getImageData(0, 0, width, height).data;
-        return { width, height, rgba: new Uint32Array(pixels.buffer) };
-      }
+    async ({ png, jxl, size }) => {
+      const decode = async (url: string) => createImageBitmap(await (await fetch(url)).blob());
       const [original, decoded] = await Promise.all([decode(png), decode(jxl)]);
-      if (original.width !== decoded.width || original.height !== decoded.height) return "Image dimensions";
-      const index = original.rgba.findIndex((pixel, i) => pixel !== decoded.rgba[i]);
-      return index < 0 ? null : `Pixel at ${index % original.width}, ${Math.floor(index / original.width)}`;
+      const { width, height } = original;
+      if (size && (width !== size[0] || height !== size[1])) return "Unexpected poster dimensions";
+      if (width !== decoded.width || height !== decoded.height) return "Image dimensions";
+      // A poster has over 130 million pixels. Compare every row without
+      // duplicating both decoded images in full-size canvases and JS arrays.
+      const ctx = new OffscreenCanvas(width, 128).getContext("2d", { willReadFrequently: true })!;
+      function read(image: ImageBitmap, top: number, rows: number) {
+        ctx.drawImage(image, 0, top, width, rows, 0, 0, width, rows);
+        return new Uint32Array(ctx.getImageData(0, 0, width, rows).data.buffer);
+      }
+      for (let top = 0; top < height; top += 128) {
+        const rows = Math.min(height - top, 128);
+        const before = read(original, top, rows),
+          after = read(decoded, top, rows);
+        for (let i = 0; i < before.length; i++) {
+          if (before[i] !== after[i]) return "Pixel at " + (i % width) + ", " + (top + Math.floor(i / width));
+        }
+      }
+      original.close();
+      decoded.close();
+      return null;
     },
-    [pngUrl, jxlUrl]
+    { png: pngUrl, jxl: jxlUrl, size }
   );
   expect(mismatch).toBeNull();
 }
@@ -121,9 +132,19 @@ test("downloads self-contained vector and correctly encoded raster files", async
 });
 
 test("both full-network JPEG XL posters match their PNG pixels", async ({ page }) => {
-  for (const view of ["schematic", "geographic"]) {
+  test.setTimeout(180_000);
+  const catalog: Catalog = JSON.parse(await readFile("dist/zones/ny-index.json", "utf8"));
+  for (const view of ["schematic", "geographic"] as const) {
     const poster = "/downloads/railmap-ny-" + view;
-    await expectLosslessJxl(page, poster + ".png", poster + ".jxl");
+    const size = catalog[view]!.posterSize;
+    await expectLosslessJxl(page, poster + ".png", poster + ".jxl", size);
+    const jpegSize = await page.evaluate(async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }, poster + ".jpeg");
+    expect(jpegSize).toEqual(size);
   }
 });
 test.describe("mobile", () => {
@@ -222,22 +243,31 @@ test("the map style switch fits between the logo and zone and follows tablet rot
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
 });
 
-test("full-network maps download directly and geographic mode retains selection", async ({ page }) => {
-  const requests: string[] = [];
-  page.on("request", (req) => requests.push(req.url()));
-  for (const ext of ["svg", "png", "jpeg", "jxl"]) {
-    await page.locator("#export").click();
-    await page.getByRole("radio", { name: ext.toUpperCase() }).click();
-    const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Download " + ext.toUpperCase() }).click();
-    const file = await download;
-    expect(file.suggestedFilename()).toBe("railmap-ny-schematic." + ext);
-    expect(await file.failure()).toBeNull();
-    const bytes = await readFile(await file.path());
-    const built = await readFile("dist/downloads/railmap-ny-schematic." + ext);
-    expect(bytes.equals(built)).toBe(true);
-  }
-  expect(requests.some((url) => url.endsWith(".wasm") || url.includes("jxl.worker-"))).toBe(false);
+for (const view of ["schematic", "geographic"] as const) {
+  test(view + " full-network downloads use the prebuilt files at the advertised size", async ({ page }) => {
+    const catalog: Catalog = JSON.parse(await readFile("dist/zones/ny-index.json", "utf8"));
+    if (view === "geographic") await page.locator("#geographic").click();
+    await expect(page.locator(`#map svg[data-sheet^="ny-${view}"]`)).toBeVisible();
+    const requests: string[] = [];
+    page.on("request", (req) => requests.push(req.url()));
+    for (const ext of ["svg", "png", "jpeg", "jxl"]) {
+      await page.locator("#export").click();
+      await expect(page.getByText(catalog[view]!.posterSize.join(" × ") + " px")).toBeVisible();
+      await page.getByRole("radio", { name: ext.toUpperCase() }).click();
+      const download = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Download " + ext.toUpperCase() }).click();
+      const file = await download;
+      expect(file.suggestedFilename()).toBe(`railmap-ny-${view}.${ext}`);
+      expect(await file.failure()).toBeNull();
+      const bytes = await readFile(await file.path());
+      const built = await readFile(`dist/downloads/railmap-ny-${view}.${ext}`);
+      expect(bytes.equals(built)).toBe(true);
+    }
+    expect(requests.some((url) => url.endsWith(".wasm") || url.includes("jxl.worker-"))).toBe(false);
+  });
+}
+
+test("geographic mode retains selection", async ({ page }) => {
   await page.keyboard.press("/");
   await page.getByRole("combobox").fill("Grand Central");
   await page.getByRole("option").first().click();

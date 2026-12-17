@@ -167,11 +167,15 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
   // on one side to a different slot on the far side.
   const stations = new Map(data.rail.stations.map((s) => [s.xy.map((x) => x.toFixed(6)).join(","), s]));
 
-  const runs = orderLines(edges, data, scale);
+  const print = !!cam.printStation;
+  // A print marker can move away from a shared anchor. Keep the real
+  // stroked curves for each service so its symbol follows the correct line.
+  const routeInk = new Map<string, Occupied>();
+  const runs = orderLines(edges, data, scale, print);
   const bundles = runs.map((run) => {
     const { bands } = run,
       n = bands.length;
-    const { pitch, bar, span } = lineDimensions(bands, scale, schematic);
+    const { pitch, bar, span } = lineDimensions(bands, scale, schematic, print);
     const raw = run.path.map((p) => screen(cam, p));
     const path = schematic ? raw : simplify(raw, Math.min(2.2, Math.max(0.65, span * 0.13)));
     // A short last survey segment can point across an entire bundle.
@@ -208,7 +212,9 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
       return { band, path: points, shift, start: tip(run.ends[0]), end: tip(run.ends[1]) };
     });
     const layer = Math.max(...bands.map((b) => zOrder.indexOf(b.network)));
-    return { lanes, bar, radius, span, layer, path };
+    // In the poster all local platforms are present, even where express
+    // tracks cross above them. Put their serving lanes on the visible deck.
+    return { lanes, bar, radius, span, layer: print ? -layer : layer, path };
   });
   // Paint a complete corridor as a layer. Keep the casing back from each
   // junction. This makes a transverse crossing read as a bridge, never a
@@ -226,6 +232,11 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
       const { network, color, ids } = lane.band;
       const regional = ["amtrak", "njt", "mnr", "lirr"].includes(network);
       const indexes = regional ? [occupied, mainline] : [occupied];
+      if (print) {
+        const id = ids[0];
+        if (!routeInk.has(id)) routeInk.set(id, new Occupied(0.75));
+        indexes.push(routeInk.get(id)!);
+      }
       const d = paint(lane, tips, radius, indexes, bar);
       const attrs = `data-net="${network}" d="${d}"`;
       if (len > Math.min(10, radius) * 2.2) {
@@ -234,7 +245,8 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
           `<path ${attrs} stroke="white" stroke-linecap="butt" stroke-width="${casing}" pathLength="1000" stroke-dasharray="0 ${inset} ${1000 - 2 * inset} ${inset}"/>`
         );
       }
-      group.push(`<path ${attrs} stroke="${color}" stroke-width="${round(bar)}"/>`);
+      const service = print ? ` data-route="${ids[0]}"` : "";
+      group.push(`<path ${attrs}${service} stroke="${color}" stroke-width="${round(bar)}"/>`);
       const hitWidth = round(Math.max(7, bar + 3));
       targets.push(
         `<path ${attrs}${corridor} data-services="${ids.join(" ")}" data-route="${ids[0]}" stroke="transparent" stroke-width="${hitWidth}"/>`
@@ -280,5 +292,5 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
     }
     return match;
   }
-  return { targets, tracks, platform, occupied, mainline };
+  return { targets, tracks, platform, occupied, mainline, routeInk };
 }

@@ -9,7 +9,7 @@
 import { screen, type Camera, type XY, type ZoneData } from "./geo";
 import type { drawCorridors } from "./corridors";
 import { LabelLayout, type TextWidth } from "./labels";
-import { rectangle } from "./layout-grid";
+import { rectangle, type Occupied } from "./layout-grid";
 
 type Tracks = ReturnType<typeof drawCorridors>;
 type Hints = Record<string, { side: string }>;
@@ -83,13 +83,50 @@ function placementHints(stop: Stop, data: ZoneData, scale: number, hints?: Hints
 }
 
 /**
+ * A platform can share a survey point with another stop, and a rounded
+ * corner need not pass through its control point. Try both directions
+ * along the tangent first. The rest of each ring handles bends and forks.
+ * The search radius bounds displacement in print pixels, independently
+ * of projection scale. Only the printed marker moves, never the source.
+ */
+export function printPosition(
+  anchor: XY,
+  radians: number,
+  halfSize: XY,
+  markers: Occupied,
+  serving: Occupied[],
+  name: string
+): XY {
+  for (let radius = 0; radius <= 64; radius += 2) {
+    const steps = Math.max(1, Math.ceil((radius * Math.PI) / 2));
+    for (let step = 0; step < steps; step++) {
+      const angle = radians + (step * Math.PI) / steps;
+      for (const sign of [1, -1]) {
+        const x = round(anchor[0] + sign * radius * Math.cos(angle));
+        const y = round(anchor[1] + sign * radius * Math.sin(angle));
+        if (markers.hits(rectangle(x, y, ...halfSize))) continue;
+        const center = rectangle(x, y, 0.1, 0.1);
+        if (serving.some((lane) => lane.hits(center))) return [x, y];
+      }
+    }
+  }
+  throw Error("No clear print position on the serving tracks for " + name);
+}
+
+/**
  * Reserve all visible symbols before placing any names. This lets a quiet
  * station keep its dot even beside a high-priority label. Collision tests
  * use native sheet pixels after shifting each platform to its serving lanes.
  * Return the occupied layout as well as SVG so place names can fill the gaps.
  */
-export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, measure: TextWidth, hints?: Hints) {
-  const { width, height, scale } = camera;
+export function drawStations(
+  data: ZoneData,
+  camera: Camera,
+  tracks: Tracks,
+  measure: TextWidth,
+  hints?: Hints
+) {
+  const { width, height, scale, printStation } = camera;
   const schematic = !!data.schematic;
   const layout = new LabelLayout(width, height, tracks.occupied, measure);
   const zoom = Math.sqrt(scale / (schematic ? 1000 : 1150));
@@ -99,13 +136,14 @@ export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, mea
   const pending = [];
   for (const stop of stationPriority(data)) {
     const { station, index, networks, rank, hub, transfer, local } = stop;
+    if (printStation && !printStation(station.xy)) continue;
     if (!detailed && local && networks.includes("subway") && rank < 0) continue;
     if (scale < 390 && rank < 0 && local) continue;
     if (!detailed && scale < (schematic ? 700 : 1500) && local && rank < 0 && !transfer) continue;
     const [px, py] = screen(camera, station.xy);
     const track = tracks.platform(px, py, station.routes);
-    const x = round(px + (track?.dx ?? 0));
-    const y = round(py + (track?.dy ?? 0));
+    let x = round(px + (track?.dx ?? 0));
+    let y = round(py + (track?.dy ?? 0));
     const major = hub || transfer;
     const radius = round((major ? 5.15 : local ? 2.5 : 3.3) * factor);
     const interchange = transfer || (hub && station.routes.length > 4);
@@ -116,12 +154,17 @@ export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, mea
     const radians = (angle * Math.PI) / 180;
     const rx = radius + (halfLength - radius) * Math.abs(Math.sin(radians));
     const ry = radius + (halfLength - radius) * Math.abs(Math.cos(radians));
-    const box = rectangle(x, y, rx + 1.4, ry + 1.4);
-    // A subway platform beneath a regional overpass is not a transfer.
-    // Keep its search entry without printing a dot on an unrelated service.
-    if ((local || networks.every((id) => id === "path")) && tracks.mainline.hits(box)) continue;
-    if (layout.markers.hits(box)) continue;
-    layout.markers.add(box);
+    const halfSize: XY = [rx + 1.4, ry + 1.4];
+    if (printStation) {
+      const serving = station.routes.map((id) => tracks.routeInk.get(id)!);
+      [x, y] = printPosition([x, y], radians, halfSize, layout.markers, serving, station.name);
+    } else {
+      // Overview sheets omit a platform hidden under a regional bridge.
+      const box = rectangle(x, y, ...halfSize);
+      if ((local || networks.every((id) => id === "path")) && tracks.mainline.hits(box)) continue;
+      if (layout.markers.hits(box)) continue;
+    }
+    layout.markers.add(rectangle(x, y, ...halfSize));
     const attributes = `data-st="${index}" data-net="${networks.join(" ")}"`;
     const outline = major ? 1.85 : local ? 1.1 : 1.4;
     const symbol =
@@ -136,11 +179,13 @@ export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, mea
 
   // Nearby subway platforms can share a street name. Suppress a repeat
   // only after the first instance has actually found room for its label.
+  const requests = [];
   const printed = new Map<string, XY[]>();
   for (const { stop, x, y, rx, ry, attributes, major } of pending) {
     const { station, local, rank, hub } = stop;
     const name = station.name;
-    if (local && printed.get(name)?.some(([a, b]) => Math.hypot(a - x, b - y) < 105)) continue;
+    if (!printStation && local && printed.get(name)?.some(([a, b]) => Math.hypot(a - x, b - y) < 105))
+      continue;
     const title =
       schematic && name === "New Haven-State St"
         ? "State St"
@@ -149,7 +194,9 @@ export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, mea
           : data.labels.labels[name] || name;
     const headline = rank >= 0 && rank < 7;
     const baseSize = headline ? 14 : hub ? 12.8 : major ? 12 : local ? 10.4 : 11.25;
-    const size = round(Math.max(headline ? 11.8 : hub ? 10.5 : 9.25, baseSize * Math.min(1.1, Math.sqrt(factor))));
+    const size = round(
+      Math.max(headline ? 11.8 : hub ? 10.5 : 9.25, baseSize * Math.min(1.1, Math.sqrt(factor)))
+    );
     const request = {
       name: title,
       attributes,
@@ -162,6 +209,15 @@ export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, mea
       preferred: placementHints(stop, data, scale, hints),
       maxLeader: headline || hub ? 28 : major ? 26 : rank >= 0 ? 22 : detailed ? 20 : 4
     };
+    if (printStation) {
+      requests.push({
+        ...request,
+        name: data.labels.labels[name] || name,
+        preferred: [...request.preferred, "up", "down"],
+        maxLeader: 215
+      });
+      continue;
+    }
     const shortName = data.labels.compact?.[name];
     const compact = {
       ...request,
@@ -176,14 +232,18 @@ export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, mea
       ((shortName || major || detailed) && layout.place(compact)) ||
       // Allow a longer leader for the two highest-priority stations when
       // the surrounding tracks leave no room for a nearby label.
-      (schematic && rank >= 0 && rank < 2 && !detailed && layout.place({ ...request, size: 9.5, maxLeader: 96 })) ||
+      (schematic &&
+        rank >= 0 &&
+        rank < 2 &&
+        !detailed &&
+        layout.place({ ...request, size: 9.5, maxLeader: 96 })) ||
       (hub && layout.place({ ...compact, maxLeader: headline ? 68 : 42 }));
     if (placed) {
       if (!printed.has(name)) printed.set(name, []);
       printed.get(name)!.push([x, y]);
     }
   }
-  return { layout, markers };
+  return { layout: printStation ? layout.placeAll(requests) : layout, markers };
 }
 
 /**

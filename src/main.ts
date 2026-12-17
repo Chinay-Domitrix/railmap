@@ -566,6 +566,7 @@ const controls = {
       cam,
       data,
       geographic: geographic.data,
+      posterSize: atlas.projection.posterSize,
       view,
       zones,
       expanded,

@@ -153,7 +153,6 @@ function* positions(stop: LabelRequest, choices: Lettering[]) {
  * Keep nameBoxes for fitting. A rotated name can contribute several boxes.
  */
 export class LabelLayout {
-  readonly markers = new Occupied();
   readonly booked = new Occupied();
   readonly leaders: string[] = [];
   readonly names: string[] = [];
@@ -163,8 +162,24 @@ export class LabelLayout {
     private width: number,
     private height: number,
     readonly tracks: Occupied,
-    readonly measure: TextWidth
+    readonly measure: TextWidth,
+    readonly markers = new Occupied()
   ) {}
+
+  /** For a poster, give previously blocked names first choice on the next
+   * pass. Only the lettering changes. Stops and rail ink stay fixed. */
+  placeAll(requests: LabelRequest[]) {
+    const pressure = new Map(requests.map((stop) => [stop, 0]));
+    let missing: LabelRequest[] = [];
+    for (let pass = 0; pass < 32; pass++) {
+      const trial = new LabelLayout(this.width, this.height, this.tracks, this.measure, this.markers);
+      missing = requests.filter((stop) => !trial.place(stop));
+      if (!missing.length) return trial;
+      for (const stop of missing) pressure.set(stop, pressure.get(stop)! + 1);
+      requests.sort((a, b) => pressure.get(b)! - pressure.get(a)!);
+    }
+    throw Error("No room for print labels — " + missing.map((stop) => stop.name).join(", "));
+  }
 
   /** Badges sit on their own line. All other lettering needs clear paper. */
   clear(box: Box, onLine = false) {

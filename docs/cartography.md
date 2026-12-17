@@ -183,14 +183,40 @@ to fit the line around the map controls.
 map and controls appear in the HTML before JavaScript loads. The catalog includes station coordinates and route
 bounds so the browser can frame a selection without loading the source polylines.
 
-**Full network** downloads use the standalone SVG for each view. The [download builder](../scripts/downloads.mjs)
-renders PNG and JPEG in Chromium and encodes the original pixels as lossless JPEG XL with libjxl. The
-cache key covers the SVG, download script, [encoder binding](../src/jxl.ts), and WebAssembly binary.
+### Full network
 
-**Current view** uses the [browser exporter](../src/export.ts) to clone the visible SVG, including the selected
-service and optional key. It embeds Inter and removes hidden layers and click targets. Raster formats are
-encoded on demand. Only a current-view JPEG XL export loads the [Web Worker](../src/jxl.worker.ts)
-and the [same encoder](../vendor/libjxl/README.md) used for the posters.
+The [poster builder](../scripts/poster.ts) lays out each map at its native output size. The catalog
+records the final width and height, including the key, in `posterSize`. SVG, PNG, JPEG XL, and JPEG
+share the same layout. The browser downloads the finished file without running the layout or encoder.
+
+The schematic fits on one panel. The geographic map can pair a regional panel with a city enlargement.
+Set the optional `detail` field in the [zone index](../public/zones/index.json) to configure its title
+(`name`), center in longitude and latitude, Mercator `scale` in pixels per degree of longitude, and
+`width` and `height` in pixels. The dashed rectangle on the regional panel marks the stations assigned
+to the enlargement. Each station appears once. Both panels draw the routes and have their own scale
+bars. A 40-pixel margin inside the enlargement leaves room for symbols near its edge.
+
+On shared track, each service gets its own stripe, even when colors match. The corridor widens by one
+stripe and a 1.25-pixel gap for each additional service. To separate coincident platforms, the
+[station renderer](../src/stations.ts) searches up to 64 pixels from the anchor for space on a serving
+line. The [label layout](../src/labels.ts) reserves all the markers and track strokes first. If a name
+cannot fit, the next pass gives it priority. The build fails if a marker has no position or names
+remain unplaced after 32 passes. Increase the panel scale or adjust its bounds and inspect the result
+at native size. The [layout tests](../tests/layout.spec.ts) also check the rendered SVG against the
+station and service inventories in Chromium.
+
+The [download builder](../scripts/downloads.mjs) renders the SVG once in Chromium. It saves PNG and
+JPEG from the canvas and transfers the original pixels to Node in compressed blocks of 128 rows.
+This keeps the transfer below JavaScript's string size limit. libjxl encodes those pixels losslessly.
+The local cache key covers the SVG, download script, [encoder binding](../src/jxl.ts), and WebAssembly
+binary.
+
+### Current view
+
+The [browser exporter](../src/export.ts) clones the visible SVG, including the selected service and optional
+key. It retains the detail level of the current zoom, embeds Inter, and removes hidden layers and click
+targets. Raster formats are encoded on demand. Only a current-view JPEG XL export loads the
+[Web Worker](../src/jxl.worker.ts) and the [same encoder](../vendor/libjxl/README.md) used for the posters.
 
 ## Add a zone
 
