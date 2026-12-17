@@ -81,13 +81,16 @@ test("downloaded artwork cannot introduce active content into the map or its exp
     const sprite = route.request().url().includes("-line-");
     const marker = sprite ? "overlay-probe" : "sheet-probe";
     const extra = `<g id="${marker}" onmouseover="document.body.dataset.probe='fired'">
+      <svg><path id="nested-drawing" d="M0 0"/></svg>
       <script>document.body.dataset.probe='fired'</script>
       <foreignObject><div xmlns="http://www.w3.org/1999/xhtml">unexpected HTML</div></foreignObject>
       <use href="https://example.invalid/test.svg#part"/>
       <path style="display:none" fill="url(https://example.invalid/test.svg#paint)" d="M0 0"/>
     </g>`;
     const end = sprite ? "</symbol>" : "</svg>";
-    const body = (await response.text()).replaceAll(end, extra + end);
+    const body = (await response.text())
+      .replace("<svg ", '<svg onload="document.body.dataset.probe=1" ')
+      .replaceAll(end, extra + end);
     await route.fulfill({ response, body });
   });
   await visit(page, "#view=geographic&line=subway-G&s=555&lon=-73.94&lat=40.72");
@@ -99,7 +102,7 @@ test("downloaded artwork cannot introduce active content into the map or its exp
   for (const marker of ["#sheet-probe", "#overlay-probe"]) {
     const probe = map.locator(marker);
     await probe.dispatchEvent("mouseover");
-    await expect(probe.locator("script, foreignObject, [href], [style], [fill]")).toHaveCount(0);
+    await expect(probe.locator("script, svg, foreignObject, [href], [style], [fill]")).toHaveCount(0);
     await expect(probe).not.toHaveAttribute("onmouseover");
   }
   expect(await page.locator("body").getAttribute("data-probe")).toBeNull();
@@ -112,12 +115,14 @@ test("downloaded artwork cannot introduce active content into the map or its exp
   const svg = await readFile(await (await pending).path(), "utf8");
   expect(svg).toContain("overlay-probe");
   expect(svg).toContain("sheet-probe");
-  expect(svg).not.toMatch(/<script|foreignObject|onmouseover|example\.invalid|unexpected HTML/i);
+  expect(svg).not.toMatch(
+    /<script|nested-drawing|foreignObject|onload=|onmouseover|example\.invalid|unexpected HTML/i
+  );
 });
 
 test("the original sheet survives mislabeled replacements and truncated service sprites", async ({ page }) => {
   await page.route("**/ny-geographic-*.svg", (route) =>
-    route.fulfill({ body: '<svg data-sheet="unexpected"></svg>' })
+    route.fulfill({ body: '<svg xmlns="http://www.w3.org/2000/svg" data-sheet="unexpected"><g/></svg>' })
   );
   await visit(page);
   await page.locator("#geographic").click();
@@ -126,7 +131,9 @@ test("the original sheet survives mislabeled replacements and truncated service 
   await page.locator("#schematic").click();
   await expect(page.locator("#loading")).toBeHidden();
   const error = page.waitForEvent("console", (msg) => msg.text().includes("Missing service layer"));
-  await page.route("**/*-line-*.svg", (route) => route.fulfill({ body: "<svg/>" }));
+  await page.route("**/*-line-*.svg", (route) =>
+    route.fulfill({ body: '<svg xmlns="http://www.w3.org/2000/svg"><symbol id="level-245"/></svg>' })
+  );
   await page.locator('[data-network="sir"]').click();
   await page.locator("#detail .list button").first().click();
   await expect(page.locator("#loading")).toContainText("Move the map to retry");
@@ -273,13 +280,18 @@ test("a second form submission while encoding cannot start a second download", a
   expect(await available()).toBe(false);
 });
 
-test("empty responses do not silently replace a working map", async ({ page }) => {
-  await page.route("**/ny-geographic-*.svg", (route) => route.fulfill({ body: "" }));
-  await visit(page);
-  await page.locator("#geographic").click();
-  await expect(page.locator("#loading")).toContainText("Move the map to retry");
-  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
-});
+for (const [kind, body] of [
+  ["empty", ""],
+  ["fully stripped", '<svg xmlns="http://www.w3.org/2000/svg"><script>void 0</script></svg>']
+]) {
+  test(`${kind} responses cannot replace a working map`, async ({ page }) => {
+    await page.route("**/ny-geographic-*.svg", (route) => route.fulfill({ body }));
+    await visit(page);
+    await page.locator("#geographic").click();
+    await expect(page.locator("#loading")).toContainText("Move the map to retry");
+    await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
+  });
+}
 
 test("reversing a zoom during the gesture delay cancels the intermediate sheet", async ({ page }) => {
   await visit(page, "#s=1030&lon=0.8&lat=0.5");

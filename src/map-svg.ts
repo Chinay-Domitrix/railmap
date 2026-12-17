@@ -7,6 +7,7 @@
 import createDOMPurify from "dompurify";
 
 const purifier = createDOMPurify(window);
+const svgNS = "http://www.w3.org/2000/svg";
 
 // Only the geographic background reuses shapes. Never allow a use element
 // to fetch another document or refer to arbitrary parts of the host page.
@@ -25,15 +26,22 @@ purifier.addHook("uponSanitizeAttribute", (_, attribute) => {
   if (allowed) attribute.keepAttr = allowed.test(attribute.attrValue);
 });
 
-/** Return nodes directly. Serializing and reparsing the sanitized fragment
- * could change how the browser interprets namespace boundaries. */
+/** Read the envelope in a detached XML document. The viewer creates its
+ * own root and imports only the sanitized graphics, never a downloaded SVG
+ * element. Nested SVG documents and namespace changes are forbidden. */
 export function parseMapSvg(source: string) {
-  const fragment = purifier.sanitize(source, {
+  const xml = new DOMParser().parseFromString(source, "image/svg+xml");
+  const root = xml.documentElement;
+  if (!(root instanceof SVGSVGElement)) throw Error("Missing SVG drawing");
+  const graphics = xml.createDocumentFragment();
+  graphics.append(...root.childNodes);
+  const fragment = purifier.sanitize(graphics, {
+    NAMESPACE: svgNS,
+    ALLOWED_NAMESPACES: [svgNS],
     RETURN_DOM_FRAGMENT: true,
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
     ALLOWED_TAGS: [
-      "svg",
       "symbol",
       "g",
       "defs",
@@ -49,11 +57,7 @@ export function parseMapSvg(source: string) {
       "feGaussianBlur"
     ],
     ALLOWED_ATTR: [
-      "xmlns",
       "id",
-      "role",
-      "aria-label",
-      "viewBox",
       "width",
       "height",
       "transform",
@@ -93,11 +97,16 @@ export function parseMapSvg(source: string) {
       "data-net",
       "data-route",
       "data-services",
-      "data-sheet",
       "data-st"
     ]
   });
-  const svg = fragment?.querySelector("svg");
-  if (!svg) throw Error("Missing SVG drawing");
+  if (!fragment?.firstElementChild) throw Error("Empty SVG drawing");
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns", svgNS);
+  for (const name of ["data-sheet", "width", "height", "viewBox", "font-family", "role", "aria-label"]) {
+    const value = root.getAttribute(name);
+    if (value !== null) svg.setAttribute(name, value);
+  }
+  svg.append(fragment);
   return svg;
 }
