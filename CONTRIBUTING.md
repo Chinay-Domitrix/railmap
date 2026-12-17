@@ -26,6 +26,10 @@ what you saw. For a map issue, copy the URL from your browser so others can open
 
 ## Check your changes
 
+After [setting up uv](docs/maintenance.md#python-setup), run `pnpm format` to format Python with Ruff
+and web code, configuration and documentation with Prettier. Both use a 120-character line width.
+The command skips map data, generated snapshots and vendored files.
+
 Run these commands from the repository root. Playwright starts a preview of the last build in `dist/`.
 
 ```sh

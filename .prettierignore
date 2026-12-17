@@ -1,0 +1,9 @@
+# Preserve map data and generated snapshots in their source formats.
+/data/
+/public/zones/
+
+# Managed by pnpm or distributed verbatim.
+/pnpm-lock.yaml
+/vendor/
+/LICENSE.md
+/NOTICE.md

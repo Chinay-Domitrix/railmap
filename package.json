@@ -12,6 +12,7 @@
     "dev": "pnpm build && vite preview",
     "build": "tsc --noEmit && node scripts/build.mjs",
     "preview": "vite preview",
+    "format": "uv run --locked ruff format scripts tests && prettier --write .",
     "test": "playwright test",
     "coverage": "pnpm run coverage:web && pnpm run coverage:python",
     "coverage:web": "node tests/coverage.mjs",
