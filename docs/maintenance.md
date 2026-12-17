@@ -65,10 +65,10 @@ Review the generated changes before publishing.
 
 ## Dependency review
 
-[Dependabot](../.github/dependabot.yml) checks pnpm, uv and GitHub Actions weekly. Minor and patch updates
-are grouped by ecosystem. Review major upgrades individually. Check that workflow actions retain full
-commit pins and that both lockfiles still install in frozen or locked mode. Security updates use
-GitHub's separate vulnerability alerts and can arrive between scheduled checks.
+[Dependabot](../.github/dependabot.yml) combines scheduled pnpm, uv and GitHub Actions updates in one
+weekly pull request. Review breaking changes, check that workflow actions retain full commit pins,
+and verify both lockfiles install in frozen or locked mode. Security updates can arrive separately
+between scheduled checks.
 
 Use `pnpm list --depth Infinity` to review the resolved packages and `pnpm why <package>` to trace
 which dependency brings one in. Check registry deprecations, upstream support and release activity,
