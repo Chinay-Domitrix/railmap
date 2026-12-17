@@ -59,7 +59,12 @@ try {
     await page.close();
     // Encode the original canvas pixels, preserving the same image as
     // the PNG. JPEG's quantization must stay isolated to its own file.
-    const jxl = encodeJxl(codec, Buffer.from(rgba, "base64"), width, height);
+    const jxl = await encodeJxl(
+      (imports) => WebAssembly.instantiate(codec, imports),
+      Buffer.from(rgba, "base64"),
+      width,
+      height
+    );
     const files = { png: Buffer.from(png, "base64"), jpeg: Buffer.from(jpeg, "base64"), jxl };
     for (const ext of formats) {
       await writeFile(target(ext), files[ext]);

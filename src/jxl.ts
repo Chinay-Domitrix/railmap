@@ -26,10 +26,13 @@ interface Encoder {
   ): number;
 }
 
+/** Vite supplies the worker factory. Node reuses the verified module across posters. */
+type Instantiate = (imports: WebAssembly.Imports) => Promise<WebAssembly.Instance>;
+
 /** WASI uses random_get to initialize the stack guard. No files or streams are available. */
-function createEncoder(module: WebAssembly.Module): Encoder {
+async function createEncoder(instantiate: Instantiate): Promise<Encoder> {
   const badDescriptor = () => 8; // WASI EBADF
-  const instance = new WebAssembly.Instance(module, {
+  const instance = await instantiate({
     wasi_snapshot_preview1: {
       fd_close: badDescriptor,
       fd_seek: badDescriptor,
@@ -46,8 +49,8 @@ function createEncoder(module: WebAssembly.Module): Encoder {
 }
 
 /** Encode contiguous 8-bit RGBA in a fresh, memory-limited instance. */
-export function encodeJxl(
-  module: WebAssembly.Module,
+export async function encodeJxl(
+  instantiate: Instantiate,
   rgba: Uint8Array | Uint8ClampedArray,
   width: number,
   height: number
@@ -61,7 +64,7 @@ export function encodeJxl(
   ) {
     throw new RangeError("Invalid JPEG XL pixel dimensions");
   }
-  const codec = createEncoder(module);
+  const codec = await createEncoder(instantiate);
   // Reserve the first word for the output address returned by the C API.
   const slot = codec.malloc(4 + rgba.byteLength);
   if (!slot) throw new Error("Not enough memory for the JPEG XL input");

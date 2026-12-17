@@ -339,6 +339,7 @@ function SearchBox({ ctrl }: Props) {
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && e.target instanceof Element && e.target.closest("#searchbox")) close();
       if (e.key === "/" && e.target !== input.current && !document.querySelector("[role=dialog]")) {
         e.preventDefault();
         show();
@@ -356,13 +357,7 @@ function SearchBox({ ctrl }: Props) {
   }, []);
   return (
     <>
-      <div
-        id="searchbox"
-        data-open={open}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") close();
-        }}
-      >
+      <div id="searchbox" data-open={open}>
         {/* The map ranks aliases and service names together. A second text
             filter would discard results whose visible name differs from the alias. */}
         <Combobox.Root<SearchResult>

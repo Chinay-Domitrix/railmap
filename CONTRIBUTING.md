@@ -41,6 +41,10 @@ For Python changes, [set up uv](docs/maintenance.md#python-setup) and run `pnpm 
 This runs Ruff and ty with the versions in [uv.lock](uv.lock). Commit dependency changes in
 [pyproject.toml](pyproject.toml) together with the updated lockfile.
 
+To reproduce the [CI coverage checks](docs/maintenance.md#coverage-and-sonarqube-cloud), run
+`pnpm run coverage` followed by `uv run --locked python tests/quality.py coverage`. Both line and branch
+coverage must reach 100%. GitHub retains the reports for 14 days.
+
 Choose widely used, actively maintained libraries. For dependency changes, include the lockfile and
 describe any new transitive dependencies or install scripts. See [dependency review](docs/maintenance.md#dependency-review).
 

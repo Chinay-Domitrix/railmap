@@ -166,13 +166,6 @@ export function scaleBar(c: Camera) {
   return { label: +miles.toPrecision(3) + " mi", length: Math.round(miles / milesPerPx) };
 }
 
-/** Read a zone-relative manifest or catalog. An HTTP error rejects before JSON parsing. */
-export async function loadJSON<T>(url: string): Promise<T> {
-  const res = await fetch("/zones/" + url);
-  if (!res.ok) throw new Error("Map data not available: " + url);
-  return res.json();
-}
-
 /**
  * Douglas–Peucker simplification. The tolerance uses the input coordinates,
  * so callers can simplify a coastline in projected degrees or a drawn lane in

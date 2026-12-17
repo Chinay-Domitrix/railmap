@@ -14,6 +14,8 @@ import type { Art } from "./diagram";
 export type Corridor = { path: Path; services: string[] };
 type Link = { a: XY; b: XY; services: string[] };
 const key = ([x, y]: XY) => x.toFixed(8) + "," + y.toFixed(8);
+// Keys are identifiers. Keep code-unit ordering independent of the build locale.
+const compareKeys = (a: string, b: string) => (a < b ? -1 : Number(a > b));
 const distance = (a: XY, b: XY) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 /**
@@ -26,7 +28,7 @@ const distance = (a: XY, b: XY) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 function compact(links: Link[], tolerance: number): Corridor[] {
   const nodes = new Map<string, Link[]>();
   for (const link of links) {
-    link.services.sort();
+    link.services.sort(compareKeys);
     for (const p of [link.a, link.b]) {
       const id = key(p);
       if (!nodes.has(id)) nodes.set(id, []);
@@ -301,7 +303,7 @@ export function geographicCorridors(rail: Rail): Corridor[] {
       const a = linked[i - 1],
         b = linked[i];
       if (a === b || distance(a, b) < 1e-8) continue;
-      const k = [key(a), key(b)].sort().join("/");
+      const k = [key(a), key(b)].sort(compareKeys).join("/");
       if (!links.has(k)) links.set(k, { a, b, services: [] });
       const services = links.get(k)!.services;
       if (!services.includes(id)) services.push(id);

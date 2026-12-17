@@ -86,17 +86,38 @@ selects the web runtime for both module formats. The matching pnpm overrides omi
 When upgrading Wrangler, check whether the patch and overrides can be removed together, then run
 `pnpm exec wrangler deploy --dry-run` against a fresh build.
 
-## Automatic analysis
+## Coverage and SonarQube Cloud
 
-[Railmap on SonarQube Cloud](https://sonarcloud.io/project/overview?id=Chinay-Domitrix_railmap) uses
-[automatic analysis](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis)
-through the GitHub App. [`.sonarcloud.properties`](../.sonarcloud.properties) defines the source and
-test paths. Check **SonarCloud Code Analysis** on GitHub for the result of a push to `main`.
+Run `pnpm run coverage` with Chromium and the locked Python environment installed. This builds the maps,
+captures every sheet level, runs the test suites and writes `coverage/lcov.info` and `coverage/python.xml`.
+The browser and Node report V8 execution ranges. [The reporter](../tests/report.mjs) merges them and maps
+the bundles back to source files. Python uses coverage.py with branch measurement. Run a normal
+`pnpm build` before serving a release so that the browser bundles are minified and contain no source maps.
 
-The optional [SonarQube CLI](https://docs.sonarsource.com/sonarqube-cli) reads the project link from
-[`.sonar-config.json`](../.sonar-config.json). After signing in, run `sonar quality-gate status` from
-the repository root to retrieve the latest result. Manage automatic analysis under
-**Administration → Analysis Method** in SonarQube Cloud.
+[GitHub Actions](../.github/workflows/quality.yml) runs tests and checks line and branch coverage on
+pull requests. The coverage check requires every source file and rejects any missed line or branch.
+Report generation runs independently of that threshold so a failing check still produces diagnostics.
+
+On `main`, a separate job uploads both reports to
+[SonarQube Cloud](https://sonarcloud.io/project/overview?id=Chinay-Domitrix_railmap).
+[Scanner settings](../sonar-project.properties) define the project, source roots and report locations.
+Leave automatic analysis disabled under **Administration → Analysis Method** to avoid competing scans.
+The scanner reads `SONAR_TOKEN` from the GitHub environment `sonar`, restricted to the `main` branch.
+To rotate the token, replace that environment secret, confirm a successful upload, then revoke the old token.
+
+The Free plan uses the built-in Sonar way gate. The [Sonar policy check](../tests/quality.py)
+verifies the analysis revision and applies these stricter limits to both new and overall code.
+
+| Measure | Required result |
+| --- | --- |
+| Coverage | 100% with no uncovered lines or conditions |
+| Duplication | 0% with no duplicated lines |
+| Security, reliability and maintainability | A in each category |
+| Open issues | 0 |
+
+The check reads raw counts alongside percentages so rounding cannot hide a miss. Changes with no new
+executable lines have no new coverage percentage. To check the latest analysis from its exact commit, run
+`GITHUB_SHA=$(git rev-parse HEAD) uv run --locked python tests/quality.py sonar`.
 
 ## Publish to Cloudflare
 

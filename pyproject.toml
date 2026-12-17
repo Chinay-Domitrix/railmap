@@ -11,6 +11,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "coverage>=7.18.0",
     "ruff>=0.17.7",
     "ty>=1.4.0",
 ]
@@ -18,3 +19,11 @@ dev = [
 [tool.uv]
 # The generators run directly from scripts/ and produce static map data.
 package = false
+
+[tool.coverage.run]
+branch = true
+relative_files = true
+source = ["scripts"]
+
+[tool.coverage.xml]
+output = "coverage/python.xml"

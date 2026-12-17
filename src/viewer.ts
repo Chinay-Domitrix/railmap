@@ -177,8 +177,11 @@ export class Viewer {
    * in-flight download. Movement alone must never trigger a new layout.
    */
   update(sheet: Sheet, cam: Camera, view: View) {
-    const level = sheet.projection.levels.reduce((a, b) =>
-      Math.abs(Math.log(cam.scale / a)) < Math.abs(Math.log(cam.scale / b)) ? a : b
+    const levels = sheet.projection.levels;
+    if (!levels.length) throw new Error("The projection has no map sheets");
+    const level = levels.reduce(
+      (a, b) => (Math.abs(Math.log(cam.scale / a)) < Math.abs(Math.log(cam.scale / b)) ? a : b),
+      levels[0]
     );
     const id = sheet.prefix + level;
     const serviceId = view.highlight ? sheet.prefix + "line-" + view.highlight : "";

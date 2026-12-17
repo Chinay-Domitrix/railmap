@@ -3,7 +3,7 @@
 
 /** Check the actual SVG output in Chromium, independently of the layout grid. */
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import type { Catalog } from "../src/viewer";
 import type { Paper } from "../src/diagram";
 

@@ -8,10 +8,10 @@
  * should cause React to render that control again.
  */
 import "./style.css";
+import manifest from "../public/zones/index.json";
 import { Sheet, Viewer, type Catalog } from "./viewer";
 import {
   bounds,
-  loadJSON,
   project,
   scaleBar,
   world,
@@ -36,7 +36,11 @@ let redrawUI = () => {};
 const mobile = () => matchMedia("(max-width:700px)").matches;
 const cam: Camera = { center: [0, 0], scale: 1, width: map.clientWidth, height: map.clientHeight };
 let view: View = { visible: new Set(), showNames: true };
-let data: ZoneData, atlas: Sheet, zones: Zone[], geographic: Sheet, schematic: Sheet | undefined;
+// Resolve links against the bundled registry. A URL fragment can select a
+// known zone, but cannot supply a catalog URL or a path to another resource.
+const zones = manifest as Zone[];
+const catalogs = new Map(zones.map(({ id }) => [id, "/zones/" + id + "-index.json"]));
+let data: ZoneData, atlas: Sheet, geographic: Sheet, schematic: Sheet | undefined;
 let currentLoad = 0,
   frame = 0,
   lastUi = "";
@@ -459,7 +463,11 @@ async function changeZone(zone: Zone, params?: URLSearchParams) {
   // may replace the active projection, layer filters and document title.
   const epoch = ++currentLoad;
   if (!map.querySelector("svg")) $("loading").hidden = false;
-  const catalog = await loadJSON<Catalog>(zone.id + "-index.json");
+  const url = catalogs.get(zone.id);
+  if (!url) throw new Error("Unknown map zone");
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Map data not available: " + zone.id);
+  const catalog: Catalog = await response.json();
   if (epoch !== currentLoad) return;
   geographic = new Sheet(zone, catalog, "geographic");
   schematic = catalog.schematic ? new Sheet(zone, catalog, "schematic") : undefined;
@@ -551,7 +559,6 @@ export type Controls = typeof controls;
 /** Resolve the initial hash before mounting controls so saved views render the correct panel. */
 async function start() {
   const p = new URLSearchParams(location.hash.slice(1));
-  zones = await loadJSON<Zone[]>("index.json");
   await changeZone(zones.find((z) => z.id === p.get("z")) || zones[0], p);
   redrawUI = mountControls(controls, () => {
     map.dataset.ready = "true";

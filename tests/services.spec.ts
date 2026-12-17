@@ -2,7 +2,7 @@
 // See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
 
 /** Regression coverage for the station list and the SVG that appears on selection. */
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { readFileSync } from "node:fs";
 import type { Rail } from "../src/geo";
 import type { Art } from "../src/diagram";

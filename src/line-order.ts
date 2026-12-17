@@ -65,7 +65,7 @@ function divergence(p: Port, a: Band, b: Band) {
           .filter((q) => q !== p && q.run.bands.some((c) => shared(band, c)))
           .map((q) => turn(p, q))
           .filter((angle) => Math.abs(angle) <= Math.PI / 2 + 1e-6);
-        return angles.length > 1 ? angles.reduce((x, y) => x + y) / angles.length : turn(p, through);
+        return angles.length > 1 ? angles.reduce((x, y) => x + y, 0) / angles.length : turn(p, through);
       };
       const delta = heading(a, u) - heading(b, v);
       if (Math.abs(delta) > 1e-6) return delta;
