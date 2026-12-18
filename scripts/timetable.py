@@ -66,23 +66,23 @@ def service_days(archive: ZipFile, start: date):
     return days
 
 
-def line_ids(feed: str, trip: dict[str, str]) -> tuple[str, ...]:
+def line_ids(feed: str, trip: dict[str, str]) -> list[str]:
     """Resolve operator IDs and branches using the same service names as the atlas."""
     key = trip["route_id"]
     if feed == "marc" and trip["shape_id"] in {"116599", "116600"}:
-        return ("marc-through",)
+        return ["marc-through"]
     if feed in DC_LINES:
-        return (DC_LINES[feed][key],)
+        return [DC_LINES[feed][key]]
     if feed == "light":
         ends = trip["shape_id"].split("_")
         for end, line in [("PENN", "penn"), ("BWI", "bwi"), ("GB", "cromwell")]:
             if end in ends:
-                return ("light-" + line,)
+                return ["light-" + line]
         # A short turn on the common trunk serves both mapped patterns.
-        return ("light-bwi", "light-cromwell")
+        return ["light-bwi", "light-cromwell"]
     if feed == "njt":
         key = {"3": "2", "12": "11"}.get(key, key)
-    return (feed + "-" + key,)
+    return [feed + "-" + key]
 
 
 def dc_codes(rows, feed: str) -> dict[str, int]:

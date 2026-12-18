@@ -170,6 +170,36 @@ for (const zone of ["ny", "dc"] as const) {
   });
 
   for (const mode of ["schematic", "geographic"] as const) {
+    test(`${zone} ${mode} has a marker and name for every scheduled call at maximum zoom`, () => {
+      const { levels, rail } = catalog[mode]!;
+      const timetable = catalog.timetable!;
+      const missing: string[] = [];
+      for (const route of rail.routes) {
+        const calls = timetable.routes[route.id];
+        if (!calls) continue;
+        // At overview scales adjacent dots may merge. At the final scale a
+        // short turn must still contain every call in each hour it represents.
+        const drawings = new Map<string, Set<number>>();
+        for (let hour = 0; hour < 168; hour++) {
+          const variant = route.variants?.find((v) => v.slots.includes(hour));
+          const name = variant?.artwork ?? route.id;
+          if (!drawings.has(name)) {
+            const source = readFileSync(`dist/zones/${zone}-${mode}-line-${name}.svg`, "utf8");
+            const markup = source.split(`<symbol id="level-${levels.at(-1)}">`)[1].split("</symbol>")[0];
+            const dots = new Set(Array.from(markup.matchAll(/<g data-st="(\d+)"/g), (m) => Number(m[1])));
+            const labels = Array.from(markup.matchAll(/<text [^>]*?data-st="(\d+)"/g), (m) => Number(m[1]));
+            drawings.set(name, new Set(labels.filter((i) => dots.has(i))));
+          }
+          const shown = drawings.get(name)!;
+          for (const [id, profile] of Object.entries(calls)) {
+            const day = timetable.profiles[profile][Math.floor(hour / 24)];
+            if (day & (1 << (hour % 24)) && !shown.has(Number(id))) missing.push(`${name} at ${hour} omitted ${id}`);
+          }
+        }
+      }
+      expect(missing).toEqual([]);
+    });
+
     test(`${zone} ${mode} service markers touch their own painted paths and terminal names survive every zoom`, async ({
       page
     }) => {

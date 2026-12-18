@@ -250,3 +250,21 @@ test("the viewer rejects an empty catalog before displaying zoom controls", asyn
   await expect(page.locator("#loading")).toContainText("Could not load the map");
   await expect(page.locator("#map[data-ready]")).toHaveCount(0);
 });
+
+test("adding the map key drops a raster size that exceeds the memory limit", async ({ page }) => {
+  // The bare map fits at 4×, but the extra rows for the key push the
+  // result above the 16-megapixel limit. Never allocate that larger canvas.
+  await page.setViewportSize({ width: 1200, height: 865 });
+  await openMap(page);
+  await page.locator("#export").click();
+  await page.getByText("Current view", { exact: true }).click();
+  await page.getByRole("radio", { name: "PNG", exact: true }).click();
+  const key = page.getByRole("checkbox");
+  const size = page.locator("#exporter select");
+  await key.click();
+  await size.selectOption("4");
+  await expect(size).toHaveValue("4");
+  await key.click();
+  await expect(size).toHaveValue("1");
+  await expect(size.locator('option[value="4"]')).toHaveCount(0);
+});

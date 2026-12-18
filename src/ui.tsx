@@ -8,6 +8,7 @@
  * buttons and keyboard gestures use the same camera and zoom limits.
  */
 import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { createRoot, hydrateRoot } from "react-dom/client";
 
 import { Checkbox } from "@base-ui/react/checkbox";
@@ -95,7 +96,7 @@ function ExportMap({ ctrl }: Props) {
   const [full, setFull] = useState(true);
   const ctx = ctrl.state;
   const width = ctx.cam.width,
-    height = ctx.cam.height + (key ? footer(ctx).height : 0);
+    height = ctx.cam.height + (open && key ? footer(ctx).height : 0);
   // A multiplier scales both axes. Bound extra raster memory by pixel
   // count as well as longest side, including the optional legend height.
   const choices = [1, 2, 3, 4].filter(
@@ -932,8 +933,20 @@ export function mountControls(ctrl: Controls, onReady: () => void) {
   const header = first ? hydrateRoot(bar, renderHeader()) : createRoot(bar);
   if (!defaultState) root.render(<App ctrl={ctrl} />);
   if (!first) header.render(renderHeader());
+  let shown = data;
   return (panelChanged: boolean) => {
-    header.render(renderHeader());
-    if (panelChanged) startTransition(() => root.render(<App ctrl={ctrl} />));
+    // Header controls depend on the current projection and pending navigation.
+    // A pin move should not reconcile the menus, search and export dialog.
+    const state = ctrl.state;
+    if (!panelChanged || state.data !== shown) {
+      header.render(renderHeader());
+      shown = state.data;
+    }
+    if (!panelChanged) return;
+    // The viewer calls this from its animation frame. Commit a station card
+    // in that frame, before the compositor starts drawing the destination.
+    const renderPanel = () => root.render(<App ctrl={ctrl} />);
+    if (state.panel?.type === "station") flushSync(renderPanel);
+    else startTransition(renderPanel);
   };
 }

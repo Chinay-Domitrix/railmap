@@ -83,12 +83,12 @@ test("service windows change PATH patterns, search results and current-view expo
 
 test("an inactive line closes and leaves search", async ({ page }) => {
   await page.goto("/#hour=8&line=subway-W");
-  await expect(page.locator("#map #selection")).toBeVisible();
+  await page.locator("#map[data-ready] #selection").waitFor();
   await selectHour(page, 2);
   await expect(page.locator("#detail")).toHaveCount(0);
   const input = page.getByRole("combobox");
   await input.fill("subway W");
-  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(page.getByText("No stations or lines found.")).toBeVisible();
 });
 
 test("a bookmarked station explains missing service", async ({ page }) => {
@@ -146,6 +146,10 @@ test("a service that crosses an hour boundary shows only the scheduled calls", a
 
 test("a shared stripe with an idle first service opens the operating trains", async ({ page }) => {
   await page.goto("/#z=ny&view=schematic&lon=0.68&lat=0.57&s=2700&hour=8");
+  // The document includes an interactive-looking preview. Wait for the
+  // bookmarked level and pointer handlers before dispatching to a stripe.
+  await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", "ny-schematic-2700");
+  await page.mouse.move(700, 400);
   const stripe = page
     .locator('#map #targets [data-route="amtrak-36923"][data-corridor~="njt-2"][data-services~="amtrak-88"]')
     .first();

@@ -44,11 +44,11 @@ class TimetableTests(unittest.TestCase):
         self.assertEqual(calls["njt-2"][2], [0, 128, 0, 0, 0, 0, 128])
 
     def test_operator_branches(self):
-        self.assertEqual(timetable.line_ids("marc", {"route_id": "11704", "shape_id": "116599"}), ("marc-through",))
-        self.assertEqual(timetable.line_ids("marc", {"route_id": "11704", "shape_id": "116480"}), ("marc-brunswick",))
-        self.assertEqual(timetable.line_ids("light", {"route_id": "11693", "shape_id": "HV_GB"}), ("light-cromwell",))
+        self.assertEqual(timetable.line_ids("marc", {"route_id": "11704", "shape_id": "116599"}), ["marc-through"])
+        self.assertEqual(timetable.line_ids("marc", {"route_id": "11704", "shape_id": "116480"}), ["marc-brunswick"])
+        self.assertEqual(timetable.line_ids("light", {"route_id": "11693", "shape_id": "HV_GB"}), ["light-cromwell"])
         self.assertEqual(
-            timetable.line_ids("light", {"route_id": "11693", "shape_id": "NA_HV"}), ("light-bwi", "light-cromwell")
+            timetable.line_ids("light", {"route_id": "11693", "shape_id": "NA_HV"}), ["light-bwi", "light-cromwell"]
         )
 
     def test_compile_both_zones(self):
