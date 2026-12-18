@@ -11,9 +11,13 @@
 import { build } from "vite";
 import { readFileSync } from "node:fs";
 import { mkdir, copyFile, readFile, writeFile, readdir, unlink } from "node:fs/promises";
-// Keep the directory independent of the map editor and its dependencies.
-// Each document gets only its own CSS, with font URLs resolved by Vite.
-await build({ publicDir: false, build: { rolldownOptions: { input: ["index.html", "directory.html"] } } });
+
+// Bundle the viewer and directory independently. The viewer inlines its
+// entire stylesheet, so a lazy import of the exporter must not preload a
+// second copy of that stylesheet and font. The directory has its own CSS.
+await build({ publicDir: false, build: { cssCodeSplit: false } });
+await build({ publicDir: false, build: { emptyOutDir: false, rolldownOptions: { input: "directory.html" } } });
+
 async function styledPage(file) {
   const html = await readFile(file, "utf8");
   return html.replace(/<link rel="stylesheet" crossorigin href="(\/assets\/[^"]+\.css)">/g, (_, path) => {

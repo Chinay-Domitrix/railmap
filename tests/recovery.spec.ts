@@ -306,6 +306,12 @@ test("a second form submission while encoding cannot start a second download", a
     await waiting;
     await route.continue();
   });
+  // The only new font request should come from embedding it in the SVG.
+  // A lazy stylesheet can cause a second one even with a single submission.
+  const stylesheets: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "stylesheet") stylesheets.push(request.url());
+  });
   const first = page.waitForRequest("**/*.woff2");
   await page.getByRole("button", { name: "Download SVG" }).click();
   await first;
@@ -316,6 +322,7 @@ test("a second form submission while encoding cannot start a second download", a
   release();
   const download = await pending;
   expect(download.suggestedFilename()).toBe("railmap-ny.svg");
+  expect(stylesheets).toEqual([]);
   expect(requests).toBe(1);
   const available = () =>
     page.evaluate(async (url) => {
