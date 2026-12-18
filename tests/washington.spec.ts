@@ -231,28 +231,35 @@ test("a failed cold catalog keeps the old city usable and allows a retry without
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-schematic-/);
 });
 
-test("an HTML response during a zone switch keeps the old city and identifies the failed drawing", async ({ page }) => {
-  await page.route(
-    "**/dc-schematic-*.svg",
-    (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "text/html; charset=utf-8",
-        body: "<title>Sign in to continue</title>"
-      }),
-    { times: 1 }
-  );
-  await page.goto("/");
-  await choose(page, "Washington, DC");
-  const notice = page.locator("#loading");
-  await expect(notice).toContainText("Could not load Washington, DC");
-  await expect(notice).toContainText("Unexpected web page (HTTP 200)");
-  await expect(notice.locator("code")).toHaveText(/\/zones\/dc-schematic-\d+\.svg$/);
-  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
-  await choose(page, "Washington, DC");
-  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-schematic-/);
-  await expect(notice).toBeHidden();
-});
+for (const [status, reason] of [
+  [403, "Access denied"],
+  [200, "Unexpected web page"]
+] as const) {
+  test(`an HTML response with HTTP ${status} identifies the failed drawing and keeps the previous city`, async ({
+    page
+  }) => {
+    await page.route(
+      "**/dc-schematic-*.svg",
+      (route) =>
+        route.fulfill({
+          status,
+          contentType: "text/html; charset=utf-8",
+          body: "<title>Sign in to continue</title>"
+        }),
+      { times: 1 }
+    );
+    await page.goto("/");
+    await choose(page, "Washington, DC");
+    const notice = page.locator("#loading");
+    await expect(notice).toContainText("Could not load Washington, DC");
+    await expect(notice).toContainText(`${reason} (HTTP ${status})`);
+    await expect(notice.locator("code")).toHaveText(/\/zones\/dc-schematic-\d+\.svg$/);
+    await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
+    await choose(page, "Washington, DC");
+    await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-schematic-/);
+    await expect(notice).toBeHidden();
+  });
+}
 
 test("a cold switch requests only the chosen city, without a catalog waterfall", async ({ page }) => {
   const requests: string[] = [];
