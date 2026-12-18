@@ -22,6 +22,8 @@ NETWORKS = {
     "phl": "septa regional patco njt amtrak",
     "sf": "bart muni historic cable caltrain vta smart ace amtrak air",
     "sju": "pr",
+    "cu": "fcc regional suburban hershey",
+    "do": "opret",
 }
 
 
@@ -68,6 +70,10 @@ class MetroTests(unittest.TestCase):
     def test_local_service(self):
         for zone in load("index.json"):
             with self.subTest(zone=zone["id"]):
+                # Cuba publishes dated departures. A recurring weekly filter would imply runs on the wrong dates.
+                if zone["id"] == "cu":
+                    self.assertNotIn("timetable", zone)
+                    continue
                 hours = load(zone["timetable"])
                 self.assertEqual(set(hours["routes"]), set(hours["runs"]))
                 for profile in hours["profiles"]:
@@ -83,10 +89,26 @@ class MetroTests(unittest.TestCase):
                         self.assertEqual(set(hours[field][key]), calls, key)
                         self.assertTrue(all(0 <= n < len(hours["profiles"]) for n in hours[field][key].values()))
 
+    def test_santo_domingo_transfer_and_closing_hour(self):
+        rail = load("do-rail.json")
+        transfers = [s["name"] for s in rail["stations"] if len(s["routes"]) > 1]
+        self.assertEqual(transfers, ["Juan Pablo Duarte"])
+        self.assertEqual(len(rail["stations"]), 38)
+        timetable = load("do-hours.json")
+        for calls in timetable["routes"].values():
+            for profile in set(calls.values()):
+                for day, hours in enumerate(timetable["profiles"][profile]):
+                    # At 10 PM the Metro still has a half hour of weekday service.
+                    active = [hour for hour in range(24) if hours & (1 << hour)]
+                    self.assertEqual(active, list(range(6, 23 if day < 5 else 22)))
+
     def test_split_services_keep_their_own_stops(self):
         for region, key, count, terminal in [
             ("hon", "hart-181", 13, "Kahauiki · Kalihi Transit Center"),
             ("sju", "pr-tu", 16, "Sagrado Corazón"),
+            ("do", "opret-1", 16, "Mamá Tingó"),
+            ("do", "opret-2", 23, "Pablo Adón Guzmán · Los Alcarrizos"),
+            ("cu", "fcc-1", 10, "La Habana · La Coubre"),
             ("mia", "dade-green", 22, "Palmetto"),
             ("mia", "dade-orange", 16, "Miami International Airport"),
             ("la", "arrow-redlands", 5, "Redlands - University"),

@@ -39,6 +39,8 @@ export type Zone = {
   borders?: string;
   annotations: string;
   sourceNotes: string;
+  /** Credit OpenStreetMap on the map and on every export that uses its geographic data. */
+  openStreetMap?: boolean;
   /** Optional local-hour timetable and its coverage notes. */
   timetable?: string;
   scheduleNote?: string;

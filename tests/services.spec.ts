@@ -105,18 +105,35 @@ const throughServices = {
   }
 };
 
+/** A visible label alone could be detached from the path. Require a marker for the same station ID. */
+function labeledStops(zone: string, mode: string, name: string, level: number) {
+  const source = readFileSync(`dist/zones/${zone}-${mode}-line-${name}.svg`, "utf8");
+  const markup = source.split(`<symbol id="level-${level}">`)[1].split("</symbol>")[0];
+  const dots = new Set(Array.from(markup.matchAll(/<g data-st="(\d+)"/g), (m) => Number(m[1])));
+  const labels = Array.from(markup.matchAll(/<text [^>]*?data-st="(\d+)"/g), (m) => Number(m[1]));
+  return new Set(labels.filter((i) => dots.has(i)));
+}
+
 // The registry includes every shipped zone. A new street rail network must
 // keep both directional stops legible even on blocks shared by several lines.
 const regions: Zone[] = read("public/zones/index.json");
 for (const { id: zone } of regions) {
   const catalog: Catalog = read(`dist/zones/${zone}-index.json`);
   for (const mode of ["schematic", "geographic"] as const) {
-    if (!catalog[mode] || !catalog.timetable) continue;
-    test(`${zone} ${mode} has a marker and name for every scheduled call at maximum zoom`, () => {
+    if (!catalog[mode]) continue;
+    test(`${zone} ${mode} has a marker and name for every call at maximum zoom`, () => {
       const { levels, rail } = catalog[mode]!;
-      const timetable = catalog.timetable!;
+      const timetable = catalog.timetable;
       const missing: string[] = [];
       for (const route of rail.routes) {
+        // Where departures have no weekly pattern, check the complete route as displayed at all hours.
+        if (!timetable) {
+          const shown = labeledStops(zone, mode, route.id, levels.at(-1)!);
+          for (const id of route.stopSequences.flat()) {
+            if (!shown.has(id)) missing.push(`${route.id} omitted ${id}`);
+          }
+          continue;
+        }
         const calls = timetable.routes[route.id];
         if (!calls) continue;
         // At overview scales adjacent dots may merge. At the final scale a
@@ -126,11 +143,7 @@ for (const { id: zone } of regions) {
           const variant = route.variants?.find((v) => v.slots.includes(hour));
           const name = variant?.artwork ?? route.id;
           if (!drawings.has(name)) {
-            const source = readFileSync(`dist/zones/${zone}-${mode}-line-${name}.svg`, "utf8");
-            const markup = source.split(`<symbol id="level-${levels.at(-1)}">`)[1].split("</symbol>")[0];
-            const dots = new Set(Array.from(markup.matchAll(/<g data-st="(\d+)"/g), (m) => Number(m[1])));
-            const labels = Array.from(markup.matchAll(/<text [^>]*?data-st="(\d+)"/g), (m) => Number(m[1]));
-            drawings.set(name, new Set(labels.filter((i) => dots.has(i))));
+            drawings.set(name, labeledStops(zone, mode, name, levels.at(-1)!));
           }
           const shown = drawings.get(name)!;
           for (const [id, profile] of Object.entries(calls)) {

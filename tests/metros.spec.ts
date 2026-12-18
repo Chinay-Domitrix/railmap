@@ -13,15 +13,15 @@ test("a short viewport can reach the last metro and carry the local hour between
   await page.locator("#zone").click();
   const menu = page.getByRole("menu");
   expect(await menu.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-  const destination = page.getByRole("menuitem", { name: "San Juan" });
+  const destination = page.getByRole("menuitem", { name: "Santo Domingo" });
   await destination.scrollIntoViewIfNeeded();
   await expect(destination).toBeInViewport();
   await destination.click();
-  await expect(sheet).toHaveAttribute("data-sheet", /^sju-geographic-/);
+  await expect(sheet).toHaveAttribute("data-sheet", /^do-geographic-/);
   await expect(page).toHaveURL(/hour=8/);
   await page.locator("#layers").click();
   await page.locator(".serviceTime").click();
-  await expect(page.locator("#hours")).toContainText("San Juan (AST)");
+  await expect(page.locator("#hours")).toContainText("Santo Domingo (AST)");
   await page.keyboard.press("Escape");
   await page.locator("#export").click();
   await page.getByText("Current view", { exact: true }).click();
@@ -29,6 +29,7 @@ test("a short viewport can reach the last metro and carry the local hour between
   await page.getByRole("button", { name: "Download SVG" }).click();
   const svg = await readFile(await (await waiting).path(), "utf8");
   expect(svg).toContain("Mon · 8 AM–9 AM AST");
+  expect(svg).toContain("© OpenStreetMap contributors");
 });
 
 test("a West Coast service bookmark opens in either projection with the same branch and stops", async ({ page }) => {
@@ -44,4 +45,24 @@ test("a West Coast service bookmark opens in either projection with the same bra
   await page.locator("#geographic").click();
   await expect(selection("geographic")).toBeVisible();
   await expect(stops).toHaveText(names);
+});
+
+test("Cuba keeps the projection and credit, and clears the previous region's weekly filter", async ({ page }) => {
+  await page.goto("/#z=do&view=geographic&hour=8");
+  const sheet = page.locator("#map[data-ready] > svg");
+  await expect(sheet).toHaveAttribute("data-sheet", /^do-geographic-/);
+  await page.locator("#zone").click();
+  await page.getByRole("menuitem", { name: "Cuba" }).click();
+  await expect(sheet).toHaveAttribute("data-sheet", /^cu-geographic-/);
+  await expect(page).not.toHaveURL(/hour=/);
+  await expect(page.locator(".serviceTime")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible();
+  await page.locator("#export").click();
+  await page.getByText("Current view", { exact: true }).click();
+  await page.getByRole("checkbox").click();
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download SVG" }).click();
+  const svg = await readFile(await (await waiting).path(), "utf8");
+  expect(svg).toContain("© OpenStreetMap contributors");
+  expect(svg).not.toContain("8 AM–9 AM AST");
 });

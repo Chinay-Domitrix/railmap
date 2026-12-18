@@ -6,6 +6,11 @@ import { borderSymbol } from "./borders";
 import { esc, scaleBar, type ZoneData } from "./geo";
 import type { Snapshot } from "./export";
 
+/** Keep attribution legible in raster copies, including when the map key is hidden. */
+export function osmAttribution(bottom: number) {
+  return `<g transform="translate(0 ${bottom - 15})"><rect width="285" height="15" fill="white"/><text x="20" y="10" font-weight="450" font-size="9" fill="#506072">© OpenStreetMap contributors · ODbL · osm.org/copyright</text></g>`;
+}
+
 /**
  * Use up to four distinct service colors in both the layer picker and the exported key.
  * The subway uses one network swatch because a sample would omit most trunk colors.
@@ -51,7 +56,9 @@ export function footer({ cam, data, view, heading }: Pick<Snapshot, "cam" | "dat
     return { name: n.name, mark: `${bars}<circle cx="12" r="4" fill="white" stroke="${colors[0]}" stroke-width="2"/>` };
   });
   if (data.zone.borders) entries.push({ name: "State border", mark: borderSymbol("M0 0H25") });
-  const height = 82 + Math.ceil(entries.length / cols) * 22;
+  const dateBaseline = 73 + Math.ceil(entries.length / cols) * 22;
+  const height = dateBaseline + (data.zone.openStreetMap ? 21 : 9);
+  const credit = data.zone.openStreetMap ? osmAttribution(height) : "";
   const labels = entries
     .map(({ name, mark }, i) => {
       const x = 20 + ((i % cols) * (width - 28)) / cols,
@@ -61,6 +68,6 @@ export function footer({ cam, data, view, heading }: Pick<Snapshot, "cam" | "dat
     .join("");
   return {
     height,
-    content: `<g transform="translate(0 ${cam.height})" font-size="12" font-weight="550" fill="#142238"><rect width="${width}" height="${height}" fill="white"/><path d="M0 0H${width}" stroke="#cad5dc"/><text x="20" y="30" font-size="16" font-weight="730">${esc(title)}</text>${caption}${labels}<text x="20" y="${height - 9}" font-weight="450" font-size="9" fill="#506072">${stamp}${esc(data.rail.date)} · Railmap${data.zone.id === "ny" && !stamp ? " · Newark AirTrain © OpenStreetMap contributors" : ""}</text></g>`
+    content: `<g transform="translate(0 ${cam.height})" font-size="12" font-weight="550" fill="#142238"><rect width="${width}" height="${height}" fill="white"/><path d="M0 0H${width}" stroke="#cad5dc"/><text x="20" y="30" font-size="16" font-weight="730">${esc(title)}</text>${caption}${labels}<text x="20" y="${dateBaseline}" font-weight="450" font-size="9" fill="#506072">${stamp}${esc(data.rail.date)} · Railmap${data.zone.id === "ny" && !stamp ? " · Newark AirTrain © OpenStreetMap contributors" : ""}</text>${credit}</g>`
   };
 }

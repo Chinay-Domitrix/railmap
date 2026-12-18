@@ -499,5 +499,63 @@
       [-66.03678, 18.37929]
     ],
     "sourceNotes": "sju-sources.html"
+  },
+  {
+    "id": "cu",
+    "name": "Cuba",
+    "localTime": "Cuba time",
+    "openStreetMap": true,
+    "diagram": "cu-diagram.json",
+    "paper": "cu-paper.json",
+    "rail": "cu-rail.json",
+    "coast": "cu-coast.json",
+    "annotations": "cu-labels.json",
+    "center": [-79.65, 21.55],
+    "width": 11.65,
+    "posterScale": 1375,
+    "boundary": [
+      [-85.16, 22.1],
+      [-83.55, 23.39],
+      [-81.7, 23.51],
+      [-78.75, 22.96],
+      [-74.0, 20.94],
+      [-73.94, 19.49],
+      [-77.65, 19.43],
+      [-81.28, 21.04],
+      [-84.91, 21.27]
+    ],
+    "sourceNotes": "cu-sources.html",
+    "detail": {
+      "name": "La Habana",
+      "center": [-82.355, 23.017],
+      "scale": 7200,
+      "width": 3510,
+      "height": 3650
+    }
+  },
+  {
+    "id": "do",
+    "name": "Santo Domingo",
+    "localTime": "AST",
+    "openStreetMap": true,
+    "timetable": "do-hours.json",
+    "scheduleNote": "Approximate Metro hours in Santo Domingo. OPRET publishes system hours, not per-station times. Weekends follow the 10 PM closing time. Holiday hours may differ.",
+    "diagram": "do-diagram.json",
+    "paper": "do-paper.json",
+    "rail": "do-rail.json",
+    "coast": "do-coast.json",
+    "annotations": "do-labels.json",
+    "center": [-69.931, 18.493],
+    "width": 0.238,
+    "posterScale": 24800,
+    "boundary": [
+      [-70.04, 18.54],
+      [-69.916, 18.58],
+      [-69.823, 18.538],
+      [-69.813, 18.444],
+      [-69.962, 18.406],
+      [-70.041, 18.444]
+    ],
+    "sourceNotes": "do-sources.html"
   }
 ]

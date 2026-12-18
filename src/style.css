@@ -598,6 +598,17 @@ main {
 #north b {
   font-weight: 750;
 }
+.mapCredit {
+  position: absolute;
+  bottom: 0;
+  left: var(--pad);
+  padding: 0 5px;
+  border-radius: 3px 3px 0 0;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 10px;
+  line-height: 14px;
+}
 #legend {
   position: absolute;
   bottom: var(--pad);

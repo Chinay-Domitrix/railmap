@@ -891,6 +891,11 @@ export function App({ ctrl }: Props) {
           <LocateFixed />
         </button>
       </div>
+      {ctrl.state.data.zone.openStreetMap && (
+        <a className="mapCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+          © OpenStreetMap contributors
+        </a>
+      )}
       <div id="legend" className="card">
         <span>
           <i className="stopSymbol" />

@@ -40,8 +40,8 @@ The Lorton Auto Train terminal and Lorton VRE station are separate.
 
 ## Regional snapshots
 
-The December 18, 2026 snapshots cover scheduled passenger rail in the regions below. The source notes for each map link
-to the operator feeds and identify approximate alignments. The map ends at a regional boundary even when a train runs
+The December 18, 2026 snapshots cover passenger rail in the regions below. The source notes for each map link to the
+available sources and identify approximate alignments. The map ends at a regional boundary even when a train runs
 farther. Intercity services can therefore appear in more than one zone.
 
 | Map and sources                                           | Coverage                                                                                                           |
@@ -50,15 +50,17 @@ farther. Intercity services can therefore appear in more than one zone.
 | [Boston](../public/zones/bos-sources.html)                | MBTA subway, Green Line, Mattapan Line, Commuter Rail, CapeFLYER and Amtrak                                        |
 | [Chicago](../public/zones/chi-sources.html)               | CTA, Metra, both South Shore corridors, Amtrak and O’Hare airport trains                                           |
 | [Cleveland](../public/zones/cle-sources.html)             | RTA Red, Blue, Green and Waterfront lines, Lake Shore Limited and Floridian                                        |
+| [Cuba](../public/zones/cu-sources.html)                   | Ferrocarriles de Cuba, regional routes, Havana suburban trains and the Hershey–Jaruco electric branch              |
 | [Honolulu](../public/zones/hon-sources.html)              | Skyline from East Kapolei to Kalihi Transit Center                                                                 |
 | [Los Angeles](../public/zones/la-sources.html)            | Metro Rail, Metrolink, Arrow, Amtrak and Angels Flight                                                             |
 | [Miami](../public/zones/mia-sources.html)                 | Metrorail, Metromover, Tri-Rail, Brightline, Amtrak, MIA Mover and Skytrain                                        |
 | [Philadelphia](../public/zones/phl-sources.html)          | SEPTA Metro and Regional Rail, PATCO, NJ Transit Atlantic City Rail Line and River LINE, Amtrak                    |
 | [San Francisco Bay Area](../public/zones/sf-sources.html) | BART, Muni Metro, streetcars and cable cars, VTA, Caltrain, SMART, ACE, Amtrak including Gold Runner, SFO AirTrain |
 | [San Juan](../public/zones/sju-sources.html)              | Tren Urbano between Bayamón and Sagrado Corazón                                                                    |
+| [Santo Domingo](../public/zones/do-sources.html)          | Metro lines 1 and 2, including the extension to Los Alcarrizos                                                     |
 
 These maps are maintained as snapshots in `public/zones`. The New York and Washington import commands below only rebuild
-those two regions. For a regional update, match the station’s `codes` to the operator's GTFS parent station or platform.
+those two regions. For a GTFS update, match the station’s `codes` to the operator's GTFS parent station or platform.
 Keep existing array indices when changing a stop. Check each direction for one-way platforms and branches before editing
 the ordered sections. Preserve a loop's return to the first station. A route ID can represent multiple services in a
 feed. Miami's Orange Line trips serve the airport, while Green Line trips serve Palmetto. Metrolink lists Arrow trips
@@ -68,6 +70,25 @@ Update the geographic endpoints, diagram segments and timetable together. Check 
 lines with `uv run --locked python -m unittest tests.test_borders tests.test_metros`. The build also checks the
 schematic shoreline and fits labels on the full-network posters. See [Editing the rail map](cartography.md) for
 coordinate systems and drawing conventions.
+
+### Cuba and the Dominican Republic
+
+The `cu-*` and `do-*` maps use © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) data from
+Geofabrik’s [Cuba](https://download.geofabrik.de/central-america/cuba.html) and
+[Hispaniola](https://download.geofabrik.de/central-america/haiti-and-domrep.html) extracts. The adapted geographic and
+schematic data in [public/zones](../public/zones) are available under the
+[Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+Station codes beginning with `osm:n` identify the source node. Follow the ways in each passenger route relation between
+successive stations. Preserve common vertices where services share track, even when one train skips stops. Check the
+station order against both the diagram and the service list before replacing a snapshot.
+
+- Cuba’s 28 corridors include intermittent services. The route notes identify unconfirmed operations. National trains
+  run on specific dates, so a weekly schedule would show trains on days when they do not run. Leave the timetable unset
+  until dated service can be represented. The geographic poster has a separate Havana panel.
+- In Santo Domingo, both lines use the same station record at Juan Pablo Duarte. Línea 2 runs through María Montez to
+  Los Alcarrizos. The local hour filter uses OPRET’s system hours. A partially served hour is included, so the 10 PM
+  slot appears on weekdays when service ends at 10:30 PM.
 
 ## Python setup
 

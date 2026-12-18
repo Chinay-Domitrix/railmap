@@ -8,7 +8,7 @@
  */
 import fontURL from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import night from "./dark-map.css?raw";
-import { footer } from "./key";
+import { footer, osmAttribution } from "./key";
 import { esc, type Camera, type View, type ZoneData } from "./geo";
 
 /** Live map references for the current view. Wait for Viewer.ready() before reading the sheet. */
@@ -32,7 +32,7 @@ async function font() {
 async function vector(ctx: Snapshot, key: boolean) {
   const { cam, map, data } = ctx;
   const root = map.querySelector("svg")!.cloneNode(true) as SVGSVGElement;
-  const extra = key ? footer(ctx) : { height: 0, content: "" };
+  const extra = key ? footer(ctx) : { height: 0, content: data.zone.openStreetMap ? osmAttribution(cam.height) : "" };
   const height = cam.height + extra.height;
   const width = cam.width;
   root.querySelector("#targets")?.remove();

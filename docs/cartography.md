@@ -328,7 +328,8 @@ define the required fields and coordinate formats.
    in degrees of longitude, and `boundary` polygon. Use `mobileCenter` for an optional starting point on small screens.
    The first zone in the index opens by default.
 2. Provide `rail`, `coast`, `annotations`, and `sourceNotes` files relative to the index. The viewer embeds the source
-   notes as HTML. Use trusted markup and include attribution and coverage limits.
+   notes as HTML. Use trusted markup and include attribution and coverage limits. Set `openStreetMap` to `true` for
+   regions based on OpenStreetMap. The credit stays visible on the map and in downloads, even with the key hidden.
 3. Give each route one or more polylines and ordered `stopSequences`. Verify that all station route IDs resolve and the
    sequences cover all served stations. Use consistent geographic coordinates for services that cross zone boundaries.
    Each zone loads independently.
