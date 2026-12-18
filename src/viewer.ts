@@ -296,6 +296,9 @@ function moveSurface(svg: SVGSVGElement, level: number, cam: Camera, cx: number,
 function place(svg: SVGSVGElement, sheet: Sheet, cam: Camera, view: View, serviceId: string, moving = false) {
   const current = Number(svg.dataset.sheet!.slice(sheet.prefix.length));
   const [cx, cy] = screen(sheet.dimensions(current), cam.center);
+  // Only promote the sheet during input. Retaining a separate layer when
+  // idle costs GPU memory and changes subpixel text antialiasing in Chromium.
+  svg.style.willChange = moving ? "transform" : "";
   if (moving) moveSurface(svg, current, cam, cx, cy);
   else {
     svg.style.removeProperty("transform");

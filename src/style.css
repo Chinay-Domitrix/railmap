@@ -297,9 +297,6 @@ main {
   background: var(--paper-edge);
   will-change: opacity;
 }
-#map > svg {
-  will-change: transform;
-}
 #viewport > [aria-hidden] {
   z-index: -1;
 }

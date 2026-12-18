@@ -120,6 +120,7 @@ test("memory-limited gestures reuse the painted sheet then restore native resolu
   expect(initial.after).toEqual(initial.before);
   await expect.poll(() => map.evaluate((svg) => svg.style.transform)).toBe("");
   await expect(map).not.toHaveAttribute("viewBox", initial.before!);
+  await expect(map).toHaveCSS("will-change", "auto");
   await page.locator("#geographic").click();
   await expect(map).toHaveAttribute("data-sheet", /^ny-geographic-/);
   await expect(page.locator("#viewport > div")).toHaveCount(1);
