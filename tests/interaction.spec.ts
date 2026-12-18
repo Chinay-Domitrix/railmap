@@ -170,12 +170,32 @@ test("failed sheet requests give a retry message and never replace the previous 
   await openMap(page);
   await page.locator("#geographic").click();
   await expect(page.locator("#loading")).toContainText("Move the map to retry");
+  await expect(page.locator("#loading")).toContainText("HTTP 503");
+  await expect(page.locator("#loading code")).toHaveText(/\/zones\/ny-geographic-\d+\.svg$/);
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
   await page.unroute("**/zones/ny-geographic-*.svg");
   await page.mouse.move(680, 410);
   await page.mouse.wheel(0, -70);
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
   await expect(page.locator("#loading")).toBeHidden();
+});
+
+test("a challenged line reports the verification step and clears on close", async ({ page }) => {
+  await page.route("**/ny-schematic-line-subway-G.svg", (route) =>
+    route.fulfill({
+      status: 403,
+      headers: { "cf-mitigated": "challenge" },
+      contentType: "text/html",
+      body: "<title>Challenge</title>"
+    })
+  );
+  await openMap(page, "#line=subway-G");
+  const notice = page.locator("#loading");
+  await expect(notice).toContainText("Verification required (HTTP 403)");
+  await expect(notice).toContainText("Cloudflare security check");
+  await expect(notice).toContainText("/zones/ny-schematic-line-subway-G.svg");
+  await page.locator("#detail .close").click();
+  await expect(notice).toBeHidden();
 });
 
 test("failed viewport export preserves choices and displays a retryable error", async ({ page }) => {
@@ -189,7 +209,13 @@ test("failed viewport export preserves choices and displays a retryable error", 
   await page.route("**/*.woff2", (route) => route.fulfill({ status: 503 }));
   await page.getByRole("button", { name: "Download JPEG" }).click();
   await expect(page.locator("#error")).toContainText("Could not export");
+  await expect(page.locator("#error")).toContainText("HTTP 503");
+  await expect(page.locator("#error")).toContainText(".woff2");
   await expect(page.getByRole("button", { name: "Download JPEG" })).toBeEnabled();
+  await page.route("**/*.woff2", (route) => route.abort("blockedbyclient"));
+  await page.getByRole("button", { name: "Download JPEG" }).click();
+  await expect(page.locator("#error")).toContainText("No response received");
+  await expect(page.locator("#error")).not.toContainText("HTTP 503");
 });
 
 test("line focus respects hidden labels and nearby stops navigate to another station", async ({ page }) => {

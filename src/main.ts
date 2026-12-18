@@ -8,6 +8,7 @@
  * should cause React to render that control again.
  */
 import "./style.css";
+import { fetchAsset, showLoadError } from "./assets";
 import manifest from "../public/zones/index.json";
 import { Sheet, Viewer, lowMemory, nearestLevel, downloadDrawing, type Catalog } from "./viewer";
 import {
@@ -596,8 +597,7 @@ const catalogs = new Map<RegisteredZone, Promise<ZoneSheets>>();
 const readyZones = new Map<RegisteredZone, ZoneSheets>();
 
 async function readZone(zone: RegisteredZone) {
-  const response = await fetch(zone.catalog, { priority: "high" });
-  if (!response.ok) throw new Error("Map data not available: " + zone.id);
+  const response = await fetchAsset(zone.catalog, { priority: "high" });
   const catalog: Catalog = await response.json();
   return {
     geographic: new Sheet(zone, catalog, "geographic"),
@@ -690,8 +690,10 @@ function destination(zone: RegisteredZone) {
 function requestZone(zone: RegisteredZone, id: string) {
   const controller = new AbortController();
   const drawing = downloadDrawing(id, { signal: controller.signal, priority: "high" });
-  // The press can fail before the click has installed its error handler.
-  const resources = Promise.all([sheetsFor(zone), drawing]).catch(() => undefined);
+  const resources = Promise.all([sheetsFor(zone), drawing]);
+  // A canceled press may never get a click. Handle early rejections, but
+  // keep the original promise so a committed selection reports the cause.
+  void resources.catch(() => undefined);
   return { id, controller, resources };
 }
 
@@ -727,9 +729,7 @@ async function loadDestination(zone: RegisteredZone, request: ReturnType<typeof 
   if (!request) return sheetsFor(zone);
   const { id, mode, bounds, camera } = request.target;
   if (view.hour === undefined) showPreview(id, bounds, { ...cam, ...camera });
-  const resources = await request.resources;
-  if (!resources) throw Error("Missing zone data");
-  const [region, bytes] = resources;
+  const [region, bytes] = await request.resources;
   const sheet = region[mode]!;
   const svg = await sheet.decodeDrawing(id, bytes);
   sheet.remember(svg);
@@ -749,11 +749,10 @@ async function visit(zone: RegisteredZone) {
     const region = await loadDestination(zone, request);
     if (controller.signal.aborted) return;
     return region;
-  } catch {
+  } catch (error) {
     if (!controller.signal.aborted) {
       controller.abort();
-      loading.textContent = "Could not load " + zone.name + ". Select it again to retry.";
-      loading.hidden = false;
+      showLoadError(loading, error, "Could not load " + zone.name, "Select it again to retry.");
     }
   } finally {
     if (navigation?.controller === controller) {
@@ -920,7 +919,6 @@ async function start() {
   });
 }
 start().catch((e) => {
-  $("loading").hidden = false;
-  $("loading").textContent = "Could not load the map. Reload to retry.";
+  showLoadError($("loading"), e, "Could not load the map", "Reload to retry.");
   console.error(e);
 });

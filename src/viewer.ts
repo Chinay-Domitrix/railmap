@@ -19,6 +19,7 @@ import {
 } from "./geo";
 import { scheduled, type Timetable } from "./timetable";
 import { parseMapSvg } from "./map-svg";
+import { fetchAsset, showLoadError } from "./assets";
 
 // Chromium exposes an approximate RAM tier, not current free space. On
 // smaller devices keep only the active level and avoid speculative artwork.
@@ -176,8 +177,7 @@ export class Sheet {
 const svgNS = "http://www.w3.org/2000/svg";
 
 export async function downloadDrawing(id: string, options: RequestInit) {
-  const response = await fetch("/zones/" + id + ".svg", options);
-  if (!response.ok) throw Error("Map unavailable");
+  const response = await fetchAsset("/zones/" + id + ".svg", options);
   return response.arrayBuffer();
 }
 
@@ -479,6 +479,7 @@ export class Viewer {
     const cached = sheet.cached(id);
     const needService = serviceId && sheet.service?.id !== serviceId;
     this.loading.hidden = !!sameMode || !!cached;
+    if (!this.loading.hidden) this.loading.textContent = "Loading map…";
 
     // A prepared surface is already laid out. Bring it to the front in
     // the click handler without replacing its SVG or rewriting paint URLs.
@@ -501,8 +502,7 @@ export class Viewer {
         display(svg, service);
       } catch (e) {
         if (!abort.signal.aborted) {
-          this.loading.textContent = "Could not load this view. Move the map to retry.";
-          this.loading.hidden = false;
+          showLoadError(this.loading, e, "Could not load this view", "Move the map to retry.");
           console.error(e);
         }
       } finally {

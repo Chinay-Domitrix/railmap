@@ -164,6 +164,53 @@ test("a forged zone link cannot request a different catalog", async ({ page }) =
     await route.fulfill({ status: 503, body: "Unavailable" });
   });
   await page.goto("/#z=../../unknown");
-  await expect(page.locator("#loading")).toHaveText("Could not load the map. Reload to retry.");
+  await expect(page.locator("#loading")).toContainText("File unavailable (HTTP 503)");
+  await expect(page.locator("#loading")).toContainText("Reload to retry.");
   expect(catalogs).toEqual(["/zones/ny-index.json"]);
+});
+
+test("a proxy denial identifies the requested file without exposing the block page", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.route(
+    "**/ny-index.json",
+    (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: "text/html; charset=utf-8",
+        body: "<h1>Private gateway details</h1><a href='/request'>Request access</a>"
+      }),
+    { times: 1 }
+  );
+  await page.goto("/");
+  const notice = page.getByRole("status");
+  await expect(notice).toContainText("Access denied (HTTP 403)");
+  await expect(notice).toContainText("network filter");
+  await expect(notice).toContainText("administrator");
+  await expect(notice.locator("code")).toHaveText(new URL("/zones/ny-index.json", page.url()).href);
+  await expect(notice).not.toContainText("Private gateway details");
+  await expect(notice.locator("a")).toHaveCount(0);
+  await expect(notice).toBeInViewport({ ratio: 1 });
+  expect(await notice.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.reload();
+  await expect(page.locator("#map[data-ready]")).toBeVisible();
+  await expect(notice).toBeHidden();
+});
+
+test("a request rejected by the browser has no invented status or specific culprit", async ({ page }) => {
+  await page.route("**/ny-index.json", (route) => route.abort("blockedbyclient"));
+  await page.goto("/");
+  const notice = page.locator("#loading");
+  await expect(notice).toContainText("No response received");
+  await expect(notice).toContainText("/zones/ny-index.json");
+  await expect(notice).not.toContainText(/HTTP |Cloudflare|Access denied/);
+});
+
+test("a valid catalog still loads when an intermediary strips the content type", async ({ page }) => {
+  await page.route("**/ny-index.json", async (route) => {
+    const catalog = await route.fetch();
+    await route.fulfill({ body: await catalog.body() });
+  });
+  await page.goto("/");
+  await expect(page.locator("#map[data-ready] > svg")).toBeVisible();
+  await expect(page.locator("#loading")).toBeHidden();
 });

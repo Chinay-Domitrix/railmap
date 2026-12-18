@@ -353,6 +353,40 @@ main {
   padding: 16px;
   border-radius: 12px;
 }
+/* A failed request can precede hydration or appear over an open station card.
+   Keep the URL selectable, even on a narrow phone in landscape. */
+#loading:has(strong) {
+  z-index: 3;
+  width: min(424px, 100% - 32px);
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--card-edge);
+  box-shadow: var(--shadow);
+  line-height: 1.5;
+  font-weight: 450;
+}
+/* When the old map is still usable, leave its center clear for panning and zooming. */
+#viewport:has(> #map[data-ready]) ~ #loading:has(strong) {
+  top: var(--pad);
+  transform: translateX(-50%);
+}
+#loading strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 18px;
+  letter-spacing: -0.4px;
+}
+#loading code {
+  display: block;
+  margin: 12px 0;
+  padding: 10px;
+  background: var(--field);
+  border-radius: 6px;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
 .card {
   background: var(--surface);
   box-shadow: var(--shadow);
@@ -989,6 +1023,8 @@ form .primary {
 }
 #error {
   color: #bf2a37;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 @media (width < 1720px) {
   header {

@@ -20,6 +20,7 @@ import {
 import { flushSync } from "react-dom";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { borderDashes, borderInk } from "./borders";
+import { AssetError } from "./assets";
 
 import { Checkbox } from "@base-ui/react/checkbox";
 import { Combobox } from "@base-ui/react/combobox";
@@ -99,7 +100,7 @@ function ExportMap({ ctrl }: Props) {
   const [key, setKey] = useState(true),
     [quality, setQuality] = useState(90);
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState(false);
+    [error, setError] = useState("");
   const [full, setFull] = useState(true);
   const ctx = ctrl.state;
   const width = ctx.cam.width,
@@ -116,7 +117,7 @@ function ExportMap({ ctrl }: Props) {
    * Keep the dialog open on failure so the user can retry with a smaller size.
    */
   async function download() {
-    setError(false);
+    setError("");
     setBusy(true);
     try {
       if (full) {
@@ -147,7 +148,7 @@ function ExportMap({ ctrl }: Props) {
       setOpen(false);
     } catch (e) {
       console.error(e);
-      setError(true);
+      setError(e instanceof AssetError ? e.message : "Try a smaller size or reload the page.");
     } finally {
       setBusy(false);
     }
@@ -157,7 +158,7 @@ function ExportMap({ ctrl }: Props) {
       open={open}
       onOpenChange={(v) => {
         setOpen(v);
-        setError(false);
+        setError("");
         if (v)
           setFull(
             ctx.view.showNames &&
@@ -264,7 +265,7 @@ function ExportMap({ ctrl }: Props) {
           )}
           {error && (
             <p id="error" role="alert">
-              Could not export this view. Try a smaller size or reload the page.
+              Could not export this view. {error}
             </p>
           )}
           <button className="primary" type="submit" disabled={busy}>

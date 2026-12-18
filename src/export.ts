@@ -8,6 +8,7 @@
  */
 import fontURL from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import night from "./dark-map.css?raw";
+import { fetchAsset } from "./assets";
 import { footer, osmAttribution } from "./key";
 import { esc, type Camera, type View, type ZoneData } from "./geo";
 
@@ -17,8 +18,7 @@ export type Snapshot = { map: HTMLElement; cam: Camera; data: ZoneData; view: Vi
 /** File extensions shared by the export form, MIME types and prebuilt download names. */
 export type Format = "svg" | "png" | "jxl" | "jpeg";
 async function font() {
-  const response = await fetch(fontURL);
-  if (!response.ok) throw Error("Font unavailable");
+  const response = await fetchAsset(fontURL);
   const bytes = new Uint8Array(await response.arrayBuffer());
   let binary = "";
   for (const b of bytes) binary += String.fromCharCode(b);
