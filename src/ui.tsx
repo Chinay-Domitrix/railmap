@@ -380,7 +380,7 @@ function SearchOption({ data, item }: { data: ZoneData; item: Destination }) {
     detail = network.name;
   }
   return (
-    <Combobox.Item value={item}>
+    <Combobox.Item value={item} className={typeof target === "string" ? "serviceRow" : undefined}>
       {icon}
       <span>
         {item.name}
@@ -592,7 +592,7 @@ function Details({ ctrl, panel: p }: Props & { panel: Panel }) {
   function lineButton(id: string) {
     const r = routes.get(id)!;
     return (
-      <button key={id} onClick={() => ctrl.line(id)}>
+      <button key={id} className="serviceRow" onClick={() => ctrl.line(id)}>
         {r.color && <span className="dot" style={cssColor(r.color)} />}
         {r.name}
         <ChevronRight />

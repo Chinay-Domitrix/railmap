@@ -87,6 +87,32 @@ test("search ranks aliases, street names, operators and train codes and releases
   await expect(input).toHaveValue("");
 });
 
+test("service dividers align with the row padding and restart after each heading", async ({ page }) => {
+  await openMap(page, "#station=363");
+  await expect(page.locator("#detail h2")).toHaveText("Newark Penn");
+  const groups = page.locator("#detail .list > div");
+  await expect(groups).toHaveCount(4);
+  for (const group of await groups.all()) {
+    const rows = group.getByRole("button");
+    const styles = await rows.evaluateAll((items) =>
+      items.map((row) => {
+        const line = getComputedStyle(row, "::before");
+        return {
+          width: line.borderTopWidth,
+          left: line.left,
+          right: line.right,
+          inset: getComputedStyle(row).paddingLeft
+        };
+      })
+    );
+    expect(styles[0].width).toBe("0px");
+    for (const { width, left, right, inset } of styles.slice(1)) {
+      expect(width).toBe("1px");
+      expect([left, right]).toEqual([inset, inset]);
+    }
+  }
+});
+
 test("pan, drag, and double-click update the camera without selecting a station", async ({ page }) => {
   await openMap(page);
   const initial = scale(page);
