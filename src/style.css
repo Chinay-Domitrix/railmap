@@ -1029,6 +1029,29 @@ form .primary {
   display: block;
   color: #bf2a37;
 }
+/* Reserve room for a wrapped file URL and the download action on short
+   screens. Longer messages and custom export settings can still scroll. */
+@media (height <= 740px) {
+  #exporter {
+    max-height: calc(100dvh - 24px);
+  }
+  #exporter .dialogTitle {
+    padding: 8px 10px 8px 16px;
+  }
+  #exporter form {
+    padding: 14px 16px;
+  }
+  #exporter :is(fieldset, .setting, .check) {
+    margin: 12px 0;
+  }
+  #exporter .primary {
+    margin-top: 12px;
+  }
+  #error code {
+    margin: 6px 0;
+    padding: 8px;
+  }
+}
 @media (width < 1720px) {
   header {
     padding: 0 18px;

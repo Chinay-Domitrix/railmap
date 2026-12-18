@@ -444,6 +444,7 @@ for (const [format, status, contentType, reason] of [
   ["jxl", 200, "application/xhtml+xml", "Unexpected web page"]
 ] as const) {
   test("a blocked " + format + " poster stays in the export dialog and retries the same file", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
     const name = "railmap-ny-schematic." + format;
     const files: string[] = [];
     page.on("download", (download) => files.push(download.suggestedFilename()));
@@ -465,6 +466,7 @@ for (const [format, status, contentType, reason] of [
     await expect(page.locator("#error")).toContainText(reason);
     await expect(page.locator("#error code")).toHaveText(new URL("/downloads/" + name, page.url()).href);
     await expect(page.locator("#error")).not.toContainText("Private block page");
+    await expect(save).toBeInViewport({ ratio: 1 });
     expect(files).toEqual([]);
     const waiting = page.waitForEvent("download");
     await save.click();
