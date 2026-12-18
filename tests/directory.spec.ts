@@ -46,6 +46,23 @@ test("search matches regions, alternative names and network names without changi
   await expect(found).toHaveCount(regions.length);
 });
 
+test("changing projection updates filtered links in place without adding browser history", async ({ page }) => {
+  await page.goto("/?source=atlas");
+  const history = await page.evaluate(() => window.history.length);
+  await page.getByRole("searchbox").fill("BART");
+  const result = page.locator("li:visible a");
+  await expect(result).toContainText("SF Bay Area");
+  await page.getByRole("radio", { name: "Geographic" }).check();
+  await expect(page).toHaveURL("/?source=atlas&view=geographic");
+  await expect(result).toHaveAttribute("href", "/map/sf/#view=geographic");
+  await expect(result.locator("img")).toHaveAttribute("src", "/zones/sf-geographic-card.webp");
+  await page.getByRole("radio", { name: "Schematic" }).check();
+  await expect(page).toHaveURL("/?source=atlas");
+  await expect(result).toHaveAttribute("href", "/map/sf/");
+  await expect(result.locator("img")).toHaveAttribute("src", "/zones/sf-schematic-card.webp");
+  expect(await page.evaluate(() => window.history.length)).toBe(history);
+});
+
 test("both styles have usable previews and open the selected region with the right projection", async ({ page }) => {
   await page.goto("/");
   for (const style of ["Geographic", "Schematic"]) {
