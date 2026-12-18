@@ -258,7 +258,7 @@ for (const zone of ["ny", "dc"]) {
 }
 
 test("geographic land, water and blur fade out before every sheet edge", async ({ page }) => {
-  await page.goto("/#view=geographic&s=1&lon=-73.54&lat=40.97");
+  await page.goto("/map/ny/#view=geographic&s=1&lon=-73.54&lat=40.97");
   const map = page.locator("#map");
   await expect(map.locator('svg[data-sheet^="ny-geographic-"]')).toBeVisible();
   const background = await map.evaluate((node) => getComputedStyle(node).backgroundColor);
@@ -413,7 +413,7 @@ test("the schematic rivers reach the sea and the five drawn islands stay separat
 
 test("geographic zoom has room beyond Fit and remembers both frames across rotation", async ({ page }) => {
   // Start with a stale, off-center link well below the zoom floor.
-  await page.goto("/#view=geographic&s=1&lon=-75&lat=41.9");
+  await page.goto("/map/ny/#view=geographic&s=1&lon=-75&lat=41.9");
   const sheet = page.locator('#map[data-ready] > svg[data-sheet^="ny-geographic-"]');
   const out = page.locator("#out");
   await expect(sheet).toBeVisible();
@@ -474,7 +474,7 @@ test("geographic zoom has room beyond Fit and remembers both frames across rotat
 
 test("a landscape phone can fit either map above the floating switch", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.goto("/");
+  await page.goto("/map/ny/");
   await page.locator("#map[data-ready]").waitFor();
   for (const mode of ["schematic", "geographic"]) {
     await page.locator("#" + mode).click();
@@ -497,7 +497,7 @@ test("a landscape phone can fit either map above the floating switch", async ({ 
 });
 
 test("fit and minimum zoom center the paper with the panel collapsed", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/map/ny/");
   await page.locator("#map[data-ready] > svg").waitFor();
   if (await page.locator("#layerBody").isVisible()) await page.locator("#layers").click();
   await page.locator("#fit").click();

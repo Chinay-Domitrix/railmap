@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
+import cardViews from "./regions.json" with { type: "json" };
 import { project, screen } from "../src/geo.ts";
 
 const night = await readFile(new URL("../src/dark-map.css", import.meta.url), "utf8");
@@ -42,6 +43,26 @@ async function savePreview(page, id, svg, meta, level, bounds) {
       ">",
       `><style>@font-face{font-family:Inter;src:url(data:font/woff2;base64,${font.toString("base64")}) format("woff2");font-weight:100 900}</style>`
     );
+  await rasterize(page, id, source);
+}
+
+/** A card is a close crop of the printed network. Hide labels and their
+ * leaders at thumbnail size. Leave the track and station geometry intact. */
+async function saveCard(page, zone, mode, svg, meta, level, view) {
+  const focus =
+    mode === "schematic"
+      ? (view.schematic ?? meta.focus)
+      : project(view.geographic ?? zone.mobileCenter ?? zone.center);
+  const [width, height] = meta.extent.map((n) => Math.ceil(n * level));
+  const [x, y] = screen({ center: meta.center, scale: level, width, height }, focus);
+  const source = svg
+    .replace(/viewBox="[^"]+"/, `viewBox="${x - 265} ${y - 111.3} 530 222.6"`)
+    .replace(/width="[^"]+" height="[^"]+"/, 'width="800" height="336"')
+    .replace(">", "><style>text,[data-label],[data-context],#targets{display:none}</style>");
+  await rasterize(page, `${zone.id}-${mode}-card`, source);
+}
+
+async function rasterize(page, id, source) {
   // Rasterize both palettes here. A switch downloads just the active one.
   for (const dark of [false, true]) {
     const drawing = dark
@@ -114,6 +135,8 @@ try {
       const [left, top, right, bottom] = meta.limit;
       const xs = [left, right, ...pts.map((p) => p[0])],
         ys = [top, bottom, ...pts.map((p) => p[1])];
+      const view = cardViews[zone.id] ?? {};
+      const cardLevel = mode === "schematic" ? (view.level ?? 1030) : 4400;
       for (const level of meta.levels) {
         const id = [zone.id, mode, level].join("-");
         const svg = await readFile(folder + id + ".svg", "utf8");
@@ -121,6 +144,7 @@ try {
         // the native sanitizer consume the compiled body without an XML round trip.
         index.drawings[id] = createHash("sha256").update(svg).digest("base64");
         await savePreview(page, id, svg, meta, level, bounds);
+        if (level === cardLevel) await saveCard(page, zone, mode, svg, meta, level, view);
         // Preserve text transforms and station symbols, discarding the
         // expensive coastline and track paths. Route bounds below still
         // contribute endpoints even when no marker or label was printed.
@@ -163,13 +187,16 @@ try {
   }
   // Store only camera hints in the HTML. The catalog remains
   // authoritative for all service, search, and zoom operations.
-  const file = "dist/index.html";
-  const html = await readFile(file, "utf8");
+
   const hints = JSON.stringify(landings).replaceAll("<", "\\u003c");
-  await writeFile(
-    file,
-    html.replace(/(<script id="landings"[^>]*>)[^<]*/, (_, start) => start + hints)
-  );
+  for (const id of Object.keys(landings)) {
+    const file = "dist/map/" + id + "/index.html";
+    const html = await readFile(file, "utf8");
+    await writeFile(
+      file,
+      html.replace(/(<script id="landings"[^>]*>)[^<]*/, (_, start) => start + hints)
+    );
+  }
 } finally {
   await browser.close();
 }

@@ -7,7 +7,7 @@ import { test, expect, type Page } from "./fixtures";
 const param = (page: Page, name: string) => new URLSearchParams(new URL(page.url()).hash.slice(1)).get(name);
 const scale = (page: Page) => Number(param(page, "s"));
 async function openMap(page: Page, hash = "") {
-  await page.goto("/" + hash);
+  await page.goto("/map/ny/" + hash);
   await expect(page.locator("#map[data-ready] > svg")).toBeVisible();
 }
 
@@ -147,12 +147,13 @@ test("two touch points zoom around the midpoint and release capture", async ({ p
   await expect(page.locator("#detail")).toBeHidden();
 });
 
-test("home restores filters, search can be cleared, and the zone menu opens About", async ({ page }) => {
+test("reset restores filters, search can be cleared, and the zone menu opens About", async ({ page }) => {
   await openMap(page);
   await page.getByRole("button", { name: "Hide Amtrak" }).click();
   await page.getByRole("button", { name: "Show Amtrak" }).click();
   await page.getByRole("switch", { name: "Station labels" }).click();
-  await page.locator("#home").click();
+  await page.locator("#zone").click();
+  await page.getByRole("menuitem", { name: "Reset map and filters" }).click();
   await expect(page.getByRole("switch", { name: "Station labels" })).toBeChecked();
   await page.keyboard.press("/");
   await page.getByRole("combobox").fill("Jamaica");
@@ -272,7 +273,7 @@ test("the viewer rejects an empty catalog before displaying zoom controls", asyn
     catalog.schematic.levels = [];
     await route.fulfill({ response, json: catalog });
   });
-  await page.goto("/");
+  await page.goto("/map/ny/");
   await expect(page.locator("#loading")).toContainText("Could not load the map");
   await expect(page.locator("#map[data-ready]")).toHaveCount(0);
 });

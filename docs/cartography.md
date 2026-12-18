@@ -272,13 +272,25 @@ viewer checks that all levels exist and clones the current symbol's contents int
 service's own centerline and label layout. The catalog stores the label margins used to fit the line around the map
 controls.
 
+## Region directory
+
+The [directory](../scripts/directory.tsx) at `/` links to `/map/<id>/` for each region. The build reads station and
+network counts from the same catalogs as the viewer. Each card links to a working map even without the
+[directory script](../src/directory.ts). The script filters the existing links and selects previews for the chosen
+projection and appearance. Older root links with map fragments redirect to the matching region.
+
+The [preview builder](../scripts/measure.mjs) crops a sheet around its focus and hides labels at card size. Use
+[regions.json](../scripts/regions.json) to add search aliases or override a crop. `schematic` uses diagram coordinates,
+`geographic` uses longitude and latitude, and `level` selects a native schematic sheet. A new region needs no overrides
+to appear in the directory.
+
 ## Rendering and exports
 
 [The build](../scripts/build.mjs) inlines the compiled stylesheet, and [sheet generation](../scripts/generate.tsx)
-embeds the first zone's map and controls in the HTML. The browser preloads the same font for the header and map. It
-paints the header first, then lays out the drawing and its controls together. The viewer loads the controls and the
-selected catalog in parallel. The catalog includes station coordinates and route bounds so the browser can frame a
-selection without loading the source polylines.
+embeds each region’s initial map and controls in its own HTML page. The browser preloads the same font for the header
+and map. It paints the header first, then lays out the drawing and its controls together. The viewer loads the controls
+and the selected catalog in parallel. The catalog includes station coordinates and route bounds so the browser can frame
+a selection without loading the source polylines.
 
 The browser keeps the URL fragment local. Before the first paint, [the page](../index.html) compares `z` and `view` with
 the embedded zone and projection. Matching links show the preview on the next frame. For other links, the page hides the
@@ -327,8 +339,8 @@ define the required fields and coordinate formats.
 1. Append an entry with a unique URL-safe `id`, display `name`, local time abbreviation `localTime`, `center`, `width`
    in degrees of longitude, and `boundary` polygon. Use `mobileCenter` for an optional starting point on small screens.
    Set `averageDailyRidership` using the
-   [same reference year as the other zones](maintenance.md#average-daily-rail-ridership). The switcher sorts by this
-   value. The first zone in the index opens by default and index order breaks ties.
+   [same reference year as the other zones](maintenance.md#average-daily-rail-ridership). The directory and map menu
+   sort by this value. Index order breaks ties. The first entry resolves older bookmarks that omit a zone.
 2. Provide `rail`, `coast`, `annotations`, and `sourceNotes` files relative to the index. The viewer embeds the source
    notes as HTML. Use trusted markup and include attribution and coverage limits. Set `openStreetMap` to `true` for
    regions based on OpenStreetMap. The credit stays visible on the map and in downloads, even with the key hidden.

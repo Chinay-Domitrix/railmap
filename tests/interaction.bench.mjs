@@ -75,7 +75,9 @@ async function measure(mode) {
   const geographic = mode === "geographic";
   const latitude = geographic ? (Math.atan(Math.sinh((y * Math.PI) / -180)) * 180) / Math.PI : y;
   await page.goto(
-    url + "#" + new URLSearchParams({ z: "ny", view: mode, s: geographic ? "4400" : "3600", lon: x, lat: latitude })
+    url +
+      "map/ny/#" +
+      new URLSearchParams({ z: "ny", view: mode, s: geographic ? "4400" : "3600", lon: x, lat: latitude })
   );
   await page.waitForSelector('#map[data-ready] svg[data-sheet$="-4400"]');
   await page.waitForTimeout(1300);

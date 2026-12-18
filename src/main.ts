@@ -162,7 +162,7 @@ function savePosition() {
   if (view.hour !== undefined) q.set("hour", String(view.hour));
   if (view.highlight) q.set("line", view.highlight);
   if (view.selected !== undefined) q.set("station", String(view.selected));
-  history.replaceState(null, "", "#" + q.toString());
+  history.replaceState(null, "", "/map/" + data.zone.id + "/" + location.search + "#" + q.toString());
 }
 
 /** Schedule at most one render per frame, using the latest mutable camera and selection. */
@@ -873,7 +873,7 @@ const controls = {
   zoom,
   reset,
   toggleLayers,
-  home() {
+  resetMap() {
     view.hour = undefined;
     data = atlas.data;
     view.showNames = true;
@@ -913,7 +913,8 @@ export type Controls = typeof controls;
 /** Resolve the initial hash before mounting controls so saved views render the correct panel. */
 async function start() {
   const p = new URLSearchParams(location.hash.slice(1));
-  const zone = zones.find((z) => z.id === p.get("z")) || zones[0];
+  const requested = p.get("z") ?? document.documentElement.dataset.previewZone;
+  const zone = zones.find((z) => z.id === requested) ?? zones[0];
   if (!viewer.active.querySelector("svg")) $("loading").hidden = false;
   // Start both requests together. A late catalog must never hide an earlier
   // script error by activating a map whose controls cannot be mounted.

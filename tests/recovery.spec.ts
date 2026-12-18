@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { test, expect, type Page } from "./fixtures";
 
 async function visit(page: Page, hash = "") {
-  await page.goto("/" + hash);
+  await page.goto("/map/ny/" + hash);
   await expect(page.locator("#map[data-ready]")).toBeVisible();
 }
 
@@ -63,7 +63,8 @@ test("an unrecognized line and substring search do not leave a stale selection",
   await expect(page.getByRole("option").filter({ hasText: "Secaucus Junction" })).toBeVisible();
   await search.fill("definitely not a station");
   await expect(page.getByText("No stations or lines found.")).toBeVisible();
-  await page.locator("#home").click();
+  await page.locator("#zone").click();
+  await page.getByRole("menuitem", { name: "Reset map and filters" }).click();
   await expect(page.locator("#clear")).toBeHidden();
 });
 
@@ -213,7 +214,7 @@ test("map gestures before the catalog arrives are ignored", async ({ page }) => 
     await route.continue();
   });
   const requested = page.waitForRequest("**/ny-index.json");
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto("/map/ny/", { waitUntil: "domcontentloaded" });
   await requested;
   const map = page.locator("#map");
   await map.dispatchEvent("pointerdown", { button: 0 });

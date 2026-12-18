@@ -1,0 +1,482 @@
+/* SPDX-License-Identifier: AGPL-3.0-only
+ * See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+ */
+
+@font-face {
+  font-family: Inter;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#142238, #edf4fc);
+  --muted: light-dark(#576983, #a7b9cf);
+  --surface: light-dark(white, #172331);
+  --line: light-dark(#d9e1ea, #34475a);
+  --tint: light-dark(#edf4fa, #1b3045);
+  --land: light-dark(white, #1b2938);
+  --field: light-dark(#f1f4f7, #0e1926);
+  --hover: light-dark(#1a63ab, #89c5ff);
+  --margin: clamp(22px, 6vw, 110px);
+  background: light-dark(#fafbfd, #101924);
+  color: var(--ink);
+  font:
+    15px Inter,
+    Arial,
+    sans-serif;
+}
+
+/* Keep fixed choices in CSS so the build can resolve light-dark() even
+ * for browsers that need a fallback for the native color function. */
+:root[data-appearance="light"] {
+  color-scheme: light;
+}
+:root[data-appearance="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+a,
+button {
+  color: inherit;
+  text-decoration: none;
+}
+input,
+button,
+select {
+  font: inherit;
+  color: inherit;
+}
+[hidden] {
+  display: none !important;
+}
+:focus-visible,
+.search:focus-within,
+.modes label:has(:focus-visible),
+.appearance:has(:focus-visible) {
+  outline: 3px solid #3984d2;
+  outline-offset: 3px;
+}
+.wrap {
+  width: min(1200px, 100% - 2 * var(--margin));
+  margin-inline: auto;
+}
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+header .wrap,
+.toolbar,
+.caption,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header .wrap {
+  height: 72px;
+}
+.brand,
+nav,
+nav a,
+footer a,
+.appearance,
+.search,
+h2,
+.modes,
+.modes label {
+  display: flex;
+  align-items: center;
+}
+.brand {
+  gap: 10px;
+  font-size: 26px;
+  letter-spacing: -1.38px;
+  font-weight: 780;
+}
+.brand img {
+  border-radius: 28%;
+  outline: 1px solid light-dark(transparent, #475d77);
+}
+nav {
+  gap: 20px;
+}
+nav a,
+footer a {
+  gap: 5px;
+  font-weight: 550;
+  font-size: 14px;
+}
+nav a:hover,
+footer a:hover {
+  color: var(--hover);
+}
+nav a::after {
+  content: "";
+  width: 1px;
+  height: 22px;
+  background: var(--line);
+  margin-left: 20px;
+}
+.appearance {
+  position: relative;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  margin-right: -8px;
+}
+.appearance:hover {
+  background: var(--field);
+}
+.appearance select,
+.modes input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.appearance svg {
+  position: absolute;
+}
+.appearance .lucide-sun {
+  color: light-dark(var(--ink), transparent);
+}
+.appearance .lucide-moon {
+  color: light-dark(transparent, var(--ink));
+}
+.banner {
+  overflow: hidden;
+  background: var(--tint);
+  border-bottom: 1px solid var(--line);
+}
+.banner .wrap {
+  position: relative;
+  padding-block: 65px;
+}
+.junction {
+  position: absolute;
+  left: 54%;
+  top: 50%;
+  height: 100%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  overflow: visible;
+}
+h1 {
+  position: relative;
+  font-size: clamp(32px, 3.7vw, 52px);
+  font-weight: 740;
+  letter-spacing: -0.054em;
+  line-height: 1.1;
+}
+.search {
+  position: relative;
+  margin-top: 26px;
+  width: min(460px, 48%);
+  gap: 12px;
+  padding: 0 16px;
+  height: 54px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid light-dark(#cbd8e4, #46617b);
+  box-shadow: 0 2px 5px #1422380a;
+  border-radius: 12px;
+}
+.search input {
+  background: transparent;
+  color: var(--ink);
+  border: none;
+  padding: 0;
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  font-size: 16px;
+  outline: none;
+}
+.search input::placeholder {
+  opacity: 1;
+  color: var(--muted);
+}
+kbd {
+  font:
+    14px Inter,
+    Arial,
+    sans-serif;
+  border: 1px solid var(--line);
+  padding: 3px 8px;
+  border-radius: 5px;
+}
+.search:focus-within kbd,
+.search:has(input:not(:placeholder-shown)) kbd {
+  display: none;
+}
+.directory {
+  padding: 36px 0 54px;
+}
+.toolbar {
+  margin-bottom: 22px;
+}
+h2 {
+  gap: 10px;
+  font-size: 26px;
+  letter-spacing: -0.04em;
+  font-weight: 700;
+}
+#count {
+  font-size: 14px;
+  line-height: 24px;
+  min-width: 30px;
+  padding-inline: 7px;
+  border-radius: 7px;
+  color: var(--muted);
+  background: light-dark(#e8edf3, #22364b);
+  letter-spacing: 0;
+  font-weight: 610;
+  text-align: center;
+}
+.modes {
+  margin: 0;
+  min-width: 0;
+  background: var(--field);
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.modes label {
+  position: relative;
+  gap: 8px;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 550;
+  padding: 10px 16px;
+  border-radius: 8px;
+}
+.modes label:hover {
+  background: var(--surface);
+}
+.modes label:has(:checked) {
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 630;
+}
+ul {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  padding: 0;
+}
+li a {
+  display: block;
+  overflow: hidden;
+  background: var(--surface);
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 4px #14223806;
+}
+li a:hover {
+  border-color: light-dark(#99aec2, #627f9f);
+  box-shadow: 0 4px 14px #14223810;
+}
+picture,
+picture img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+picture {
+  background: var(--land);
+}
+.caption {
+  border-top: 1px solid var(--line);
+  padding: 18px 20px 19px;
+  gap: 8px;
+}
+h3 {
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+  font-weight: 665;
+}
+p {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.caption svg {
+  color: var(--muted);
+  flex: none;
+}
+li a:hover :is(h3, svg) {
+  color: var(--hover);
+}
+#empty {
+  text-align: center;
+  padding: 60px 0;
+}
+#clear {
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  margin-top: 16px;
+  padding: 11px 18px;
+  border-radius: 9px;
+}
+footer {
+  padding: 24px 0 32px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  gap: 12px;
+  flex-wrap: wrap;
+}
+footer a {
+  font-size: 13px;
+}
+@media (min-width: 1650px) {
+  .junction {
+    height: clamp(100%, 19vw, 150%);
+  }
+}
+@media (max-width: 1050px) {
+  :root {
+    --margin: 4vw;
+  }
+  .banner .wrap {
+    padding-block: 52px;
+  }
+  .junction {
+    left: 52%;
+    height: 90%;
+  }
+  ul {
+    gap: 16px;
+  }
+  .caption {
+    padding: 16px;
+  }
+}
+@media (max-width: 900px) {
+  ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .search {
+    width: 55%;
+  }
+  .junction {
+    left: 56%;
+  }
+}
+@media (max-width: 680px) {
+  :root {
+    --margin: 20px;
+  }
+  header .wrap {
+    height: 60px;
+  }
+  .brand {
+    font-size: 22px;
+    gap: 8px;
+  }
+  .brand img {
+    width: 30px;
+    height: 30px;
+  }
+  nav {
+    gap: 10px;
+  }
+  nav a::after {
+    margin-left: 10px;
+  }
+  .banner .wrap {
+    padding-block: 32px;
+  }
+  h1 {
+    font-size: clamp(32px, 7.6vw, 38px);
+    max-width: 9em;
+  }
+  h1 span {
+    display: block;
+  }
+  .junction {
+    top: 31%;
+    left: 50%;
+    height: 52%;
+    transform: translateY(-50%);
+  }
+  .search {
+    width: 100%;
+    height: 50px;
+    margin-top: 22px;
+  }
+  kbd {
+    display: none;
+  }
+  .directory {
+    padding-block: 24px 36px;
+  }
+  .toolbar {
+    margin-bottom: 16px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .modes label {
+    font-size: 13px;
+    gap: 5px;
+    padding: 9px 10px;
+  }
+  h2 {
+    font-size: 21px;
+    gap: 6px;
+  }
+  #count {
+    font-size: 12px;
+    line-height: 21px;
+    min-width: 23px;
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 580px) {
+  ul {
+    grid-template-columns: 1fr;
+  }
+  .modes svg {
+    display: none;
+  }
+  footer {
+    justify-content: center;
+  }
+  footer a {
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  :root {
+    --margin: 14px;
+  }
+  .modes label {
+    padding-inline: 8px;
+  }
+  h2 {
+    font-size: 18px;
+  }
+  .junction {
+    left: 54%;
+  }
+}

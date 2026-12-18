@@ -336,7 +336,7 @@ test("a geographic-only zone builds a navigable map and measures every sheet", a
   assert.equal(catalog.schematic, undefined);
   assert.equal(catalog.geographic.rail.stations.length, 2);
   assert.equal(Object.keys(catalog.geographic.fitting).length, catalog.geographic.levels.length);
-  const html = await readFile(join(cwd, "dist/index.html"), "utf8");
+  const html = await readFile(join(cwd, "dist/map/test/index.html"), "utf8");
   assert.match(html, /test-geographic-555/);
   const hints = JSON.parse(/<script id="landings"[^>]*>([^<]*)/.exec(html)[1]);
   assert.deepEqual(hints.test.geographic.levels, catalog.geographic.levels);

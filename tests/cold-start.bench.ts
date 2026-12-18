@@ -27,7 +27,7 @@ for (const { id, from, name } of destinations) {
           if (path.startsWith("/zones/" + id + "-")) requests.push(path);
         });
         await page.setViewportSize(viewport);
-        await page.goto("/#z=" + from + "&view=" + view);
+        await page.goto(`/map/${from}/#view=${view}`);
         await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute(
           "data-sheet",
           new RegExp("^" + from + "-" + view)

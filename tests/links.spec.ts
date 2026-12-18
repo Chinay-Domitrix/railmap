@@ -19,7 +19,7 @@ test("the first paint and map preview need only the document", async ({ page }) 
   // Hold the application indefinitely. A time limit on FCP here would
   // measure runner load as well as the work needed for the first frame.
   const startApp = await holdRequest(page, "**/assets/index-*.js");
-  await page.goto("/", { waitUntil: "commit" });
+  await page.goto("/map/ny/", { waitUntil: "commit" });
   await expect(page.locator("#home")).toBeVisible();
   await expect(page.locator("#panel")).toBeVisible();
   await expect(page.locator("#map > svg")).toBeVisible();
@@ -41,17 +41,27 @@ for (const [zone, view] of [
   ["dc", "schematic"],
   ["dc", "geographic"]
 ]) {
-  test(`reloading ${zone} ${view} never paints the default preview`, async ({ page }) => {
+  test(`reloading ${zone} ${view} only paints the requested map`, async ({ page }) => {
     const sheet = page.locator(`#map > svg[data-sheet^="${zone}-${view}-"]`);
-    await page.goto(`/#z=${zone}&view=${view}`);
+    await page.goto(`/map/${zone}/#z=${zone}&view=${view}`);
     await expect(sheet).toBeVisible();
     await expect(page.locator("#map[data-ready]")).toBeVisible();
 
     const startApp = await holdRequest(page, "**/assets/index-*.js");
     const showDrawing = await holdRequest(page, `**/zones/${zone}-${view}-*.svg`);
     await page.reload({ waitUntil: "commit" });
-    const preview = page.locator('#map > svg[data-sheet^="ny-schematic-"]');
+    const preview = page.locator(`#map > svg[data-sheet^="${zone}-schematic-"]`);
     await expect(preview).toBeAttached();
+    if (view === "schematic") {
+      // Each region now has a matching server-rendered schematic, including
+      // when a visitor reloads after switching away from the original city.
+      await expect(preview).toBeVisible();
+      await expect(page.locator("#zone")).toHaveText("Washington, DC");
+      startApp();
+      showDrawing();
+      await expect(page.locator("#map[data-ready]")).toBeVisible();
+      return;
+    }
     await expect(preview).toBeHidden();
     await expect(page.locator("#modes")).toBeHidden();
     await expect(page.locator("#zone")).toBeHidden();
@@ -73,7 +83,7 @@ for (const [zone, view] of [
 // periodically saves its own position to the URL fragment.
 test("zoom caps apply to shared links, keyboard, wheel, and both projections", async ({ page }) => {
   const zoom = () => Number(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("s"));
-  await page.goto("/#z=ny&view=schematic&lon=0.61&lat=0.57&s=43000");
+  await page.goto("/map/ny/#z=ny&view=schematic&lon=0.61&lat=0.57&s=43000");
   await expect(page.locator("#map[data-ready]")).toBeVisible();
   await expect.poll(zoom).toBe(4400);
   await expect(page.locator("#in")).toBeDisabled();
@@ -92,7 +102,7 @@ test("zoom caps apply to shared links, keyboard, wheel, and both projections", a
 });
 
 test("selecting an outside stripe lists the entire visible Hudson corridor", async ({ page }) => {
-  await page.goto("/#z=ny&view=schematic&lon=0.68&lat=0.57&s=2700");
+  await page.goto("/map/ny/#z=ny&view=schematic&lon=0.68&lat=0.57&s=2700");
   const sheet = page.locator('#map svg[data-sheet="ny-schematic-2700"]');
   await expect(sheet).toBeVisible();
   const stripe = sheet.locator('#targets [data-services~="njt-2"][data-corridor~="amtrak-40751"]');
@@ -115,7 +125,7 @@ test("selecting an outside stripe lists the entire visible Hudson corridor", asy
 
 test("Back retraces a station and line to the Hamilton–Trenton corridor", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 610 });
-  await page.goto("/#z=ny&view=schematic&lon=0.1&lat=0.985&s=2700");
+  await page.goto("/map/ny/#z=ny&view=schematic&lon=0.1&lat=0.985&s=2700");
   const sheet = page.locator("#map[data-ready] > svg");
   await expect(sheet).toHaveAttribute("data-sheet", "ny-schematic-2700");
   // The stripe continues well past Hamilton. Click halfway between the two
@@ -181,7 +191,7 @@ test("a proxy denial identifies the requested file without exposing the block pa
       }),
     { times: 1 }
   );
-  await page.goto("/");
+  await page.goto("/map/ny/");
   const notice = page.getByRole("status");
   await expect(notice).toContainText("Access denied (HTTP 403)");
   await expect(notice).toContainText("network filter");
@@ -198,7 +208,7 @@ test("a proxy denial identifies the requested file without exposing the block pa
 
 test("a request rejected by the browser has no invented status or specific culprit", async ({ page }) => {
   await page.route("**/ny-index.json", (route) => route.abort("blockedbyclient"));
-  await page.goto("/");
+  await page.goto("/map/ny/");
   const notice = page.locator("#loading");
   await expect(notice).toContainText("No response received");
   await expect(notice).toContainText("/zones/ny-index.json");
@@ -210,14 +220,14 @@ test("a valid catalog still loads when an intermediary strips the content type",
     const catalog = await route.fetch();
     await route.fulfill({ body: await catalog.body() });
   });
-  await page.goto("/");
+  await page.goto("/map/ny/");
   await expect(page.locator("#map[data-ready] > svg")).toBeVisible();
   await expect(page.locator("#loading")).toBeHidden();
 });
 
 test("a blocked entry module leaves a reload action on the static preview", async ({ page }) => {
   await page.route("**/assets/index-*.js", (route) => route.abort("blockedbyclient"), { times: 1 });
-  await page.goto("/#z=dc&view=geographic");
+  await page.goto("/map/dc/#z=dc&view=geographic");
   const notice = page.getByRole("status");
   await expect(notice).toContainText("Could not start Railmap");
   await expect(notice.locator("code")).toHaveText(/\/assets\/index-[\w-]+\.js$/);
@@ -230,7 +240,7 @@ test("a blocked entry module leaves a reload action on the static preview", asyn
 test("a late catalog cannot clear a controls module failure", async ({ page }) => {
   const release = await holdRequest(page, "**/ny-index.json");
   await page.route("**/assets/ui-*.js", (route) => route.fulfill({ status: 403, body: "Private details" }));
-  await page.goto("/");
+  await page.goto("/map/ny/");
   const notice = page.getByRole("status");
   await expect(notice).toContainText("Could not load the map controls");
   await expect(notice.locator("code")).toHaveText(/\/assets\/ui-[\w-]+\.js$/);
@@ -249,7 +259,7 @@ test("malformed catalogs show the requested URL without quoting the parser input
     (route) => route.fulfill({ contentType: "application/json", body: "Private gateway message" }),
     { times: 1 }
   );
-  await page.goto("/");
+  await page.goto("/map/ny/");
   const notice = page.getByRole("status");
   await expect(notice).toContainText("Invalid or incomplete file");
   await expect(notice.locator("code")).toHaveText(/\/zones\/ny-index\.json$/);

@@ -290,7 +290,7 @@ for (const width of [390, 1366]) {
   test(`G is framed from Court Square to Church Avenue at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     for (const mode of ["schematic", "geographic"]) {
-      await page.goto("/#z=ny&view=" + mode + "&line=subway-G");
+      await page.goto("/map/ny/#z=ny&view=" + mode + "&line=subway-G");
       // Hash-only changes do not reload an existing tab.
       if (mode === "geographic") await page.reload();
       const selection = page.locator(`[data-sheet^="ny-${mode}"] #selection[data-service="subway-G"]`);

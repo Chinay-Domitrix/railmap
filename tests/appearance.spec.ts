@@ -11,7 +11,7 @@ async function choose(page: Page, name: string) {
 
 test("system appearance follows the OS, while a saved preference paints before hydration", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/");
+  await page.goto("/map/ny/");
   const root = page.locator("html");
   const paper = page.locator('#map [fill="#fff"]').first();
   const borders = page.locator('#map #paper[clip-path="url(#coverage)"] [data-borders]');
@@ -42,7 +42,7 @@ test("system appearance follows the OS, while a saved preference paints before h
 
 test("dark geographic maps keep mask luminance, preview and exported colors in another city", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/#view=geographic");
+  await page.goto("/map/ny/#view=geographic");
   await expect(page.locator("#map[data-ready]")).toBeVisible();
   await choose(page, "Dark");
   await page.locator("#zone").click();
@@ -91,7 +91,7 @@ test("appearance remains usable on a small screen when storage is blocked", asyn
       }
     });
   });
-  await page.goto("/");
+  await page.goto("/map/ny/");
   await expect(page.locator("#map[data-ready]")).toBeVisible();
   await choose(page, "Dark");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

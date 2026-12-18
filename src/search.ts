@@ -22,7 +22,7 @@ export function description(data: ZoneData, ids: string[]) {
   return [...names, ...(subway.length ? [subway.join(" ")] : [])].join(" · ");
 }
 
-function normalize(text: string) {
+export function normalize(text: string) {
   return text
     .normalize("NFKD")
     .toLowerCase()

@@ -486,8 +486,7 @@ function Appearance() {
 export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
   const { data, zones, sources, canSwitch, pendingZone } = ctrl.state;
   const displayedZone = pendingZone ?? data.zone;
-  // The first registry entry supplies the initial HTML and fallback zone. Sort only the menu,
-  // retaining the registered objects that key the in-flight requests and cached sheets.
+  // Keep the registered objects that key in-flight requests and cached sheets.
   const rankedZones = useMemo(
     () => [...zones].sort((a, b) => b.averageDailyRidership - a.averageDailyRidership),
     [zones]
@@ -502,10 +501,15 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
   return (
     <>
       <div className="area">
-        <button id="home" aria-label="Railmap home" onClick={ctrl.home} title="Return to the starting view">
+        <a
+          id="home"
+          href={data.schematic ? "/" : "/?view=geographic"}
+          aria-label="Railmap home"
+          title="Browse all regions"
+        >
           <img src="/railmap.svg" width="36" height="36" alt="" />
           Railmap
-        </button>
+        </a>
         {canSwitch && (
           <ToggleGroup
             id="modes"
@@ -547,6 +551,10 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
                     {displayedZone.id === z.id && <Check />}
                   </Menu.Item>
                 ))}
+                <Menu.Item onClick={ctrl.resetMap}>
+                  <LocateFixed />
+                  Reset map and filters
+                </Menu.Item>
                 <Menu.Item onClick={() => setAbout(true)}>
                   <Info />
                   About this map
@@ -982,8 +990,9 @@ export function App({ ctrl }: Props) {
  * Return a render callback for main.ts to invoke when control state changes.
  */
 export function mountControls(ctrl: Controls, onReady: () => void) {
-  const { data, zones, view, expanded, panel } = ctrl.state;
-  const first = data.zone.id === zones[0].id && !!data.schematic === !!data.zone.diagram;
+  const { data, view, expanded, panel } = ctrl.state;
+  const first =
+    data.zone.id === document.documentElement.dataset.previewZone && !!data.schematic === !!data.zone.diagram;
   const controls = document.getElementById("controls")!,
     bar = document.getElementById("header")!;
   const defaultState =

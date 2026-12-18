@@ -44,7 +44,7 @@ test.beforeEach(async ({ page }) => {
   page.on("console", (msg) => {
     if (msg.type() === "error") console.log(msg.text());
   });
-  await page.goto("/");
+  await page.goto("/map/ny/");
   await expect(page.locator("#map[data-ready]>svg")).toBeVisible();
 });
 
@@ -189,7 +189,7 @@ test("map and network key are present without JavaScript", async ({ browser, bas
   });
   try {
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto("/map/ny/");
     await expect(page.locator("#map>svg")).toBeVisible();
     await expect(page.locator("#map text").filter({ hasText: "Grand Central" })).toBeVisible();
     await expect(page.locator("#networks .network")).toHaveCount(9);

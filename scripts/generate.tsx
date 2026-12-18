@@ -5,7 +5,7 @@
  * Compile each zone into static SVG sheets, a search index and two posters.
  * This is the only stage that needs every track vertex. For the viewer, keep
  * just the station records and route bounds used by search and framing.
- * The first zone also supplies the complete initial view before JS loads.
+ * Each zone has its own first paint, even before JavaScript loads.
  */
 import { shortTurns, type Calendar } from "./short-turns";
 import { measureFont } from "./measure-font";
@@ -27,12 +27,15 @@ import {
   type Camera,
   type XY
 } from "../src/geo";
+import { renderDirectory } from "./directory";
 import { App, Header } from "../src/ui";
 import type { Controls } from "../src/main";
 
 const read = (file: string) => readFileSync("public/zones/" + file, "utf8");
 const json = <T,>(file: string): T => JSON.parse(read(file));
 const zones = json<Zone[]>("index.json");
+const template = readFileSync("dist/index.html", "utf8");
+const regions = [];
 mkdirSync("dist/downloads", { recursive: true });
 const font = readFileSync("node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2").toString(
   "base64"
@@ -48,6 +51,7 @@ for (const zone of zones) {
   // Project a fresh copy once. The zone boundary and geographic place
   // names stay in degrees until Cartography projects them for drawing.
   const rail = json<Rail>(zone.rail);
+  regions.push({ zone, networks: rail.networks, stations: rail.stations.length });
   rail.routes.forEach((r) => (r.paths = r.paths.map((p) => p.map(project))));
   rail.stations.forEach((s) => (s.xy = project(s.xy)));
   const data: ZoneData = {
@@ -191,7 +195,7 @@ for (const zone of zones) {
       save(`${zone.id}-${type}-${scale}.svg`, mapped);
       // Ship one useful view before JS runs. The embedded SVG retains
       // its native sheet ID so Viewer can reuse it at other camera scales.
-      if (zone === zones[0] && atlas === initial && scale === 555) {
+      if (atlas === initial && scale === 555) {
         const start: Camera = {
           width: 1440,
           height: 828,
@@ -214,11 +218,11 @@ for (const zone of zones) {
             canZoomOut: true
           }
         } as Controls;
-        const html = readFileSync("dist/index.html", "utf8");
         const svg = mapped
           .replace(/viewBox="[^"]+"/, `viewBox="${(cam.width - 1440) / 2 - 120} ${(cam.height - 828) / 2} 1440 828"`)
           .replace(/width="[^"]+" height="[^"]+"/, 'width="100%" height="100%"');
-        const body = html
+        const body = template
+          .replace(/<title>[^<]*<\/title>/, () => renderToString(<title>{`Railmap — ${zone.name}`}</title>))
           .replace("<html ", `<html data-preview-zone="${zone.id}" data-preview-view="${type}" `)
           .replace(
             '<header id="header"></header>',
@@ -233,7 +237,9 @@ for (const zone of zones) {
           .replace("<main>", d.schematic ? '<main class="schematic">' : "<main>")
           .replace('<div id="north"', d.schematic ? '<div hidden id="north"' : '<div id="north"');
         if (!body.includes(svg)) throw new Error("Could not embed the first map in index.html");
-        writeFileSync("dist/index.html", body);
+        const folder = "dist/map/" + zone.id;
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(folder + "/index.html", body);
       }
     }
     for (const [id, layers] of services) {
@@ -245,3 +251,6 @@ for (const zone of zones) {
   }
   save(zone.id + "-index.json", JSON.stringify(index));
 }
+
+export const directory = renderDirectory(regions);
+export const regionIds = zones.map((zone) => zone.id);

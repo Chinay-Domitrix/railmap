@@ -1,0 +1,58 @@
+<!doctype html>
+<!--
+  SPDX-License-Identifier: AGPL-3.0-only
+  See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Browse interactive schematic and geographic maps of North American passenger rail. Find stations, follow services and download maps."
+    />
+    <title>Railmap — North American rail maps</title>
+    <link rel="icon" type="image/svg+xml" href="/railmap.svg" />
+    <script>
+      // Older shared links put the entire map state after the root URL.
+      // Resolve the destination against the build's registry before painting.
+      function openBookmark() {
+        const params = new URLSearchParams(location.hash.slice(1));
+        if (!["z", "view", "station", "line", "s", "networks", "labels", "hour"].some((key) => params.has(key))) return;
+        const regions = ["__regions__"];
+        const id = regions.includes(params.get("z")) ? params.get("z") : regions[0];
+        document.documentElement.hidden = true;
+        location.replace("/map/" + id + "/" + location.search + location.hash);
+      }
+      openBookmark();
+      addEventListener("hashchange", openBookmark);
+      try {
+        const preference = localStorage.getItem("railmap.appearance");
+        if (preference === "dark" || preference === "light") document.documentElement.dataset.appearance = preference;
+      } catch {
+        // Follow the device setting when storage is unavailable.
+      }
+    </script>
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"
+    />
+    <link rel="stylesheet" href="/src/directory.css" />
+  </head>
+  <body>
+    <noscript
+      ><style>
+        .search,
+        .modes,
+        .appearance {
+          display: none;
+        }
+      </style></noscript
+    >
+    <!--directory-->
+    <script type="module" src="/src/directory.ts"></script>
+  </body>
+</html>

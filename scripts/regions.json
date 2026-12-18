@@ -1,0 +1,25 @@
+{
+  "ny": {
+    "aliases": "NYC Newark New Jersey Connecticut MTA LIRR",
+    "schematic": [0.79, 0.57],
+    "level": 1650,
+    "geographic": [-73.982, 40.749]
+  },
+  "dc": { "aliases": "Baltimore Washington DC WMATA VRE Maryland Virginia", "schematic": [0.87, 0.506] },
+  "bos": { "aliases": "Massachusetts Providence Rhode Island" },
+  "chi": { "aliases": "Illinois Indiana" },
+  "sf": {
+    "aliases": "San Francisco Oakland San Jose California",
+    "schematic": [0.478, 0.443],
+    "geographic": [-122.421, 37.774]
+  },
+  "phl": { "aliases": "Philly Pennsylvania Camden Delaware" },
+  "do": { "aliases": "OPRET" },
+  "la": { "aliases": "LA California", "geographic": [-118.244, 34.054] },
+  "atl": { "aliases": "Georgia", "schematic": [0.37, 0.39] },
+  "mia": { "aliases": "South Florida Fort Lauderdale", "schematic": [0.4, 0.766], "geographic": [-80.21, 25.78] },
+  "sju": { "aliases": "Puerto Rico", "schematic": [0.429, 0.357] },
+  "cle": { "aliases": "Ohio" },
+  "cu": { "aliases": "Havana La Habana Santa Clara", "geographic": [-82.37, 23.115] },
+  "hon": { "aliases": "Hawaii Oahu", "schematic": [0.655, 0.372] }
+}

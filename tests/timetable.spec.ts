@@ -13,7 +13,7 @@ async function selectHour(page: Page, slot: number) {
 }
 
 test("overnight short turns meet their terminal markers in both projections", async ({ page }) => {
-  await page.goto("/#hour=2&line=subway-M");
+  await page.goto("/map/ny/#hour=2&line=subway-M");
   const stops = page.locator("#detail li");
   await expect(stops).toHaveCount(8);
   await expect(stops.first()).toContainText("Myrtle Av");
@@ -54,7 +54,7 @@ test("overnight short turns meet their terminal markers in both projections", as
 });
 
 test("service windows change PATH patterns, search results and current-view exports", async ({ page }) => {
-  await page.goto("/#hour=2");
+  await page.goto("/map/ny/#hour=2");
   await page.locator('[data-network="path"]').click();
   await expect(page.locator("#detail")).toContainText("2 lines");
   await expect(page.locator("#detail")).toContainText(/via Hoboken/i);
@@ -77,12 +77,13 @@ test("service windows change PATH patterns, search results and current-view expo
   const svg = await readFile(await (await download).path(), "utf8");
   expect(svg).toContain("Mon · 8 AM–9 AM ET");
   await page.keyboard.press("Escape");
-  await page.locator("#home").click();
+  await page.locator("#zone").click();
+  await page.getByRole("menuitem", { name: "Reset map and filters" }).click();
   await expect(page.locator(".serviceTime")).toContainText("All hours");
 });
 
 test("an inactive line closes and leaves search", async ({ page }) => {
-  await page.goto("/#hour=8&line=subway-W");
+  await page.goto("/map/ny/#hour=8&line=subway-W");
   await page.locator("#map[data-ready] #selection").waitFor();
   await selectHour(page, 2);
   await expect(page.locator("#detail")).toHaveCount(0);
@@ -92,7 +93,7 @@ test("an inactive line closes and leaves search", async ({ page }) => {
 });
 
 test("Back uses the current schedule and skips a service once it stops running", async ({ page }) => {
-  await page.goto("/#hour=8&station=352");
+  await page.goto("/map/ny/#hour=8&station=352");
   const card = page.locator("#detail");
   await expect(card.locator("h2")).toHaveText("Trenton");
   await card.getByRole("button", { name: "Northeast Regional" }).click();
@@ -111,18 +112,18 @@ test("Back uses the current schedule and skips a service once it stops running",
 });
 
 test("a bookmarked station explains missing service", async ({ page }) => {
-  await page.goto("/#z=dc&hour=146&station=147");
+  await page.goto("/map/dc/#z=dc&hour=146&station=147");
   await expect(page.locator("#detail")).toContainText("No scheduled stops this hour");
 });
 
 test("an out-of-range time opens the complete map", async ({ page }) => {
-  await page.goto("/#hour=168");
+  await page.goto("/map/ny/#hour=168");
   await expect(page.locator(".serviceTime")).toContainText("All hours");
 });
 
 test("memory-limited gestures reuse the painted sheet then restore native resolution", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, "deviceMemory", { value: 2 }));
-  await page.goto("/#s=3600&lon=-74&lat=-44");
+  await page.goto("/map/ny/#s=3600&lon=-74&lat=-44");
   const map = page.locator("#map[data-ready] > svg");
   await expect(map).toBeVisible();
   // Capture inside the first frame. Waiting at the Playwright boundary could
@@ -146,7 +147,7 @@ test("memory-limited gestures reuse the painted sheet then restore native resolu
 });
 
 test("overnight connections exclude the closed shuttle", async ({ page }) => {
-  await page.goto("/#station=4&hour=2");
+  await page.goto("/map/ny/#station=4&hour=2");
   await expect(page.locator("#detail h2")).toHaveText("Grand Central");
   const nearby = page.locator("#detail button").filter({ hasText: "Grand Central-42 St" });
   await expect(nearby).toHaveCount(2);
@@ -158,14 +159,14 @@ test("overnight connections exclude the closed shuttle", async ({ page }) => {
 });
 
 test("a service that crosses an hour boundary shows only the scheduled calls", async ({ page }) => {
-  await page.goto("/#line=amtrak-85&hour=8");
+  await page.goto("/map/ny/#line=amtrak-85&hour=8");
   await expect(page.locator("#map #selection g[data-st]")).toHaveCount(1);
   await expect(page.locator("#map #selection g[data-st]")).toHaveAttribute("data-st", "352");
   await expect(page.locator("#detail li")).toHaveCount(1);
 });
 
 test("a shared stripe with an idle first service opens the operating trains", async ({ page }) => {
-  await page.goto("/#z=ny&view=schematic&lon=0.68&lat=0.57&s=2700&hour=8");
+  await page.goto("/map/ny/#z=ny&view=schematic&lon=0.68&lat=0.57&s=2700&hour=8");
   // The document includes an interactive-looking preview. Wait for the
   // bookmarked level and pointer handlers before dispatching to a stripe.
   await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", "ny-schematic-2700");
@@ -198,7 +199,7 @@ test("resizing while a scheduled line loads reuses its pending artwork", async (
     await wait;
     await route.continue();
   });
-  await page.goto("/#hour=2&line=subway-M");
+  await page.goto("/map/ny/#hour=2&line=subway-M");
   await expect.poll(() => requests).toBe(1);
   await page.setViewportSize({ width: 1370, height: 845 });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -208,7 +209,7 @@ test("resizing while a scheduled line loads reuses its pending artwork", async (
 });
 
 test("a second platform with no additional services stays out of nearby stops", async ({ page }) => {
-  await page.goto("/#hour=8&station=395");
+  await page.goto("/map/ny/#hour=8&station=395");
   await expect(page.locator("#detail h2")).toHaveText("Washington Street");
   await expect(page.locator("#detail")).toContainText("Newark Light Rail");
   await expect(page.locator("#detail")).not.toContainText("Military Park");

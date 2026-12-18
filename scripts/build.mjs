@@ -10,18 +10,19 @@
  */
 import { build } from "vite";
 import { readFileSync } from "node:fs";
-import { mkdir, copyFile, readFile, writeFile, readdir } from "node:fs/promises";
-// Keep the single stylesheet out of lazy imports. Otherwise opening the
-// exporter would load the same CSS (and its web font) a second time.
-await build({ publicDir: false, build: { cssCodeSplit: false } });
-// The app has one page. Inline its compiled styles so the first paint needs
-// only the document request. Vite has already resolved the hashed font URL.
-const shell = await readFile("dist/index.html", "utf8");
-const styled = shell.replace(/<link rel="stylesheet" crossorigin href="(\/assets\/[^"]+\.css)">/g, (_, path) => {
-  const css = readFileSync("dist" + path, "utf8");
-  return `<style>${css}</style>`;
-});
-// Every entry point needs the controls. Let the HTML parser start the
+import { mkdir, copyFile, readFile, writeFile, readdir, unlink } from "node:fs/promises";
+// Keep the directory independent of the map editor and its dependencies.
+// Each document gets only its own CSS, with font URLs resolved by Vite.
+await build({ publicDir: false, build: { rolldownOptions: { input: ["index.html", "directory.html"] } } });
+async function styledPage(file) {
+  const html = await readFile(file, "utf8");
+  return html.replace(/<link rel="stylesheet" crossorigin href="(\/assets\/[^"]+\.css)">/g, (_, path) => {
+    const css = readFileSync("dist" + path, "utf8");
+    return `<style>${css}</style>`;
+  });
+}
+const styled = await styledPage("dist/index.html");
+// Every map page needs the controls. Let the HTML parser start the
 // download alongside the viewer, without waiting for its dynamic import.
 const [controls] = (await readdir("dist/assets")).filter((name) => /^ui-[\w-]+\.js$/.test(name));
 const preload = `<link id="controls-module" rel="modulepreload" crossorigin href="/assets/${controls}"/>`;
@@ -32,7 +33,13 @@ await build({
   publicDir: false,
   build: { ssr: "scripts/generate.tsx", outDir: ".generated", emptyOutDir: true }
 });
-await import("../.generated/generate.js");
+const { directory, regionIds } = await import("../.generated/generate.js");
+const home = await styledPage("dist/directory.html");
+await writeFile(
+  "dist/index.html",
+  home.replace('["__regions__"]', JSON.stringify(regionIds)).replace("<!--directory-->", () => directory)
+);
+await unlink("dist/directory.html");
 await copyFile("LICENSE.md", "dist/LICENSE.txt");
 await copyFile("NOTICE.md", "dist/NOTICE.txt");
 await copyFile("node_modules/@fontsource-variable/inter/LICENSE", "dist/Inter-LICENSE.txt");

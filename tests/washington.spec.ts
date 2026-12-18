@@ -43,7 +43,7 @@ test("Washington station records agree with the local, express and branch patter
 });
 
 test("switch regions, search by airport code and retain the selection in both DC views", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/map/ny/");
   await page.locator("#zone").click();
   await page.getByRole("menuitem", { name: "Washington, DC" }).click();
   const map = page.locator("#map > svg");
@@ -72,7 +72,7 @@ test("switch regions, search by airport code and retain the selection in both DC
 
 test("switching regions on mobile keeps the active mode in both directions", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/#z=ny&view=geographic");
+  await page.goto("/map/ny/#z=ny&view=geographic");
   const map = page.locator("#map[data-ready] > svg");
   await expect(map).toHaveAttribute("data-sheet", /^ny-geographic-/);
   await page.locator("#zone").click();
@@ -91,7 +91,7 @@ test("switching regions on mobile keeps the active mode in both directions", asy
 
 test("Mobile service bookmarks distinguish the Auto Train terminal from the VRE stop", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/#z=dc&line=amtrak-77");
+  await page.goto("/map/dc/#z=dc&line=amtrak-77");
   await expect(page.locator("#detail")).toContainText("Amtrak · 1 station");
   await expect(page.locator("#detail ol button")).toHaveText(["Lorton Auto Train"]);
   await expect(page.locator('#selection[data-service="amtrak-77"] g[data-st]')).toHaveCount(1);
@@ -114,7 +114,7 @@ async function choose(page: Page, name: string) {
 
 /** Populate the two-city working set through real visits. */
 async function visitBoth(page: Page) {
-  await page.goto("/");
+  await page.goto("/map/ny/");
   const surfaces = page.locator("#viewport > div > svg");
   await expect(surfaces).toHaveCount(2);
   await choose(page, "Washington, DC");
@@ -170,7 +170,7 @@ test("prepared mode and zone switches commit in the click and reuse the same sur
 
 test("keyboard selection starts a cold map without a pointer press", async ({ page }) => {
   const requests: string[] = [];
-  await page.goto("/#view=geographic");
+  await page.goto("/map/ny/#view=geographic");
   await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
@@ -194,7 +194,7 @@ test("selecting the same pending city twice shares a single catalog", async ({ p
     await wait;
     await route.continue();
   });
-  await page.goto("/");
+  await page.goto("/map/ny/");
   await choose(page, "Washington, DC");
   await expect(page.locator("#preview img")).toBeVisible();
   await choose(page, "Washington, DC");
@@ -204,7 +204,7 @@ test("selecting the same pending city twice shares a single catalog", async ({ p
 });
 
 test("switching with a pin keeps the selected station and skips the unfiltered preview", async ({ page }) => {
-  await page.goto("/#station=0");
+  await page.goto("/map/ny/#station=0");
   const detail = page.locator("#detail h2");
   await expect(detail).toBeVisible();
   const station = await detail.innerText();
@@ -221,7 +221,7 @@ test("switching with a pin keeps the selected station and skips the unfiltered p
 test("a failed cold catalog keeps the old city usable and allows a retry without a preview", async ({ page }) => {
   await page.route("**/dc-index.json", (route) => route.fulfill({ status: 503 }), { times: 1 });
   await page.route("**/dc-*.webp", (route) => route.abort());
-  await page.goto("/");
+  await page.goto("/map/ny/");
   await choose(page, "Washington, DC");
   await expect(page.locator("#loading")).toContainText("Select it again to retry");
   await expect(page.locator("#loading")).toContainText("/zones/dc-index.json");
@@ -248,7 +248,7 @@ for (const [status, reason] of [
         }),
       { times: 1 }
     );
-    await page.goto("/");
+    await page.goto("/map/ny/");
     await choose(page, "Washington, DC");
     const notice = page.locator("#loading");
     await expect(notice).toContainText("Could not load Washington, DC");
@@ -270,7 +270,7 @@ test("a cold switch requests only the chosen city, without a catalog waterfall",
     if (!path.endsWith(".webp")) await wait;
     await route.continue();
   });
-  await page.goto("/");
+  await page.goto("/map/ny/");
   await expect(page.locator("#viewport > div > svg")).toHaveCount(2);
   await page.locator("#zone").click();
   const destination = page.getByRole("menuitem", { name: "Washington, DC" });
@@ -301,7 +301,7 @@ test("a cold switch requests only the chosen city, without a catalog waterfall",
 });
 
 test("canceling a press aborts its drawing and a later keyboard choice starts fresh", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/map/ny/");
   await page.locator("#zone").click();
   const destination = page.getByRole("menuitem", { name: "Washington, DC" });
   const { wait, release } = holdRequest();
@@ -333,7 +333,7 @@ test("reselecting the current city cancels an outstanding preview and drawing", 
     await wait;
     await route.continue();
   });
-  await page.goto("/");
+  await page.goto("/map/ny/");
   await choose(page, "Washington, DC");
   await expect(page.locator("#preview img")).toBeVisible();
   await choose(page, "New York Metro");
@@ -349,7 +349,7 @@ test("a mode change while the other city loads supersedes its preview", async ({
     await wait;
     await route.continue();
   });
-  await page.goto("/");
+  await page.goto("/map/ny/");
   await choose(page, "Washington, DC");
   await expect(page.locator("#preview img")).toBeVisible();
   await page.locator("#geographic").click();
@@ -370,7 +370,7 @@ test("an unprepared projection shows a temporary map while sharing the pending S
     await route.continue();
   });
   const started = page.waitForRequest(pattern);
-  await page.goto("/");
+  await page.goto("/map/ny/");
   await started;
   await page.locator("#geographic").click();
   await expect(page.locator("#preview img")).toBeVisible();
