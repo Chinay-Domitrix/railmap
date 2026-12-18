@@ -18,7 +18,9 @@ function serviceColor(data: ZoneData, id: string, scale: number) {
   if (route.network === "subway" && scale < (data.schematic ? 1450 : 2600)) {
     return data.schematic ? "#798496" : operator.color;
   }
-  if (!data.schematic && scale < 950 && route.network !== "metro") return operator.color;
+  // Short urban services remain identifiable across forks even at the
+  // regional scales. The stripe budget still applies to crowded corridors.
+  if (!data.schematic && scale < 950 && route.network !== "metro" && route.network !== "path") return operator.color;
   return route.color || operator.color;
 }
 
@@ -38,7 +40,10 @@ export function displayBands(services: string[], data: ZoneData, scale: number, 
   // overlap with another operator must not collapse the existing stripes.
   const groups = new Map<string, string[]>();
   for (const id of services) {
-    const key = data.schematic ? "diagram" : data.routes.get(id)!.network;
+    const network = data.routes.get(id)!.network;
+    // PATH shares its short Newport approach with Hudson-Bergen Light Rail.
+    // Budget the two operators separately there to keep the colors continuous.
+    const key = data.schematic && network !== "path" ? "diagram" : network;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(id);
   }

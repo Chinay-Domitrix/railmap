@@ -219,7 +219,9 @@ def read_feed(key):
         uid = key + "-" + code
         by_id[r["route_id"]] = uid
         routes[uid] = {"id": uid, "network": network, "name": name}
-        if network == "subway" and r.get("route_color"):
+        # A network swatch cannot distinguish services that share tracks.
+        # The two Journal Square variants intentionally share the feed color.
+        if network in {"subway", "path"} and r.get("route_color"):
             routes[uid]["color"] = "#" + r["route_color"]
     trips = {
         r["trip_id"]: (by_id[r["route_id"]], r["shape_id"], r.get("direction_id", ""))

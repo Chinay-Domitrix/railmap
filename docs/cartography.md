@@ -96,11 +96,15 @@ The build turns these paths into the stripes on the map in four steps.
    graph handles paths recorded in reverse. When two geographic traces have the same endpoints, the compiler also checks
    that each follows the other's bends within one sampling step (about 38 metres in New York). This keeps branches that
    split and rejoin on separate tracks. If a fork is recorded twice within one step, a redundant shortcut can be removed
-   only when the other two sides already carry every service on it. A crossing alone creates no transfer.
+   only when the other two sides already carry every service on it. A crossing alone creates no transfer. When a train
+   reverses at a shared terminal, the matcher treats the two legs independently so that the inbound and outbound traces
+   can follow the same approach without creating an extra fork.
 2. [Group services by color](../src/line-style.ts). Services in the same network with the same display color share a
    stripe. At smaller scales, the renderer can group routes by the families defined in `trunks`, then by network.
    Geographic sheets budget stripes per operator so that a short overlap with another network can keep the original
-   stripes visible. Every stripe retains all its service IDs for selection.
+   stripes visible. Every stripe retains all its service IDs for selection. The New York importer preserves the GTFS
+   colors of subway and PATH services. PATH assigns the same color to the direct and via-Hoboken Journal Square
+   services, which share a stripe where they use the same track.
 3. [Order the stripes](../src/line-order.ts). The renderer follows pairs of services through bends to their next split.
    The directions they take there determine which side of the corridor each occupies. Both maps start with the widest
    run and carry its order across the junction with the most continuing stripes. This keeps a short connector between
@@ -120,6 +124,10 @@ measurement inputs in [the sheet generator](../scripts/generate.tsx).
 [Station layout](../src/stations.ts) reserves space for markers first, then places names in priority order. The zone's
 `major` list sets the priority of prominent stations. Use `align` to suggest a side and `compact` to supply a shorter
 label. These settings leave the underlying station record intact.
+
+At subway detail levels, a local service with exactly two stops reserves its endpoint symbols ahead of other local
+platforms. Those symbols draw beneath larger interchanges so a rotated hub can mask the part it actually covers. The
+print layout places every station independently.
 
 [Label placement](../src/labels.ts) tries several positions and line breaks. A leader connects a displaced name to its
 marker. The [collision grid](../src/layout-grid.ts) indexes occupied rectangles in 48-pixel cells. A series of short

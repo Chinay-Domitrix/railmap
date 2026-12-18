@@ -163,10 +163,15 @@ test("Newark approaches join in blocks before Secaucus and stay separate from th
   }
 });
 
-test("Queens shares one LIRR alignment through Hunterspoint and one fork toward Woodside", () => {
+function projectedNewYork() {
   const rail: Rail = JSON.parse(readFileSync("public/zones/ny-rail.json", "utf8"));
   for (const station of rail.stations) station.xy = project(station.xy);
   for (const route of rail.routes) route.paths = route.paths.map((path) => path.map(project));
+  return rail;
+}
+
+test("Queens shares one LIRR alignment through Hunterspoint and one fork toward Woodside", () => {
+  const rail = projectedNewYork();
   const edges = geographicCorridors(rail).filter((edge) => edge.services.some((id) => id.startsWith("lirr-")));
   const pennApproach = edges.find(
     ({ path, services }) =>
@@ -182,6 +187,45 @@ test("Queens shares one LIRR alignment through Hunterspoint and one fork toward 
   const fork = edges.filter(({ path }) => [path[0], path.at(-1)!].some(([u, v]) => Math.hypot(x - u, y - v) < 0.002));
   expect(fork).toHaveLength(2);
   for (const edge of fork) expect(edge.services.filter((id) => id.startsWith("lirr-"))).toEqual(branches);
+});
+
+test("overview stripes meet at a local junction even when its marker is omitted", () => {
+  const data = fixture({
+    blue: [
+      [0, 0],
+      [100, 0],
+      [100, 100]
+    ],
+    green: [
+      [0, 0],
+      [100, 0],
+      [200, 0]
+    ],
+    gold: [
+      [0, 0],
+      [100, 0],
+      [100, -100]
+    ]
+  });
+  data.rail.stations.push({ name: "Junction", xy: [0.1, 0], routes: ["blue", "green", "gold"] });
+  const edges = corridors(art(data));
+  for (const scale of [245, 390]) {
+    const { targets } = drawCorridors(edges, data, { center: [0.1, 0], scale, width: 200, height: 200 });
+    const bundle = targets.filter((target) => target.includes("data-corridor"));
+    expect(bundle).toHaveLength(3);
+    for (const target of bundle) expect(target).toContain("100,100");
+  }
+});
+
+test("Hoboken has one joint approach for PATH and commuter rail, including the turnback", () => {
+  const rail = projectedNewYork();
+  const { xy, routes } = rail.stations.find((s) => s.name === "Hoboken")!;
+  const approaches = geographicCorridors(rail).filter(
+    ({ path, services }) =>
+      services.some((id) => id.startsWith("path-")) && path.some(([x, y]) => Math.hypot(x - xy[0], y - xy[1]) < 1e-8)
+  );
+  expect(approaches).toHaveLength(1);
+  expect(approaches[0].services.sort()).toEqual(routes.filter((id) => id !== "njt-4").sort());
 });
 
 test("the PATH platform on a shared regional corridor remains visible", () => {

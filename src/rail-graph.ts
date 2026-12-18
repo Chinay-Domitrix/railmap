@@ -136,6 +136,10 @@ function matchTolerance(network: string, other: string) {
   // Parallel subway lines can be a block apart. Intercity and commuter
   // feeds often trace opposite sides of the same rail right of way.
   if (localNetworks.has(network) || localNetworks.has(other)) return 0.00044;
+  // PATH's terminal approach and NJ Transit's tracks at Hoboken run
+  // within one bundle width of each other at the closest geographic zoom.
+  // Keep the cross-operator heading and minimum-length checks below.
+  if ((network === "path" && other === "njt") || (network === "njt" && other === "path")) return 0.00135;
   if (network === "amtrak" || other === "amtrak") return 0.00165;
   return network === other ? 0.00092 : 0.00072;
 }
@@ -340,6 +344,30 @@ function sharedSpines(edges: Corridor[]) {
 }
 
 /**
+ * A through service can reverse at a terminal, as PATH does at Hoboken.
+ * Match the two legs separately. Otherwise a later trace may jump between
+ * the inbound and outbound samples and leave a spurious triangle at the fork.
+ * Split only at a served hub with a reversal of at least 160 degrees.
+ */
+function terminalLegs(path: Path, hubs: XY[]): Path[] {
+  const legs: Path[] = [];
+  let start = 0;
+  for (let i = 1; i < path.length - 1; i++) {
+    const a = path[i - 1],
+      b = path[i],
+      c = path[i + 1];
+    if (!hubs.some((hub) => distance(hub, b) < 1e-8)) continue;
+    const dot = (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]);
+    if (dot < -0.94 * distance(a, b) * distance(b, c)) {
+      legs.push(path.slice(start, i + 1));
+      start = i;
+    }
+  }
+  legs.push(path.slice(start));
+  return legs;
+}
+
+/**
  * Build a shared geographic centerline from already projected feed shapes.
  * Process long traces first so a short local branch can reuse a continuous
  * trunk. Each accepted trace becomes a reference for the following ones.
@@ -370,7 +398,9 @@ export function geographicCorridors(rail: Rail): Corridor[] {
     }
   }
   const lines = rail.routes.flatMap((r) =>
-    r.paths.map((path) => ({ network: r.network, id: r.id, path: sample(path) }))
+    r.paths
+      .flatMap((path) => terminalLegs(path, terminals.get(r.id) ?? []))
+      .map((path) => ({ network: r.network, id: r.id, path: sample(path) }))
   );
   lines.sort((a, b) => b.path.length - a.path.length || a.id.localeCompare(b.id));
   for (const { network, id, path } of lines) {

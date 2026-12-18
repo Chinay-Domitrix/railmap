@@ -251,6 +251,7 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(routes["njt-4"]["network"], "light")
         self.assertEqual(routes["subway-SI"]["network"], "sir")
         self.assertEqual(routes["subway-G"]["color"], "#123456")
+        self.assertEqual(routes["path-RED"]["color"], "#123456")
         self.assertEqual(names.count("7 Av"), 2)
         self.assertIn("JFK Terminal 1", names)
         self.assertNotIn("Terminal 2", names)

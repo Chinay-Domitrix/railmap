@@ -31,6 +31,7 @@ const unit = (a: XY): XY => [a[0] / (length(a) || 1), a[1] / (length(a) || 1)];
  */
 type Tip = {
   stop: boolean;
+  anchor?: XY;
   port: Port;
   point: XY;
   dir: XY;
@@ -141,6 +142,13 @@ function paint(lane: Lane, tips: Map<Port, Tip[]>, radius: number, indexes: Occu
   };
   const join = (tip: Tip) => {
     const stem = neighbour(tip);
+    // On a regional overview a local interchange may have no symbol to
+    // cover the offset lane ends. Bring those ends back to the platform
+    // within the available tangent, leaving through lanes parallel.
+    if (tip.anchor && !stem && tip.offset) {
+      const end = add(tip.point, tip.dir, Math.min(radius, tip.room));
+      return [tip.anchor, tip.anchor, tip.point, end];
+    }
     const through = stem && neighbour(stem);
     if (!stem || through === tip) return weld(tip, stem, radius);
     if (!through || neighbour(through) !== stem) return weld(tip, undefined, radius);
@@ -259,6 +267,7 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
           : length(sub(path.at(port.start ? 1 : -2)!, path.at(port.start ? 0 : -1)!)) * 0.46;
         const t = {
           stop,
+          anchor: schematic && scale < 480 && station && !regionalNetwork(band.network) ? screen(cam, at) : undefined,
           port,
           point,
           dir: unit(delta),

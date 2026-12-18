@@ -33,9 +33,14 @@ function inspectSheet(markup: string) {
   const markers = [...svg.querySelectorAll<SVGGeometryElement>("g[data-st] > :first-child")];
   const targets = [...svg.querySelectorAll<SVGPathElement>("#targets path")];
   const serviceIDs = new Set<string>();
+  const pathColors = new Set<string>();
   let narrowest = Infinity;
   for (const [i, target] of targets.entries()) {
     for (const id of target.dataset.services!.split(" ")) serviceIDs.add(id);
+    if (target.dataset.net === "path") {
+      const color = rails[i].getAttribute("stroke");
+      for (const id of target.dataset.services!.split(" ")) pathColors.add(id + "=" + color);
+    }
     if (target.hasAttribute("data-corridor") && target.dataset.net !== "subway") {
       narrowest = Math.min(narrowest, Number(rails[i].getAttribute("stroke-width")));
     }
@@ -92,6 +97,7 @@ function inspectSheet(markup: string) {
     collisions,
     narrowest,
     services: [...serviceIDs].sort(),
+    pathColors: [...pathColors].sort(),
     railCount: rails.length,
     targets: targets.length,
     imbalance: clip && [2 * clip.x + clip.width - sheet.width, 2 * clip.y + clip.height - sheet.height],
@@ -222,6 +228,17 @@ for (const zone of ["ny", "dc"]) {
         const audit = await page.evaluate(inspectSheet, markup);
         expect(audit.railCount, file).toBe(audit.targets);
         expect(audit.services, file).toEqual(projection.rail.routes.map((route) => route.id).sort());
+        // Every PATH target must follow a stroke of its feed color, including
+        // on shared track. The two Journal Square variants share one color.
+        if (zone === "ny") {
+          expect(audit.pathColors, file).toEqual([
+            "path-ATW=#FF9900",
+            "path-BLU=#4D92FB",
+            "path-GRE=#65C100",
+            "path-RED=#D93A30",
+            "path-YEL=#FF9900"
+          ]);
+        }
         expect(audit.narrowest, file).toBeGreaterThanOrEqual(2.5);
         expect(audit.count, file).toBeGreaterThan(25);
         expect.soft(audit.collisions, file).toEqual([]);
