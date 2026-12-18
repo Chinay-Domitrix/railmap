@@ -170,3 +170,32 @@ Authenticate Wrangler with access to the Cloudflare account that owns the domain
 
 With [uv installed](#python-setup), run `pnpm run deploy`. The command runs the locked versions of Ruff and ty, builds
 the maps, and runs Playwright. Wrangler publishes only after all checks pass.
+
+### Check the deployed atlas
+
+Run `pnpm test:live` to exercise desktop, mobile and keyboard navigation between regions. For other tests, run
+`pnpm exec playwright test --config tests/live.config.ts` with the desired test file and filter.
+
+Playwright reads the password from `.local/checks/.env` and restricts HTTP Basic authentication to
+`https://railmap-checks.chinay.workers.dev`. The [check Worker](../scripts/check-worker.mjs) accepts only GET and HEAD.
+It forwards the path and query through a
+[service binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/http/) to the
+deployed `railmap` Worker. These tests cover production assets. Check DNS, caching and firewall behavior separately on
+`railmap.chinay.dev`.
+
+### Issue or rotate the check credential
+
+The check Worker accepts one credential at a time. To rotate it, move the existing `.local/checks` directory to a
+private backup outside the checkout. The generator refuses to overwrite an existing directory. Run the following from
+the repository root with Wrangler authenticated to the account hosting Railmap.
+
+```sh
+pnpm exec node scripts/create-check-credential.mjs
+pnpm run check:python
+pnpm exec wrangler deploy --config wrangler.checks.jsonc --secrets-file .local/checks/.dev.vars
+pnpm test:live
+```
+
+Only the SHA-256 verifier and the 365-day expiration in `.local/checks/.dev.vars` go to Wrangler. Keep both local files
+private. A successful deployment invalidates the previous password. Discard the old backup once the live checks pass. To
+revoke access without a replacement, disable the `workers.dev` route for `railmap-checks` in Cloudflare.

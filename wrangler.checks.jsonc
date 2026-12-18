@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "railmap-checks",
+  "main": "scripts/check-worker.mjs",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "services": [{ "binding": "RAILMAP", "service": "railmap" }],
+  "secrets": { "required": ["CHECK_AUTH_SHA256", "CHECK_EXPIRES"] },
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true, "head_sampling_rate": 0.05 }
+  }
+}

@@ -2,20 +2,95 @@
 // See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
 
 /**
- * Chromium's page coverage excludes dedicated workers. Run the exact compiled
- * worker under Node as well. A local fetch adapter serves only its bundled
- * WASM file, and the browser tests independently verify the decoded pixels.
+ * Run build tools and Workers under Node with isolated files and bindings.
+ * Chromium's page coverage excludes dedicated workers, so the export tests
+ * also load the compiled encoder with a local adapter for its WASM file.
  */
 import assert from "node:assert/strict";
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { parseEnv } from "node:util";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
+import gate from "../scripts/check-worker.mjs";
 import { project, scaleBar } from "../src/geo.ts";
 import { encodeJxl } from "../src/jxl.ts";
 import vite from "../vite.config.ts";
 import playwright from "../playwright.config.ts";
+
+/** Use the actual issuer in a disposable checkout. CI never reads a live credential. */
+async function checkCredential(t) {
+  const cwd = await mkdtemp(join(tmpdir(), "railmap-checks-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const issue = () => spawnSync(process.execPath, [resolve("scripts/create-check-credential.mjs")], { cwd });
+  const start = Date.now();
+  assert.equal(issue().status, 0);
+  assert.notEqual(issue().status, 0);
+  const directory = join(cwd, ".local/checks");
+  const client = join(directory, ".env");
+  const server = join(directory, ".dev.vars");
+  for (const path of [directory, client, server]) {
+    assert.equal((await stat(path)).mode & 0o077, 0);
+  }
+  const { RAILMAP_CHECK_PASSWORD: password } = parseEnv(await readFile(client, "utf8"));
+  const verifier = await readFile(server, "utf8");
+  const secrets = parseEnv(verifier);
+  assert.equal(Buffer.from(password, "base64url").length, 32);
+  assert.ok(!verifier.includes(password));
+  const issued = Number(secrets.CHECK_EXPIRES) - 365 * 86400000;
+  assert.ok(start <= issued && issued <= Date.now());
+  return { auth: "Basic " + Buffer.from("railmap:" + password).toString("base64"), secrets };
+}
+
+test("the check Worker grants read access only to the Railmap binding", async (t) => {
+  const origin = "https://railmap-checks.chinay.workers.dev";
+  const { auth, secrets } = await checkCredential(t);
+  const calls = [];
+  const env = {
+    ...secrets,
+    RAILMAP: {
+      async fetch(request) {
+        calls.push(request);
+        return new Response(request.method === "HEAD" ? null : "drawing", {
+          headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public" }
+        });
+      }
+    }
+  };
+  const send = (authorization, method = "GET", base = origin, settings = env) => {
+    const headers = new Headers({ Cookie: "local=only" });
+    if (authorization) headers.set("Authorization", authorization);
+    return gate.fetch(new Request(base + "/zones/map.svg?level=1", { headers, method }), settings);
+  };
+
+  const anonymous = await send();
+  assert.equal(anonymous.status, 401);
+  assert.match(anonymous.headers.get("WWW-Authenticate"), /^Basic /);
+  assert.equal((await send("Basic invalid")).status, 401);
+  assert.equal((await send(auth, "GET", origin, { ...env, CHECK_EXPIRES: "0" })).status, 401);
+  assert.equal((await send(auth, "GET", origin, { ...env, CHECK_EXPIRES: undefined })).status, 401);
+  assert.equal((await send(auth, "GET", origin, { ...env, CHECK_AUTH_SHA256: undefined })).status, 401);
+  assert.equal((await send(auth, "GET", "https://example.org")).status, 404);
+  assert.equal((await send(auth, "POST")).status, 405);
+  assert.equal(calls.length, 0);
+
+  const response = await send(auth);
+  assert.equal(await response.text(), "drawing");
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(response.headers.get("Content-Type"), "image/svg+xml");
+  assert.equal((await send(auth, "HEAD")).status, 200);
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ["GET", "HEAD"]
+  );
+  for (const call of calls) {
+    assert.equal(call.url, "https://railmap.chinay.dev/zones/map.svg?level=1");
+    assert.equal(call.redirect, "manual");
+    assert.equal(call.headers.has("Authorization"), false);
+    assert.equal(call.headers.has("Cookie"), false);
+  }
+});
 
 test("a geographic camera corrects the scale bar for latitude", () => {
   const camera = { width: 1366, height: 840, scale: 6900 };

@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "format": "uv run --locked ruff format scripts tests && prettier --write .",
     "test": "playwright test",
+    "test:live": "playwright test --config tests/live.config.ts tests/washington.spec.ts --grep \"switch regions|switching regions|keyboard selection\"",
     "coverage": "pnpm run coverage:web && pnpm run coverage:python",
     "coverage:web": "node tests/coverage.mjs",
     "coverage:python": "uv run --locked coverage run -m unittest discover -s tests && uv run --locked coverage xml && uv run --locked coverage report --show-missing",
