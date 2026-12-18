@@ -160,6 +160,18 @@ The check reads raw counts alongside percentages so rounding cannot hide a miss.
 have no new coverage percentage. To check the latest analysis from its exact commit, run
 `GITHUB_SHA=$(git rev-parse HEAD) uv run --locked python tests/quality.py sonar`.
 
+## Measure a cold zone switch
+
+Run `pnpm build` followed by `pnpm bench:cold`. Use `RAILMAP_LIVE=1 pnpm bench:cold` with the
+[check credential](#check-the-deployed-atlas) to measure the deployed atlas. Add `--repeat-each=3` for three passes. Run
+these checks separately from coverage builds and other CPU-intensive work.
+
+The benchmark opens a fresh Chromium context for each city, projection and viewport combination. It starts in the other
+city and checks that no destination files have been requested before selection. Timing runs from the click to the first
+rendering opportunity with the requested SVG mounted and the controls available. The preview image cannot satisfy the
+check. Each sample must finish within **250 ms**, including network time after the click. The separate targets for a
+prepared switch and first contentful paint are 50 ms and 100 ms, respectively.
+
 ## Publish to Cloudflare
 
 [wrangler.jsonc](../wrangler.jsonc) configures the Worker to serve `dist/` at `railmap.chinay.dev`.

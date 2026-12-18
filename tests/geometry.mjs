@@ -86,7 +86,18 @@ test("a sheet entirely inside its zone needs no blur and ignores badges for miss
         [-1, 1]
       ]
     },
-    coast: [],
+    // The first two x positions round in opposite directions. Taking the
+    // difference before rounding would put the second point one unit short.
+    coast: [
+      [
+        [
+          [0.00004, 0],
+          [0.01006, 0],
+          [0, 0.01],
+          [0.00004, 0]
+        ]
+      ]
+    ],
     rail: { routes: [], stations: [] },
     routes: new Map(),
     labels: { places: [], water: [], badges: [["absent", "Missing route", 0, 0]] }
@@ -94,6 +105,7 @@ test("a sheet entirely inside its zone needs no blur and ignores badges for miss
   const map = new Cartography(data, assert.fail);
   const svg = map.draw({ center: [0, 0], scale: 1000, width: 200, height: 100 });
   assert.match(svg, /Interior passenger rail map/);
+  assert.match(svg, /transform="scale\(\.1\)" d="M1000 500l101 0 -101 100 0 -100Z"/);
   assert.doesNotMatch(svg, /unmapped|Missing route/);
 });
 

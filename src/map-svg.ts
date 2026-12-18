@@ -113,19 +113,29 @@ const allowedValues = new Map([
   ["clip-path", /^url\(#coverage\)$/]
 ]);
 
-/**
- * Validate the XML envelope before the HTML parser can repair a truncated
- * download. Create a fresh root and sanitize only its children in SVG
- * context so a nested SVG cannot introduce another document. Keep it
- * detached until all attribute values have passed the shared policy.
- */
-export async function parseMapSvg(source: string) {
-  const root = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
-  if (!(root instanceof SVGSVGElement)) throw Error("Missing SVG drawing");
+/** Fingerprints only identify the compiler's exact serialization. They never
+ * authorize markup. Every body still goes through a sanitizer and every
+ * paint reference must pass the value policy below. */
+async function matchesBuild(bytes: ArrayBuffer, expected?: string) {
+  if (!expected || !crypto.subtle) return false;
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return btoa(String.fromCharCode(...new Uint8Array(digest))) === expected;
+}
+
+/** Parse just the root of a complete, matching sheet. For other inputs,
+ * including service sprites, use the full XML parser to detect truncation
+ * before the HTML parser can repair it. Never mount the received root. */
+export async function parseMapSvg(bytes: ArrayBuffer, expected?: string) {
   const svg: Drawing = document.createElementNS(svgNS, "svg");
+  const source = new TextDecoder().decode(bytes);
+  const compiled = sanitizer && typeof svg.setHTML === "function" && (await matchesBuild(bytes, expected));
+  const start = source.indexOf(">") + 1;
+  const envelope = compiled ? source.slice(0, start) + "</svg>" : source;
+  const root = new DOMParser().parseFromString(envelope, "image/svg+xml").documentElement;
+  if (!(root instanceof SVGSVGElement)) throw Error("Missing SVG drawing");
   let graphics: SVGSVGElement | DocumentFragment | null = svg;
   if (sanitizer && typeof svg.setHTML === "function") {
-    svg.setHTML(root.innerHTML, { sanitizer });
+    svg.setHTML(compiled ? source.slice(start, -"</svg>".length) : root.innerHTML, { sanitizer });
   } else {
     graphics = await fallback(root);
   }

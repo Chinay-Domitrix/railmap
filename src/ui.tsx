@@ -443,6 +443,7 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
                     onPointerDown={(event) => {
                       if (event.button === 0) ctrl.pressZone(z);
                     }}
+                    onPointerCancel={ctrl.cancelPress}
                     onClick={() => ctrl.zone(z)}
                   >
                     {z.name}

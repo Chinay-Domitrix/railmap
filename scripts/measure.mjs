@@ -3,6 +3,7 @@
 
 // Measure actual Inter glyphs and rotated labels once, off-screen at build
 // time. The client only needs four numbers per level to fit an entire sheet.
+import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 import { project, screen } from "../src/geo.ts";
@@ -67,6 +68,7 @@ try {
     const name = zone.id + "-index.json";
     const entry = (landings[zone.id] = {});
     const index = await read(name);
+    index.drawings = {};
     if (index.schematic) {
       const paper = JSON.parse(await readFile("public/zones/" + zone.paper, "utf8"));
       // Repeat Diagram.background's paint order. Water covered by an
@@ -105,6 +107,9 @@ try {
       for (const level of meta.levels) {
         const id = [zone.id, mode, level].join("-");
         const svg = await readFile(folder + id + ".svg", "utf8");
+        // Keep the fingerprints in the on-demand catalog. An exact match lets
+        // the native sanitizer consume the compiled body without an XML round trip.
+        index.drawings[id] = createHash("sha256").update(svg).digest("base64");
         await savePreview(page, id, svg, meta, level, bounds);
         // Preserve text transforms and station symbols, discarding the
         // expensive coastline and track paths. Route bounds below still

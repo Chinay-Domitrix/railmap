@@ -9,7 +9,7 @@
  */
 import "./style.css";
 import manifest from "../public/zones/index.json";
-import { Sheet, Viewer, nearestLevel, readDrawing, type Catalog } from "./viewer";
+import { Sheet, Viewer, nearestLevel, downloadDrawing, type Catalog } from "./viewer";
 import {
   bounds,
   project,
@@ -633,34 +633,68 @@ function destination(zone: RegisteredZone) {
   return { id, bounds, camera, mode };
 }
 
-function pressZone(zone: RegisteredZone) {
-  if (readyZones.has(zone)) return;
-  const target = destination(zone);
-  if (target) pressPreview(target.id);
+/** Start both transfers on activation. Defer SVG work until the click so a
+ * canceled press cannot block input or replace the current map. */
+function requestZone(zone: RegisteredZone, id: string) {
+  const controller = new AbortController();
+  const drawing = downloadDrawing(id, { signal: controller.signal, priority: "high" });
+  // The press can fail before the click has installed its error handler.
+  const resources = Promise.all([sheetsFor(zone), drawing]).catch(() => undefined);
+  return { id, controller, resources };
 }
 
-/** A click starts the catalog and validated SVG together. Keyboard users
- * can request the preview in this same turn. Neither read waits on it. */
-async function loadDestination(zone: RegisteredZone, signal: AbortSignal) {
+let pressedZone: ReturnType<typeof requestZone> | undefined;
+
+function cancelPress() {
+  pressedZone?.controller.abort();
+  pressedZone = undefined;
+}
+
+function pressZone(zone: RegisteredZone) {
+  cancelPress();
+  if (readyZones.has(zone)) return;
   const target = destination(zone);
-  if (!target) return sheetsFor(zone);
-  const { id, mode, bounds, camera } = target;
+  if (target) {
+    pressedZone = requestZone(zone, target.id);
+    pressPreview(target.id);
+  }
+}
+
+/** Recheck the camera after a resize. Keyboard navigation can skip the
+ * pointer press entirely, so a click must also be able to start the reads. */
+function takeRequest(zone: RegisteredZone) {
+  const target = destination(zone);
+  if (!target) return;
+  if (pressedZone?.id !== target.id) cancelPress();
+  const request = pressedZone ?? requestZone(zone, target.id);
+  pressedZone = undefined;
+  return { ...request, target };
+}
+
+async function loadDestination(zone: RegisteredZone, request: ReturnType<typeof takeRequest>) {
+  if (!request) return sheetsFor(zone);
+  const { id, mode, bounds, camera } = request.target;
   showPreview(id, bounds, { ...cam, ...camera });
-  const [region, svg] = await Promise.all([sheetsFor(zone), readDrawing(id, { signal })]);
-  region[mode]!.remember(svg);
+  const resources = await request.resources;
+  if (!resources) throw Error("Missing zone data");
+  const [region, bytes] = resources;
+  const sheet = region[mode]!;
+  const svg = await sheet.decodeDrawing(id, bytes);
+  sheet.remember(svg);
   return region;
 }
 
 /** Cancel only the old gesture's drawing. Catalog reads can be shared by a
  * second click on the same city. Failed reads leave the existing map intact. */
 async function visit(zone: RegisteredZone) {
-  const controller = new AbortController();
+  const request = takeRequest(zone);
+  const controller = request?.controller ?? new AbortController();
   setNavigation({ zone, controller });
   const loading = $("loading");
   loading.textContent = "Loading " + zone.name + "…";
   loading.hidden = false;
   try {
-    const region = await loadDestination(zone, controller.signal);
+    const region = await loadDestination(zone, request);
     if (controller.signal.aborted) return;
     return region;
   } catch {
@@ -760,6 +794,7 @@ const controls = {
   closeDetail,
   switchView,
   pressZone,
+  cancelPress,
   zoom,
   reset,
   toggleLayers,

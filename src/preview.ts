@@ -24,8 +24,8 @@ function requestImage(id: string) {
   return image;
 }
 
-// A press starts just one bitmap. Hovering, opening the menu and scrolling
-// past a city never fetch its catalog or SVG. A canceled press cannot navigate.
+// A press starts the bitmap alongside the selected zone's data. Opening the
+// menu or hovering a city never starts a download.
 let pressed: { id: string; image: HTMLImageElement } | undefined;
 export function pressPreview(id: string) {
   const image = requestImage(id);

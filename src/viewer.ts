@@ -38,6 +38,7 @@ type Projection = {
 /** The zone index written by generate.tsx and completed by measure.mjs before publication. */
 export type Catalog = {
   source: string;
+  drawings?: Record<string, string>;
   labels: Annotations;
   schematic?: Projection;
   geographic: Projection;
@@ -117,7 +118,7 @@ export class Sheet {
 
   async artwork(id: string, serviceId: string, signal?: AbortSignal) {
     const [svg, detail] = await Promise.all([
-      this.cached(id) ?? this.load(id, readDrawing, signal),
+      this.cached(id) ?? this.load(id, this.readDrawing, signal),
       serviceId && this.service?.id !== serviceId ? this.load(serviceId, asset, signal) : undefined
     ]);
     return {
@@ -125,6 +126,17 @@ export class Sheet {
       service: detail ? { id: serviceId, levels: serviceLayers(detail, this.projection.levels) } : undefined
     };
   }
+
+  /** A press may start the transfer before the catalog is available. Use
+   * the same validation for that response and for ordinary level changes. */
+  async decodeDrawing(id: string, bytes: ArrayBuffer) {
+    const svg = await parseMapSvg(bytes, this.catalog.drawings?.[id]);
+    if (svg.dataset.sheet !== id) throw Error("Unexpected sheet");
+    return svg;
+  }
+
+  private readonly readDrawing = async (id: string, options: RequestInit) =>
+    this.decodeDrawing(id, await downloadDrawing(id, options));
 
   /**
    * Recreate the compiler's native SVG dimensions, including the upward
@@ -137,17 +149,14 @@ export class Sheet {
 }
 const svgNS = "http://www.w3.org/2000/svg";
 
-async function asset(id: string, options: RequestInit) {
+export async function downloadDrawing(id: string, options: RequestInit) {
   const response = await fetch("/zones/" + id + ".svg", options);
   if (!response.ok) throw Error("Map unavailable");
-  return parseMapSvg(await response.text());
+  return response.arrayBuffer();
 }
 
-/** Validate the native level before caching a response, including speculative loads. */
-export async function readDrawing(id: string, options: RequestInit) {
-  const svg = await asset(id, options);
-  if (svg.dataset.sheet !== id) throw Error("Unexpected sheet");
-  return svg;
+async function asset(id: string, options: RequestInit) {
+  return parseMapSvg(await downloadDrawing(id, options));
 }
 
 /**

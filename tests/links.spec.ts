@@ -29,6 +29,7 @@ test("the first paint and map preview need only the document", async ({ page }) 
   const font = await page.locator('link[rel="preload"][as="font"]').getAttribute("href");
   expect(font).toMatch(/^\/assets\/inter-.*\.woff2$/);
   expect(await page.locator("head style").textContent()).toContain(font);
+  await expect(page.locator('link[rel="modulepreload"][href^="/assets/ui-"]')).toHaveCount(1);
   startApp();
   await expect(page.locator("#map[data-ready]")).toBeVisible();
 });

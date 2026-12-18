@@ -180,10 +180,14 @@ Fit frames the measured outline, routes, symbols, and lettering between the cont
 zooming out. At the minimum, the viewer centers the zone and uses 55% of the scale that fits its bounds within a
 20-pixel viewport inset. Rotating the screen preserves a fitted or minimum view.
 
-The HTML includes the first schematic and the measurements needed to choose each zone's opening scale. A new city
-requires no background downloads. On a pointer press, the picker requests one WebP preview for the chosen city. On
-activation it fetches the catalog and the SVG in parallel. Keyboard activation starts all three requests together. Both
-paths use the same camera calculation as the live map. Opening the menu or hovering over a city costs no requests.
+The HTML includes the first schematic and enough measurements to choose each zone's opening scale. Pressing a city in
+the picker starts three parallel requests for its catalog, SVG and WebP preview. A click commits the selection and
+starts parsing the SVG. Canceling the press aborts the drawing request. Keyboard activation starts all three requests
+together. Opening the menu or hovering over an entry leaves the other zones unloaded.
+
+Geographic sheets encode coastlines in tenths of a pixel. The compiler rounds each projected vertex once and stores the
+integer offset from its predecessor. The SVG scales these paths by 0.1, preserving the shoreline coordinates across zoom
+levels without a client-side decoder.
 
 The build renders each preview from its corresponding SVG. The image covers the diagram or the geographic landing area.
 Its center and size are in world units, so the viewer can place it before the catalog arrives. A bitmap has no hit
@@ -210,9 +214,12 @@ zone's drawings and catalog.
 | `data-corridor`          | Lists all services on a shared section of track.                                              |
 
 Every downloaded sheet and service sprite passes through the [SVG sanitizer](../src/map-svg.ts) before the viewer caches
-it. The viewer first checks that the XML is complete. It creates a detached SVG root and uses the
-[HTML Sanitizer API](https://html.spec.whatwg.org/#html-sanitization) to parse the drawing in the SVG namespace.
-Browsers without `Sanitizer` or safe `setHTML()` load DOMPurify on demand.
+it. The catalog records a SHA-256 digest of each compiled sheet. On an exact match, the viewer parses the root
+attributes separately and passes the body directly to the
+[HTML Sanitizer API](https://html.spec.whatwg.org/#html-sanitization) in a detached SVG. This avoids building and
+serializing a second copy of the entire tree. Service sprites, changed files and sheets without a verifiable digest go
+through the full XML parser first so truncated input is rejected. Browsers without `Sanitizer` or safe `setHTML()` load
+DOMPurify on demand.
 
 Both paths share the same element and attribute lists. A second check restricts IDs, paint values, and references to the
 map's own filters, mask, and clip path. Emit geometry directly because the native safe parser removes SVG `use`

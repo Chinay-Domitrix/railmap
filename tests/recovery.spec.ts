@@ -139,6 +139,12 @@ for (const parser of ["native", "fallback"] as const) {
   });
 }
 
+test("the viewer validates the full XML when Web Crypto is unavailable", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window.crypto, "subtle", { value: undefined }));
+  await visit(page, "#view=geographic");
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
+});
+
 test("a missing compatibility parser leaves the original drawing in place", async ({ page }) => {
   // A browser can expose the configuration API without the safe insertion method.
   await page.addInitScript(() => Reflect.deleteProperty(Element.prototype, "setHTML"));
@@ -348,9 +354,9 @@ test("a completed response cannot paint a sheet after the user switches back", a
   // Model a response already read from the network. Aborting a fetch can no
   // longer reject its body promise once the browser has finished reading it.
   await page.addInitScript(() => {
-    const text = Response.prototype.text;
-    Response.prototype.text = async function () {
-      const body = await text.call(this);
+    const readBytes = Response.prototype.arrayBuffer;
+    Response.prototype.arrayBuffer = async function () {
+      const body = await readBytes.call(this);
       if (this.url.includes("ny-geographic-")) {
         document.dispatchEvent(new Event("sheet-read"));
         await new Promise<void>((resolve) =>

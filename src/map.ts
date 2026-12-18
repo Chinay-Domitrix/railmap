@@ -27,7 +27,24 @@ const land = "#fafaf7",
 
 const round = (v: number) => Math.round(v * 10) / 10;
 const coords = ([x, y]: XY) => round(x) + "," + round(y);
-const pathD = (p: Path) => "M" + p.map(coords).join("L");
+
+/** Encode coastlines in tenths of a pixel. Quantize each absolute point
+ * before taking differences so even very long rings have no rounding drift.
+ * One relative lineto command then carries all the remaining vertices. */
+function coastPath(ring: Path) {
+  let x = Math.round(ring[0][0] * 10);
+  let y = Math.round(ring[0][1] * 10);
+  const move = `M${x} ${y}`;
+  const segments: string[] = [];
+  for (let i = 1; i < ring.length; i++) {
+    const nextX = Math.round(ring[i][0] * 10);
+    const nextY = Math.round(ring[i][1] * 10);
+    segments.push(`${nextX - x} ${nextY - y}`);
+    x = nextX;
+    y = nextY;
+  }
+  return move + "l" + segments.join(" ") + "Z";
+}
 
 /** Soften the zone mask without altering the geographical shoreline. */
 function roundedBoundary(path: Path, radius: number) {
@@ -83,18 +100,18 @@ export class Cartography {
       if (!intersects(group.box, box)) continue;
       for (const ring of group.levels[level]) {
         const path = toPath(ring, c);
-        coast.push(pathD(path) + "Z");
+        coast.push(coastPath(path));
         // The surround is blurred by six pixels. Simplify only this copy
         // to avoid sending the detailed coastline twice on overview sheets.
         if (blur) {
           const outline = simplify(path, 1.5);
-          if (outline.length > 3) surround.push(pathD(outline) + "Z");
+          if (outline.length > 3) surround.push(coastPath(outline));
         }
       }
     }
     const sea = '<rect x="-100" y="-100" width="' + (w + 200) + '" height="' + (h + 200) + '" fill="' + water + '"/>';
     const landscape = (rings: string[]) =>
-      sea + '<path fill="' + land + '" fill-rule="evenodd" d="' + rings.join("") + '"/>';
+      sea + '<path fill="' + land + '" fill-rule="evenodd" transform="scale(.1)" d="' + rings.join("") + '"/>';
     const geography = landscape(coast);
     const maskArea = toPath(this.boundary, c);
     const mask = roundedBoundary([...maskArea, maskArea[0], maskArea[1]], s * 0.09) + "Z";

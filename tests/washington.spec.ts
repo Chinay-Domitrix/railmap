@@ -246,7 +246,11 @@ test("a cold switch requests only the chosen city, without a catalog waterfall",
   await destination.hover();
   await destination.dispatchEvent("pointerdown", { button: 2 });
   expect(requests).toEqual([]);
-  await destination.click();
+  await page.mouse.down();
+  await expect.poll(() => requests.length).toBe(3);
+  await expect(page.locator("#preview img")).toHaveCount(0);
+  await expect(page.locator("#zone")).toContainText("New York Metro");
+  await page.mouse.up();
   const preview = page.locator("#preview img");
   await expect(preview).toBeVisible();
   await expect(page.locator("#zone")).toContainText("Washington, DC");
@@ -263,6 +267,33 @@ test("a cold switch requests only the chosen city, without a catalog waterfall",
   await expect(preview).toHaveCount(0);
   await expect(page.locator("#header .actions")).toHaveJSProperty("inert", false);
   expect(requests.filter((name) => name.endsWith(".svg") && name.includes("schematic"))).toHaveLength(1);
+});
+
+test("canceling a press aborts its drawing and a later keyboard choice starts fresh", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#zone").click();
+  const destination = page.getByRole("menuitem", { name: "Washington, DC" });
+  const { wait, release } = holdRequest();
+  const pattern = "**/dc-schematic-*.svg";
+  await page.route(
+    pattern,
+    async (route) => {
+      await wait;
+      await route.continue();
+    },
+    { times: 1 }
+  );
+  const drawing = page.waitForRequest(pattern);
+  await destination.dispatchEvent("pointerdown", { button: 0 });
+  const request = await drawing;
+  const aborted = page.waitForEvent("requestfailed", (failed) => failed === request);
+  await destination.dispatchEvent("pointercancel");
+  release();
+  await aborted;
+  await expect(page.locator("#zone")).toContainText("New York Metro");
+  await expect(page.locator("#preview img")).toHaveCount(0);
+  await destination.press("Enter");
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-schematic-/);
 });
 
 test("reselecting the current city cancels an outstanding preview and drawing", async ({ page }) => {

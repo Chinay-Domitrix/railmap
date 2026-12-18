@@ -21,7 +21,11 @@ const styled = shell.replace(/<link rel="stylesheet" crossorigin href="(\/assets
   const css = readFileSync("dist" + path, "utf8");
   return `<style>${css}</style>`;
 });
-await writeFile("dist/index.html", styled);
+// Every entry point needs the controls. Let the HTML parser start the
+// download alongside the viewer, without waiting for its dynamic import.
+const [controls] = (await readdir("dist/assets")).filter((name) => /^ui-[\w-]+\.js$/.test(name));
+const preload = `<link rel="modulepreload" crossorigin href="/assets/${controls}"/>`;
+await writeFile("dist/index.html", styled.replace("</head>", preload + "</head>"));
 await mkdir("dist", { recursive: true });
 for (const f of ["railmap.svg", "_headers"]) await copyFile("public/" + f, "dist/" + f);
 await build({
