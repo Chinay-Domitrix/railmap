@@ -152,9 +152,10 @@ for (const zone of zones) {
     // name. Keep the usual scale ratio so the last sheet is reachable on
     // phones, where the camera stops at 75% of the final native scale.
     const levels = d.schematic ? [...overview] : [...overview, 7200, 11800];
-    // Country maps need small native scales so fitting the whole island
-    // does not shrink text and markers drawn for a city-sized viewport.
-    if (!d.schematic && r - l > 6) levels.unshift(85, 145);
+    // A phone fits Cuba at about 30 pixels per degree of longitude. Provide
+    // native overviews so the browser does not shrink city-scale text to 2px.
+    // The schematic compresses long distances and needs only one extra step.
+    if (zone.width > 6) levels.unshift(...(d.schematic ? [145] : [32, 52, 85, 145]));
     if (zone.streetDetail) levels.push(...(d.schematic ? [7200] : [19400, 31800]));
     const { size, svg: posterSvg } = poster(atlas, center, [r - l, b - t], font);
     index[type] = {

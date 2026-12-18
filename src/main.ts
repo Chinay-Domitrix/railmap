@@ -61,9 +61,9 @@ function maxZoom(levels = atlas.projection.levels) {
 }
 
 /**
- * Both projections allow space around the zone beyond Fit. Measure the
- * outermost view against the zone itself, independent of label overhang
- * and the layer panel. Keep the whole zone centered at this limit.
+ * At minimum zoom, center the whole zone. On a small screen, long terminal
+ * names can be wider than the rail network. Keep the lower limit below Fit
+ * so constraining the camera never undoes its measured label margins.
  */
 function minimumFrame(): Framing {
   const [left, top, right, bottom] = atlas.projection.limit;
@@ -71,7 +71,7 @@ function minimumFrame(): Framing {
   const height = (cam.height - 40) / (bottom - top);
   return {
     center: [(left + right) / 2, (top + bottom) / 2],
-    scale: Math.max(1, Math.min(width, height) * 0.55)
+    scale: Math.max(1, Math.min(width * 0.55, height * 0.55, overview.scale * 0.9))
   };
 }
 

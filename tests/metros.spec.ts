@@ -66,3 +66,29 @@ test("Cuba keeps the projection and credit, and clears the previous region's wee
   expect(svg).toContain("© OpenStreetMap contributors");
   expect(svg).not.toContain("8 AM–9 AM AST");
 });
+
+test("Fit keeps country and city labels legible on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const zone of ["cu", "do"]) {
+    await page.goto("/#z=" + zone + "&view=geographic");
+    const sheet = page.locator("#map[data-ready] > svg");
+    await expect(sheet).toHaveAttribute("data-sheet", new RegExp("^" + zone + "-geographic-"));
+    await page.locator("#fit").click();
+    // Wait for the fitted sheet. The landing view centers the region at a closer zoom.
+    await expect
+      .poll(async () =>
+        sheet.locator("text[data-st]").evaluateAll(
+          (names) =>
+            names.length > 0 &&
+            names.every((name) => {
+              const box = name.getBoundingClientRect();
+              return box.left >= 0 && box.right <= innerWidth && box.height >= 8;
+            })
+        )
+      )
+      .toBe(true);
+    await expect(page.locator("#out")).toBeEnabled();
+    // Changing only a fragment does not request a fresh viewer.
+    await page.goto("about:blank");
+  }
+});
