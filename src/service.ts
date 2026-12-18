@@ -202,7 +202,9 @@ export function drawService(data: ZoneData, route: Route, camera: Camera, measur
           ...stop,
           preferred: ["up", "down"],
           size: stop.major ? 11 : 10,
-          maxLeader: stop.major ? 90 : 42
+          // At street scale a leader may need to clear a parallel block
+          // of one-way stops. Allow 0.003 projected units at those scales.
+          maxLeader: stop.major ? 90 : Math.max(42, scale * 0.003)
         });
         if (!placed) missed?.add(stop);
       }

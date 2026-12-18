@@ -148,7 +148,11 @@ for (const zone of zones) {
         return { ...full.route, paths, margins, variants };
       })
     };
-    const levels = d.schematic ? overview : [...overview, 7200, 11800];
+    // A block between trolley stops can be shorter than a single station
+    // name. Keep the usual scale ratio so the last sheet is reachable on
+    // phones, where the camera stops at 75% of the final native scale.
+    const levels = d.schematic ? [...overview] : [...overview, 7200, 11800];
+    if (zone.streetDetail) levels.push(...(d.schematic ? [7200] : [19400, 31800]));
     const { size, svg: posterSvg } = poster(atlas, center, [r - l, b - t], font);
     index[type] = {
       posterSize: size,

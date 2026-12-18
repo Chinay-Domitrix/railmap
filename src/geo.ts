@@ -44,6 +44,8 @@ export type Zone = {
   scheduleNote?: string;
   /** Display the civil hour used by the regional timetable, independent of the visitor's location. */
   localTime: string;
+  /** Compile closer views for street rail with closely spaced stops on parallel blocks. */
+  streetDetail?: boolean;
   diagram?: string;
   paper?: string;
   /** Optional geographic enlargement for the poster, in longitude and latitude. */

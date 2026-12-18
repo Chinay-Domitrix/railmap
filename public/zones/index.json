@@ -379,6 +379,7 @@
   },
   {
     "id": "phl",
+    "streetDetail": true,
     "name": "Philadelphia",
     "localTime": "ET",
     "timetable": "phl-hours.json",
@@ -425,6 +426,7 @@
   },
   {
     "id": "sf",
+    "streetDetail": true,
     "name": "SF Bay Area",
     "localTime": "PT",
     "timetable": "sf-hours.json",

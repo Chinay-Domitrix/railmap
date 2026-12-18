@@ -209,6 +209,10 @@ the SVG. Moving a pin alone leaves the service and label filters untouched.
 The viewer chooses the closest sheet by scale ratio. It switches sheets at the geometric mean of adjacent scales. Check
 both sides of a transition when changing the levels or label priorities.
 
+Set `streetDetail` in the zone registry when closely spaced streetcar stops need more room. This adds one schematic
+level and two geographic levels. Check both directions of any one-way pairs. The service tests check the last level of
+each projection against the hourly timetable, including short turns.
+
 Fit frames the measured outline, routes, symbols, and lettering between the controls. Both projections allow further
 zooming out. At the minimum, the viewer centers the zone and uses 55% of the scale that fits its bounds within a
 20-pixel viewport inset. Rotating the screen preserves a fitted or minimum view.
