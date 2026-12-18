@@ -5,6 +5,29 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "./fixtures";
 
+test("the zone picker lists the busiest rail networks first and keeps the active zone in place", async ({ page }) => {
+  await page.goto("/#z=cle");
+  await expect(page.locator("#zone")).toContainText("Cleveland");
+  await page.locator("#zone").click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "New York Metro",
+    "Washington, DC",
+    "Boston",
+    "Chicago",
+    "SF Bay Area",
+    "Philadelphia",
+    "Santo Domingo",
+    "Los Angeles",
+    "Atlanta",
+    "Miami",
+    "San Juan",
+    "Cleveland",
+    "Cuba",
+    "Honolulu",
+    "About this map"
+  ]);
+});
+
 test("a short viewport can reach the last metro and carry the local hour between time zones", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 540 });
   await page.goto("/#z=chi&view=geographic&hour=8");
@@ -13,6 +36,9 @@ test("a short viewport can reach the last metro and carry the local hour between
   await page.locator("#zone").click();
   const menu = page.getByRole("menu");
   expect(await menu.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  const last = page.getByRole("menuitem", { name: "Honolulu" });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
   const destination = page.getByRole("menuitem", { name: "Santo Domingo" });
   await destination.scrollIntoViewIfNeeded();
   await expect(destination).toBeInViewport();

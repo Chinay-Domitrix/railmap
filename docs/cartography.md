@@ -326,7 +326,9 @@ define the required fields and coordinate formats.
 
 1. Append an entry with a unique URL-safe `id`, display `name`, local time abbreviation `localTime`, `center`, `width`
    in degrees of longitude, and `boundary` polygon. Use `mobileCenter` for an optional starting point on small screens.
-   The first zone in the index opens by default.
+   Set `averageDailyRidership` using the
+   [same reference year as the other zones](maintenance.md#average-daily-rail-ridership). The switcher sorts by this
+   value. The first zone in the index opens by default and index order breaks ties.
 2. Provide `rail`, `coast`, `annotations`, and `sourceNotes` files relative to the index. The viewer embeds the source
    notes as HTML. Use trusted markup and include attribution and coverage limits. Set `openStreetMap` to `true` for
    regions based on OpenStreetMap. The credit stays visible on the map and in downloads, even with the key hidden.

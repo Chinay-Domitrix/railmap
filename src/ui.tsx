@@ -457,6 +457,12 @@ function Appearance() {
 export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
   const { data, zones, sources, canSwitch, pendingZone } = ctrl.state;
   const displayedZone = pendingZone ?? data.zone;
+  // The first registry entry supplies the initial HTML and fallback zone. Sort only the menu,
+  // retaining the registered objects that key the in-flight requests and cached sheets.
+  const rankedZones = useMemo(
+    () => [...zones].sort((a, b) => b.averageDailyRidership - a.averageDailyRidership),
+    [zones]
+  );
   const [about, setAbout] = useState(false);
   // The closed picker has no index. It reads the active catalog on open,
   // so changing the map need not remount the combobox and its focus hooks.
@@ -499,7 +505,7 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
             <Menu.Positioner align="start" sideOffset={8} className="zonePositioner">
               <Menu.Popup className="card zoneMenu">
                 <div className="subhead">Map zones</div>
-                {zones.map((z) => (
+                {rankedZones.map((z) => (
                   <Menu.Item
                     key={z.id}
                     onPointerDown={(event) => {

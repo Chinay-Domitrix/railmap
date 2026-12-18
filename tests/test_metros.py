@@ -37,6 +37,12 @@ def endpoints(paths):
 
 
 class MetroTests(unittest.TestCase):
+    def test_every_zone_has_a_ridership_estimate(self):
+        for zone in load("index.json"):
+            with self.subTest(zone=zone["id"]):
+                self.assertIs(type(zone["averageDailyRidership"]), int)
+                self.assertGreater(zone["averageDailyRidership"], 0)
+
     def test_networks_stops_and_alignments(self):
         catalog = load("index.json")
         by_id = {zone["id"]: zone for zone in catalog}

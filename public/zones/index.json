@@ -1,6 +1,7 @@
 [
   {
     "id": "ny",
+    "averageDailyRidership": 7259209,
     "timetable": "ny-hours.json",
     "scheduleNote": "Dec 16–22, 2026. PATH uses Nov 2–8. AirTrain is excluded because its timetable is unavailable.",
     "name": "New York Metro",
@@ -49,6 +50,7 @@
   },
   {
     "id": "dc",
+    "averageDailyRidership": 565282,
     "timetable": "dc-hours.json",
     "scheduleNote": "Dec 16–22, 2026. Metrorail uses approximate system hours. AeroTrain is excluded because its timetable is unavailable.",
     "name": "Washington, DC",
@@ -96,6 +98,7 @@
   },
   {
     "id": "atl",
+    "averageDailyRidership": 84955,
     "name": "Atlanta",
     "localTime": "ET",
     "timetable": "atl-hours.json",
@@ -139,6 +142,7 @@
   },
   {
     "id": "bos",
+    "averageDailyRidership": 496420,
     "name": "Boston",
     "localTime": "ET",
     "timetable": "bos-hours.json",
@@ -185,6 +189,7 @@
   },
   {
     "id": "chi",
+    "averageDailyRidership": 488963,
     "name": "Chicago",
     "localTime": "CT",
     "timetable": "chi-hours.json",
@@ -231,6 +236,7 @@
   },
   {
     "id": "cle",
+    "averageDailyRidership": 9913,
     "name": "Cleveland",
     "localTime": "ET",
     "timetable": "cle-hours.json",
@@ -261,6 +267,7 @@
   },
   {
     "id": "hon",
+    "averageDailyRidership": 4646,
     "name": "Honolulu",
     "localTime": "HST",
     "timetable": "hon-hours.json",
@@ -289,6 +296,7 @@
   },
   {
     "id": "la",
+    "averageDailyRidership": 204253,
     "name": "Los Angeles",
     "localTime": "PT",
     "timetable": "la-hours.json",
@@ -335,6 +343,7 @@
   },
   {
     "id": "mia",
+    "averageDailyRidership": 74867,
     "name": "Miami",
     "localTime": "ET",
     "timetable": "mia-hours.json",
@@ -379,6 +388,7 @@
   },
   {
     "id": "phl",
+    "averageDailyRidership": 300288,
     "streetDetail": true,
     "name": "Philadelphia",
     "localTime": "ET",
@@ -426,6 +436,7 @@
   },
   {
     "id": "sf",
+    "averageDailyRidership": 336464,
     "streetDetail": true,
     "name": "SF Bay Area",
     "localTime": "PT",
@@ -474,6 +485,7 @@
   },
   {
     "id": "sju",
+    "averageDailyRidership": 14126,
     "name": "San Juan",
     "localTime": "AST",
     "timetable": "sju-hours.json",
@@ -502,6 +514,7 @@
   },
   {
     "id": "cu",
+    "averageDailyRidership": 7945,
     "name": "Cuba",
     "localTime": "Cuba time",
     "openStreetMap": true,
@@ -535,6 +548,7 @@
   },
   {
     "id": "do",
+    "averageDailyRidership": 283363,
     "name": "Santo Domingo",
     "localTime": "AST",
     "openStreetMap": true,

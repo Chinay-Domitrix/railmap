@@ -71,6 +71,45 @@ lines with `uv run --locked python -m unittest tests.test_borders tests.test_met
 schematic shoreline and fits labels on the full-network posters. See [Editing the rail map](cartography.md) for
 coordinate systems and drawing conventions.
 
+### Average daily rail ridership
+
+The zone switcher lists the busiest regions first. To update `averageDailyRidership` in the
+[zone index](../public/zones/index.json), divide each region’s annual rail boardings by the number of calendar days in
+the same year and round to the nearest whole trip. The figures below use 2025, so the divisor is 365. A rider who
+transfers can count more than once. Weekends and holidays count toward the average.
+
+| Zone           |    2025 trips | Trips per day | NTD agency IDs or source                           |
+| -------------- | ------------: | ------------: | -------------------------------------------------- |
+| New York Metro | 2,649,611,212 |     7,259,209 | 20008, 20078, 20080 except YR, 20098, 20099, 20100 |
+| Washington, DC |   206,327,811 |       565,282 | 30030, 30034, 30073                                |
+| Boston         |   181,193,301 |       496,420 | 10003                                              |
+| Chicago        |   178,471,554 |       488,963 | 50066, 50104, 50118                                |
+| SF Bay Area    |   122,809,226 |       336,464 | 90003, 90013, 90015, 90134, 90182, 90299           |
+| Philadelphia   |   109,605,082 |       300,288 | 20075, 20080 YR only, 30019                        |
+| Santo Domingo  |   103,427,491 |       283,363 | [Metro lines 1 and 2][metro-do]                    |
+| Los Angeles    |    74,552,252 |       204,253 | 90151, 90154                                       |
+| Atlanta        |    31,008,675 |        84,955 | 40022                                              |
+| Miami          |    27,326,286 |        74,867 | 40034, 40077                                       |
+| San Juan       |     5,156,088 |        14,126 | 40094                                              |
+| Cleveland      |     3,618,173 |         9,913 | 50015                                              |
+| Cuba           |    ≈2,900,000 |        ≈7,945 | [ONEI, table 13.1][rail-cu]                        |
+| Honolulu       |     1,695,875 |         4,646 | 90002                                              |
+
+For US zones, sum monthly unlinked passenger trips (`upt`) in the [Federal Transit Administration’s adjusted ridership
+data][ntd-monthly] for the listed agencies. Include all types of service for rail modes `CC`, `CR`, `HR`, `LR`, `MG`,
+`SR` and `YR`. This includes commuter rail and public people movers. It excludes intercity trains and standalone airport
+shuttles. The FTA revises earlier months, so record the release when refreshing the figures. This table uses the
+December 1, 2026 update to the dataset.
+
+Washington includes Baltimore. Count NJ Transit’s River LINE (`YR`) with Philadelphia and its other rail modes with New
+York. The agency totals combine the Atlantic City Line with other commuter trains, so those trips count toward New York.
+Santo Domingo excludes cable cars. Cuba covers the national passenger railway, for which ONEI publishes ridership
+rounded to the nearest tenth of a million.
+
+[ntd-monthly]: https://data.transportation.gov/d/8bui-9xvu
+[metro-do]: https://eldinero.com.do/355527/tarifa-del-metro-de-santo-domingo-costaria-rd41-88-con-ajuste-por-inflacion/
+[rail-cu]: https://www.onei.gob.cu/publicaciones/transporte-y-seguridad-vial-2025/
+
 ### Cuba and the Dominican Republic
 
 The `cu-*` and `do-*` maps use © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) data from

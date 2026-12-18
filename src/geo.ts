@@ -27,6 +27,8 @@ export type Path = XY[];
 export type Zone = {
   id: string;
   name: string;
+  /** Calendar-day average of rail trips across the zone. See the ridership table in docs/maintenance.md. */
+  averageDailyRidership: number;
   /** Geographic landing point in longitude and latitude. */
   center: XY;
   /** Horizontal span of the landing view in degrees of longitude. */
