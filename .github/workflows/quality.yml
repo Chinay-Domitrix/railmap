@@ -23,10 +23,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # GitHub's LTS alias can lag a security release. Resolve lts/* at the
+      # source so setup-node can fetch the exact patch on a runner cache miss.
+      - name: Resolve the latest Node.js LTS
+        id: node
+        shell: python3 {0}
+        run: |
+          import json
+          import os
+          from urllib.request import urlopen
+
+          with urlopen("https://nodejs.org/dist/index.json", timeout=30) as response:
+              releases = [row["version"] for row in json.load(response) if row["lts"]]
+          latest = max(releases, key=lambda version: tuple(map(int, version[1:].split("."))))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"version={latest}", file=output)
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: .nvmrc
-          check-latest: true
+          node-version: ${{ steps.node.outputs.version }}
           package-manager-cache: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
