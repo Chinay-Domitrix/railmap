@@ -167,12 +167,15 @@ export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, mea
     layout.markers.add(rectangle(x, y, ...halfSize));
     const attributes = `data-st="${index}" data-net="${networks.join(" ")}"`;
     const outline = major ? 1.85 : local ? 1.1 : 1.4;
+    // Paint the symbol directly. An extra group per stop increases the
+    // number of nodes Chromium has to style before the first map frame.
+    const paint = `fill="white" stroke="${ink}" stroke-width="${outline}"`;
     const symbol =
       halfLength > radius
-        ? `<rect transform="rotate(${angle})" x="${-radius}" y="${-halfLength}" width="${2 * radius}" height="${2 * halfLength}" rx="${radius}"/>`
-        : `<circle r="${radius}"/>`;
+        ? `<rect ${paint} transform="rotate(${angle})" x="${-radius}" y="${-halfLength}" width="${2 * radius}" height="${2 * halfLength}" rx="${radius}"/>`
+        : `<circle ${paint} r="${radius}"/>`;
     markers.push(
-      `<g ${attributes} transform="translate(${x} ${y})"><g fill="white" stroke="${ink}" stroke-width="${outline}">${symbol}</g><circle r="${Math.max(5, radius)}" fill="transparent"/></g>`
+      `<g ${attributes} transform="translate(${x} ${y})">${symbol}<circle r="${Math.max(5, radius)}" fill="transparent"/></g>`
     );
     if (showName(stop, scale, schematic)) pending.push({ stop, x, y, rx, ry, attributes, major });
   }

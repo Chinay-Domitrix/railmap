@@ -60,13 +60,27 @@ for (const { id, from, name } of destinations) {
           );
         }, prefix);
         await item.click();
-        const sample = await page.waitForFunction(() => performance.getEntriesByName("cold switch")[0]?.duration);
-        const elapsed = await sample.jsonValue();
+        await page.waitForFunction(() => performance.getEntriesByName("cold switch").length > 0);
+        const { elapsed, catalog, svg } = await page.evaluate((id) => {
+          const measure = performance.getEntriesByName("cold switch")[0];
+          const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
+          // Take the first drawing. The viewer can start preparing the
+          // alternate projection immediately after showing this one.
+          function responseEnd(extension: string) {
+            const request = resources.find(
+              (entry) => new URL(entry.name).pathname.startsWith("/zones/" + id + "-") && entry.name.endsWith(extension)
+            );
+            return Math.round(request!.responseEnd - measure.startTime);
+          }
+          return { elapsed: measure.duration, catalog: responseEnd(".json"), svg: responseEnd(".svg") };
+        }, id);
         await expect(page.locator("#preview img")).toHaveCount(0);
         await expect(page.locator("#searchbox")).toHaveJSProperty("inert", false);
         expect(requests).toContain("/zones/" + id + "-index.json");
         expect(requests.some((path) => path.startsWith("/zones/" + prefix) && path.endsWith(".svg"))).toBe(true);
-        console.log(`${name} ${view} at ${viewport.width}px took ${elapsed.toFixed(1)} ms`);
+        console.log(
+          `${name} ${view} at ${viewport.width}px took ${elapsed.toFixed(1)} ms (catalog ${catalog} ms, SVG ${svg} ms)`
+        );
         expect(elapsed).toBeLessThanOrEqual(budget);
       });
     }

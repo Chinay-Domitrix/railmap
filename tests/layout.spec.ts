@@ -30,7 +30,7 @@ function inspectSheet(markup: string) {
     ? [...art.querySelectorAll<SVGPathElement>('path:not([stroke="white"])')]
     : [...svg.querySelectorAll<SVGPathElement>("path[data-route]")];
   const labels = [...svg.querySelectorAll<SVGTextElement>("text")];
-  const markers = [...svg.querySelectorAll<SVGGeometryElement>("g[data-st] > g > :first-child")];
+  const markers = [...svg.querySelectorAll<SVGGeometryElement>("g[data-st] > :first-child")];
   const targets = [...svg.querySelectorAll<SVGPathElement>("#targets path")];
   const serviceIDs = new Set<string>();
   let narrowest = Infinity;
@@ -167,7 +167,7 @@ for (const zone of ["ny", "dc"]) {
             ctx.lineCap = ctx.lineJoin = "round";
             for (const group of panel.querySelectorAll<SVGGElement>("g[data-st]")) {
               const stop = stations[Number(group.dataset.st)];
-              const mark = group.querySelector<SVGGraphicsElement>(":scope > g > :first-child")!;
+              const mark = group.querySelector<SVGGraphicsElement>(":scope > :first-child")!;
               const box = mark.getBBox();
               const matrix = panel.getScreenCTM()!.inverse().multiply(mark.getScreenCTM()!);
               const reaches = lines.some((line) => {

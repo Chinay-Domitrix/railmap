@@ -17,8 +17,10 @@ const preview = document.getElementById("preview")!;
 function requestImage(id: string) {
   const image = new Image();
   image.setAttribute("elementtiming", "destination");
-  image.fetchPriority = "high";
-  image.decoding = "sync";
+  // Large overview bitmaps can exceed the compressed SVG. Keep bandwidth
+  // and the render thread available for the interactive drawing and catalog.
+  image.fetchPriority = "low";
+  image.decoding = "async";
   image.onload = () => image.classList.add("loaded");
   image.src = "/zones/" + id + ".webp";
   return image;

@@ -547,7 +547,7 @@ const catalogs = new Map<RegisteredZone, Promise<ZoneSheets>>();
 const readyZones = new Map<RegisteredZone, ZoneSheets>();
 
 async function readZone(zone: RegisteredZone) {
-  const response = await fetch(zone.catalog);
+  const response = await fetch(zone.catalog, { priority: "high" });
   if (!response.ok) throw new Error("Map data not available: " + zone.id);
   const catalog: Catalog = await response.json();
   return {
