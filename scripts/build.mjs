@@ -48,6 +48,7 @@ await copyFile("LICENSE.md", "dist/LICENSE.txt");
 await copyFile("NOTICE.md", "dist/NOTICE.txt");
 await copyFile("node_modules/@fontsource-variable/inter/LICENSE", "dist/Inter-LICENSE.txt");
 await copyFile("node_modules/dompurify/LICENSE", "dist/DOMPurify-LICENSE.txt");
+await copyFile("vendor/octicons/LICENSE", "dist/Octicons-LICENSE.txt");
 await copyFile("vendor/libjxl/LICENSE", "dist/libjxl-LICENSE.txt");
 await copyFile("vendor/libjxl/RUNTIME.txt", "dist/libjxl-RUNTIME.txt");
 await import("./measure.mjs");

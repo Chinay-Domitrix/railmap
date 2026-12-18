@@ -10,7 +10,13 @@ test("the home page lists every region without loading the viewer or a station c
   const resources: string[] = [];
   page.on("request", (request) => resources.push(new URL(request.url()).pathname));
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("North American rail maps");
+  const hero = page.getByRole("banner");
+  const heading = hero.getByRole("heading", { level: 1, name: "Railmap", exact: true });
+  await expect(heading.locator("img")).toHaveAttribute("src", "/railmap.svg");
+  const github = hero.getByRole("link", { name: "Railmap on GitHub" });
+  await expect(github).toHaveAttribute("href", "https://github.com/Chinay-Domitrix/railmap");
+  await expect(github.locator("svg")).toBeVisible();
+  await expect(github).toHaveText("");
   await expect(page.locator("li h3")).toHaveText(regions.map((region) => region.name));
   await expect(page.getByRole("link", { name: /New York Metro/ })).toContainText("9 networks · 943 stations");
   await expect(page.getByRole("link", { name: /Honolulu/ })).toContainText("1 network · 13 stations");
@@ -95,9 +101,13 @@ test("mobile cards follow the system palette and a saved override, even after re
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
-  for (const width of [320, 390, 768, 1024]) {
+  const hero = page.getByRole("banner");
+  for (const width of [320, 390, 680, 681, 768, 1024]) {
     await page.setViewportSize({ width, height: 740 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect(hero.getByRole("heading")).toBeInViewport({ ratio: 1 });
+    await expect(hero.getByRole("link", { name: "Railmap on GitHub" })).toBeInViewport({ ratio: 1 });
+    await expect(hero.getByLabel("Appearance")).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("searchbox")).toBeInViewport({ ratio: 1 });
   }
   const image = page.locator("li img").first();
@@ -125,7 +135,7 @@ test("when storage is blocked, the directory still supports theme changes and na
   );
   await page.goto("/");
   await page.getByLabel("Appearance").selectOption("dark");
-  await expect(page.locator("header")).toHaveCSS("background-color", "rgb(23, 35, 49)");
+  await expect(page.getByRole("banner")).toHaveCSS("background-color", "rgb(27, 48, 69)");
   await page.getByRole("link", { name: /Chicago/ }).click();
   await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", /^chi-schematic/);
 });
