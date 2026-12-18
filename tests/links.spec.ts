@@ -79,6 +79,28 @@ for (const [zone, view] of [
   });
 }
 
+test("reversing a zoom cancels an in-flight drawing without a retry banner", async ({ page }) => {
+  await page.goto("/map/ny/#s=1030&lon=0.8&lat=0.5");
+  const sheet = page.locator("#map[data-ready] > svg");
+  await expect(sheet).toHaveAttribute("data-sheet", "ny-schematic-1030");
+  const drawing = "**/ny-schematic-1650.svg";
+  const release = await holdRequest(page, drawing);
+  const pending = page.waitForRequest(drawing);
+  await page.keyboard.press("+");
+  const request = await pending;
+
+  // Wait for the reverse gesture to reach the viewer before letting the
+  // response through. The discarded download must not report a load error.
+  const canceled = page.waitForEvent("requestfailed", (failed) => failed === request);
+  await page.keyboard.press("-");
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  release();
+  await canceled;
+  await expect.poll(() => sheet.evaluate((svg) => svg.style.transform)).toBe("");
+  await expect(sheet).toHaveAttribute("data-sheet", "ny-schematic-1030");
+  await expect(page.locator("#loading")).toBeHidden();
+});
+
 // Start shared links on a fresh page. A viewer that is already open
 // periodically saves its own position to the URL fragment.
 test("zoom caps apply to shared links, keyboard, wheel, and both projections", async ({ page }) => {
