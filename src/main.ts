@@ -901,7 +901,9 @@ const controls = {
       return reset();
     }
     const region = readyZones.get(zone) ?? (await visit(zone));
-    if (region) activate(zone, region);
+    // A canceled or failed visit leaves the previous map and its controls in place.
+    if (!region) return;
+    activate(zone, region);
   }
 };
 
