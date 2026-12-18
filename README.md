@@ -1,8 +1,7 @@
 # Railmap
 
-Railmap is an interactive passenger rail atlas covering 14 regions in the United States, Cuba, and the Dominican
-Republic. Explore connections between subways, streetcars, light rail, commuter trains, airport links, and intercity
-services.
+Railmap is an interactive atlas of North American passenger rail. Its schematic and geographic maps show where trains
+run, which services share tracks, and where passengers can transfer.
 
 **[Open Railmap](https://railmap.chinay.dev/)** ·
 [Report an issue](https://github.com/Chinay-Domitrix/railmap/issues/new) · [Contribute](CONTRIBUTING.md)
@@ -11,26 +10,25 @@ services.
 
 ## Regional maps
 
-Choose **Schematic** to follow a line through its stops and branches or **Geographic** to see where the tracks run. The
-regions below follow the map menu’s order by
-[average daily rail ridership](docs/maintenance.md#average-daily-rail-ridership).
+The project aims to map passenger rail across North America. The 14 regions currently available are listed by
+[average daily rail ridership](docs/maintenance.md#average-daily-rail-ridership), in the same order as the map menu.
 
-| Region                            | Maps                                                                                                                            |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| New York                          | [Schematic](https://railmap.chinay.dev/#z=ny&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=ny&view=geographic)   |
-| Washington, DC and Baltimore      | [Schematic](https://railmap.chinay.dev/#z=dc&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=dc&view=geographic)   |
-| Boston                            | [Schematic](https://railmap.chinay.dev/#z=bos&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=bos&view=geographic) |
-| Chicago                           | [Schematic](https://railmap.chinay.dev/#z=chi&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=chi&view=geographic) |
-| San Francisco Bay Area            | [Schematic](https://railmap.chinay.dev/#z=sf&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=sf&view=geographic)   |
-| Philadelphia                      | [Schematic](https://railmap.chinay.dev/#z=phl&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=phl&view=geographic) |
-| Santo Domingo, Dominican Republic | [Schematic](https://railmap.chinay.dev/#z=do&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=do&view=geographic)   |
-| Los Angeles                       | [Schematic](https://railmap.chinay.dev/#z=la&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=la&view=geographic)   |
-| Atlanta                           | [Schematic](https://railmap.chinay.dev/#z=atl&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=atl&view=geographic) |
-| Miami                             | [Schematic](https://railmap.chinay.dev/#z=mia&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=mia&view=geographic) |
-| San Juan, Puerto Rico             | [Schematic](https://railmap.chinay.dev/#z=sju&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=sju&view=geographic) |
-| Cleveland                         | [Schematic](https://railmap.chinay.dev/#z=cle&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=cle&view=geographic) |
-| Cuba                              | [Schematic](https://railmap.chinay.dev/#z=cu&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=cu&view=geographic)   |
-| Honolulu                          | [Schematic](https://railmap.chinay.dev/#z=hon&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=hon&view=geographic) |
+| Region                          | Maps                                                                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| New York                        | [Schematic](https://railmap.chinay.dev/#z=ny&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=ny&view=geographic)   |
+| Washington, DC and Baltimore    | [Schematic](https://railmap.chinay.dev/#z=dc&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=dc&view=geographic)   |
+| Boston                          | [Schematic](https://railmap.chinay.dev/#z=bos&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=bos&view=geographic) |
+| Chicago                         | [Schematic](https://railmap.chinay.dev/#z=chi&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=chi&view=geographic) |
+| San Francisco Bay Area          | [Schematic](https://railmap.chinay.dev/#z=sf&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=sf&view=geographic)   |
+| Philadelphia                    | [Schematic](https://railmap.chinay.dev/#z=phl&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=phl&view=geographic) |
+| Santo Domingo                   | [Schematic](https://railmap.chinay.dev/#z=do&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=do&view=geographic)   |
+| Los Angeles                     | [Schematic](https://railmap.chinay.dev/#z=la&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=la&view=geographic)   |
+| Atlanta                         | [Schematic](https://railmap.chinay.dev/#z=atl&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=atl&view=geographic) |
+| Miami                           | [Schematic](https://railmap.chinay.dev/#z=mia&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=mia&view=geographic) |
+| San Juan                        | [Schematic](https://railmap.chinay.dev/#z=sju&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=sju&view=geographic) |
+| Cleveland                       | [Schematic](https://railmap.chinay.dev/#z=cle&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=cle&view=geographic) |
+| Havana and the national network | [Schematic](https://railmap.chinay.dev/#z=cu&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=cu&view=geographic)   |
+| Honolulu                        | [Schematic](https://railmap.chinay.dev/#z=hon&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=hon&view=geographic) |
 
 ## Using Railmap
 
@@ -42,7 +40,7 @@ regions below follow the map menu’s order by
 - Copy the URL to share your zoom level, filters, and selected station or line.
 - Under **Appearance**, choose light or dark mode or follow your device settings.
 
-Railmap uses [schedule snapshots](docs/maintenance.md#service-hours). Cuba’s map includes intermittent and suspended
+Railmap uses [schedule snapshots](docs/maintenance.md#service-hours). Some maps include intermittent or suspended
 services. Check with the operator for live departures and disruptions.
 
 ### Downloads
@@ -82,8 +80,8 @@ add a region.
 ## Data and credits
 
 Each map's **About Railmap** panel links to its operator feeds and describes the area covered. The
-[maintenance guide](docs/maintenance.md) lists regional sources, coverage limits and schedule dates. U.S. shorelines and
-state borders come from the U.S. Census Bureau. Newark AirTrain stops and the Cuba and Santo Domingo map data ©
+[maintenance guide](docs/maintenance.md) lists regional sources, coverage limits and schedule dates. The Census Bureau
+provides shoreline and state boundary data. Newark AirTrain stops and the datasets for Havana and Santo Domingo ©
 [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The adapted Caribbean datasets are available
 under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 
