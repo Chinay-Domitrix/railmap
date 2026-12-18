@@ -297,6 +297,70 @@ for (const [mode, scale, sections] of [
   });
 }
 
+test("the overview keeps the Newark Penn approach on one side of Amtrak", async ({ page }) => {
+  const { center, extent } = JSON.parse(readFileSync("dist/zones/ny-index.json", "utf8")).schematic;
+  for (const scale of [245, 390]) {
+    await page.setContent(readFileSync(`dist/zones/ny-schematic-${scale}.svg`, "utf8"));
+    const x = (0.505 - center[0]) * scale + Math.ceil(extent[0] * scale) / 2;
+    const approach = page.locator('#targets [data-corridor~="amtrak-40751"][data-corridor~="njt-16"]');
+    const lanes = await approach.evaluateAll((paths: SVGPathElement[], x) => {
+      return paths
+        .filter((p) => {
+          const box = p.getBBox();
+          return x > box.x && x < box.x + box.width;
+        })
+        .map((path) => path.dataset.services);
+    }, x);
+    expect(lanes).toHaveLength(2);
+    expect(lanes).toContain("njt-10 njt-11 njt-16");
+  }
+});
+
+test("the Newark branches merge smoothly into their matching colors west of Secaucus", async ({ page }) => {
+  for (const scale of [1030, 700, 555]) {
+    await page.setContent(readFileSync(`dist/zones/ny-schematic-${scale}.svg`, "utf8"));
+    const merges = await page.evaluate(() => {
+      const ink = document.getElementById("targets")!.previousElementSibling!;
+      const paths = [...ink.querySelectorAll<SVGPathElement>('path[data-net="njt"]:not([stroke="white"])')];
+      return ["njt-10 njt-11", "njt-2 njt-7 njt-8"].map((group) => {
+        const trunk = paths.find((p) => p.dataset.services === group && p.getAttribute("d")!.includes("C"))!;
+        const joint = trunk.getPointAtLength(0);
+        const incoming = paths.filter((p) => {
+          const end = p.getPointAtLength(p.getTotalLength());
+          return Math.hypot(end.x - joint.x, end.y - joint.y) < 0.03;
+        });
+        // Walking the actual SVG catches a hook even when all endpoints
+        // and service IDs agree. Both approaches travel east, one from
+        // below the trunk and the other from above it.
+        const forward = incoming.every((path) => {
+          const length = path.getTotalLength();
+          const directionY = Math.sign(joint.y - path.getPointAtLength(0).y);
+          for (let step = 0.25; step <= 6; step += 0.25) {
+            const a = path.getPointAtLength(length - step);
+            const b = path.getPointAtLength(length - step + 0.25);
+            if (b.x <= a.x || (b.y - a.y) * directionY < 0) return false;
+          }
+          return true;
+        });
+        return {
+          group,
+          incoming: incoming
+            .map((p) => p.dataset.services)
+            .sort()
+            .join(" "),
+          through: incoming.at(-1)!.getAttribute("stroke") === trunk.getAttribute("stroke"),
+          forward
+        };
+      });
+    });
+    for (const merge of merges) {
+      expect(merge.incoming).toBe(merge.group);
+      expect(merge.forward).toBe(true);
+      expect(merge.through).toBe(true);
+    }
+  }
+});
+
 test("a service taking both arms of a Y shares one join between its neighbours", () => {
   const data = fixture({
     north: [

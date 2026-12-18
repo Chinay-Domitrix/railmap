@@ -12,6 +12,8 @@
 import type { ZoneData } from "./geo";
 import type { Band } from "./line-order";
 
+const overviewCapacity = 3;
+
 function serviceColor(data: ZoneData, id: string, scale: number) {
   const route = data.routes.get(id)!;
   const operator = data.networks.get(route.network)!;
@@ -35,7 +37,7 @@ export function displayBands(services: string[], data: ZoneData, scale: number, 
       ids: [id]
     }));
   const localScale = data.schematic ? scale : scale / 2.4;
-  const capacity = localScale < 480 ? 3 : localScale < 1450 ? 4 : localScale < 2300 ? 7 : Infinity;
+  const capacity = localScale < 480 ? overviewCapacity : localScale < 1450 ? 4 : localScale < 2300 ? 7 : Infinity;
   // The diagram budgets the whole run. On the geographic map, a brief
   // overlap with another operator must not collapse the existing stripes.
   const groups = new Map<string, string[]>();
@@ -65,8 +67,13 @@ function fitBands(services: string[], data: ZoneData, scale: number, capacity: n
   }
   const full = group((id) => serviceColor(data, id, scale));
   if (full.length <= capacity || !data.trunks) return full;
-  const families = group((id) => serviceColor(data, data.trunks?.[id] ?? id, scale));
-  if (families.length <= capacity) return families;
+  // At the widest zooms, use the same operator grouping on every crowded
+  // approach. An intermediate family stripe could otherwise have to cross
+  // another operator to reach its single outgoing stripe at the next fork.
+  if (capacity > overviewCapacity) {
+    const families = group((id) => serviceColor(data, data.trunks?.[id] ?? id, scale));
+    if (families.length <= capacity) return families;
+  }
   return group((id) => data.networks.get(data.routes.get(id)!.network)!.color);
 }
 

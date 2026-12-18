@@ -106,20 +106,24 @@ The build turns these paths into the stripes on the map in four steps.
    reverses at a shared terminal, the matcher treats the two legs independently so that the inbound and outbound traces
    can follow the same approach without creating an extra fork.
 2. [Group services by color](../src/line-style.ts). Services in the same network with the same display color share a
-   stripe. At smaller scales, the renderer can group routes by the families defined in `trunks`, then by network.
-   Geographic sheets budget stripes per operator so that a short overlap with another network can keep the original
-   stripes visible. Every stripe retains all its service IDs for selection. The New York importer preserves the GTFS
-   colors of subway and PATH services. PATH assigns the same color to the direct and via-Hoboken Journal Square
-   services, which share a stripe where they use the same track.
+   stripe. At intermediate scales, the renderer can group routes by the families defined in `trunks`, then by network.
+   In the widest views, a corridor that exceeds the three-stripe budget goes directly to network colors. This keeps
+   adjacent approaches consistent when several families converge alongside another operator. Geographic sheets budget
+   stripes per operator so that a short overlap with another network can keep the original stripes visible. Every stripe
+   retains all its service IDs for selection. The New York importer preserves the GTFS colors of subway and PATH
+   services. PATH assigns the same color to the direct and via-Hoboken Journal Square services, which share a stripe
+   where they use the same track.
 3. [Order the stripes](../src/line-order.ts). The renderer follows pairs of services through bends to their next split.
    The directions they take there determine which side of the corridor each occupies. Both maps start with the widest
    run and carry its order across the junction with the most continuing stripes. This keeps a short connector between
    two busy sections from acquiring conflicting orders.
 4. [Draw parallel paths](../src/corridors.ts). The pitch measures the distance between stripe centers. The span measures
    the full width across their outer edges. On surveyed paths, all stripes start turning at the same cross-section, with
-   a shorter curve on the inside of the bend. A joining branch follows the tangent of the shared section. Station
-   markers span the stripes serving the stop. [Stroke geometry](../src/stroke.ts) also reserves space for the tracks
-   during label placement.
+   a shorter curve on the inside of the bend. A joining branch follows the tangent of the shared section. When parallel
+   stripes merge into a single stripe, the matching color continues through the bend. If no color matches, a middle
+   stripe continues. The other stripes taper under it. Measure the taper from the point where the curves meet, since an
+   offset curve can start turning well before the junction on the centerline. Station markers span the stripes serving
+   the stop. [Stroke geometry](../src/stroke.ts) also reserves space for the tracks during label placement.
 
 ## Placing names
 

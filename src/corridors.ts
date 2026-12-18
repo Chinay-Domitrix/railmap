@@ -126,22 +126,27 @@ function weld(t: Tip, u: Tip | undefined, radius: number) {
   return [mid(e, mid(middle, last)), e, first, start];
 }
 
+/** A grouped stripe follows its own color through the bend when possible.
+ * Otherwise use a middle lane to limit how far the outer lanes must move.
+ * continuation guarantees at least one matching service on the next port. */
+function neighbour(tip: Tip, tips: Map<Port, Tip[]>) {
+  if (tip.stop) return;
+  const next = continuation(tip.port, tip.band);
+  if (!next) return;
+  const matches = tips.get(next)!.filter((t) => t.band.ids.some((id) => tip.band.ids.includes(id)));
+  const other = matches.find((t) => t.band.color === tip.band.color) ?? matches[Math.floor(matches.length / 2)];
+  if (!other.stop) return other;
+}
+
 /**
  * Trace a single offset lane and register its visible width in the collision grids.
  * Resolve both ends before rounding interior bends so a fillet cannot extend
  * past the usable part of a segment. The end join is traced in reverse.
  */
 function paint(lane: Lane, tips: Map<Port, Tip[]>, radius: number, indexes: Occupied[], width: number) {
-  const neighbour = (tip: Tip) => {
-    if (tip.stop) return;
-    const next = continuation(tip.port, tip.band);
-    if (!next) return;
-    const other = tips.get(next)?.find((t) => t.band.ids.some((id) => tip.band.ids.includes(id)));
-    if (!other || other.stop) return;
-    return other;
-  };
+  let merging = false;
   const join = (tip: Tip) => {
-    const stem = neighbour(tip);
+    const stem = neighbour(tip, tips);
     // On a regional overview a local interchange may have no symbol to
     // cover the offset lane ends. Bring those ends back to the platform
     // within the available tangent, leaving through lanes parallel.
@@ -149,13 +154,14 @@ function paint(lane: Lane, tips: Map<Port, Tip[]>, radius: number, indexes: Occu
       const end = add(tip.point, tip.dir, Math.min(radius, tip.room));
       return [tip.anchor, tip.anchor, tip.point, end];
     }
-    const through = stem && neighbour(stem);
+    const through = stem && neighbour(stem, tips);
     if (!stem || through === tip) return weld(tip, stem, radius);
-    if (!through || neighbour(through) !== stem) return weld(tip, undefined, radius);
+    if (!through || neighbour(through, tips) !== stem) return weld(tip, undefined, radius);
+    const parallel = through.port === tip.port;
     // At a Y, a third arm joins the same point and tangent as the two
     // halves of the through service. Its own offset endpoint can be well
     // outside the stroke, especially on a wide shared corridor.
-    if (tip.span) {
+    if (tip.span && !parallel) {
       // Meet the straight tangent before the bend. Joining halfway around
       // a wide curve would send the outer branch through its neighbours.
       const bend = Math.max(radius, stem.span, tip.span);
@@ -168,6 +174,20 @@ function paint(lane: Lane, tips: Map<Port, Tip[]>, radius: number, indexes: Occu
     const [point, control] = weld(stem, through, radius);
     if (length(sub(point, tip.point)) < 0.01) return weld(tip, undefined, radius);
     const tangent = control === point ? stem.dir : unit(sub(control, point));
+    if (parallel) {
+      // A family loses stripes here. Start the taper five pixels back for
+      // each pixel of lateral displacement, measured from the actual weld.
+      // The turn may have moved that weld well upstream of the graph node.
+      // Limit the handles to one third of the remaining forward distance
+      // so even a very short approach cannot curl back on itself.
+      merging = true;
+      const advance = dot(sub(point, tip.point), tip.dir);
+      const taper = Math.abs(tip.offset - through.offset) * 5;
+      const lead = Math.min(tip.room, Math.max(radius, advance + taper));
+      const end = add(tip.point, tip.dir, lead);
+      const arm = Math.max(0, lead - advance) / 3;
+      return [point, add(point, tangent, -arm), add(end, tip.dir, -arm), end];
+    }
     const lead = Math.min(radius, tip.room);
     const end = add(tip.point, tip.dir, lead);
     return [point, add(point, tangent, -lead * 0.4), add(end, tip.dir, -lead * 0.4), end];
@@ -195,7 +215,7 @@ function paint(lane: Lane, tips: Map<Port, Tip[]>, radius: number, indexes: Occu
   }
   stroke.line(end);
   if (q !== end) stroke.curve(c4, q, c3);
-  return stroke.path;
+  return { d: stroke.path, merging };
 }
 
 /**
@@ -313,7 +333,7 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
         if (!routeInk.has(id)) routeInk.set(id, new Occupied(0.75));
         indexes.push(routeInk.get(id)!);
       }
-      const d = paint(lane, tips, radius, indexes, bar);
+      const { d, merging } = paint(lane, tips, radius, indexes, bar);
       // Keep shared stripes and their white backing whenever any member
       // runs. The print master always includes all services.
       const membership = print ? "" : ` data-services="${ids.join(" ")}"`;
@@ -325,7 +345,10 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
         );
       }
       const service = print ? ` data-route="${ids[0]}"` : membership;
-      group.push(`<path ${attrs}${service} stroke="${color}" stroke-width="${round(bar)}"/>`);
+      // Paint the continuous stripe over the tips of its merging neighbors.
+      const ink = `<path ${attrs}${service} stroke="${color}" stroke-width="${round(bar)}"/>`;
+      if (merging) group.unshift(ink);
+      else group.push(ink);
       const hitWidth = round(Math.max(7, bar + 3));
       targets.push(
         `<path ${attrs}${corridor} data-services="${ids.join(" ")}" data-route="${ids[0]}" stroke="transparent" stroke-width="${hitWidth}"/>`
