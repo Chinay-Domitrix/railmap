@@ -35,8 +35,14 @@ const schematicSides: Record<string, string> = {
  * local stops in that order. The original index breaks ties deterministically.
  * The first 30 landmarks receive hub symbols and the first seven larger text.
  */
-function stationPriority(data: ZoneData) {
+function stationPriority(data: ZoneData, reserveShuttles: boolean) {
   const { routes, labels, rail } = data;
+  // A two-stop shuttle loses its only visual anchors if more frequent local
+  // services claim both platforms first. A short branch of a longer service
+  // does not qualify. Print already places every stop on its own tracks.
+  const shuttles = new Set(
+    rail.routes.filter((r) => r.stopSequences.length === 1 && r.stopSequences[0].length === 2).map((r) => r.id)
+  );
   return rail.stations
     .map((station, index) => {
       const networks = [...new Set(station.routes.map((id) => routes.get(id)!.network))];
@@ -44,8 +50,10 @@ function stationPriority(data: ZoneData) {
       const transfer = networks.length > 1;
       const hub = rank >= 0 && rank < 30;
       const local = networks.every((id) => labels.minorNetworks.includes(id));
-      const priority = rank >= 0 ? 2000 - rank : transfer ? 1000 : local ? station.routes.length : 500;
-      return { station, index, networks, rank, transfer, hub, local, priority };
+      const shuttle = reserveShuttles && local && station.routes.some((id) => shuttles.has(id));
+      const localRank = shuttle ? 100 : station.routes.length;
+      const priority = rank >= 0 ? 2000 - rank : transfer ? 1000 : local ? localRank : 500;
+      return { station, index, networks, rank, transfer, hub, local, priority, shuttle };
     })
     .sort((a, b) => b.priority - a.priority || a.index - b.index);
 }
@@ -127,8 +135,9 @@ export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, mea
   const factor = Math.min(1.32, Math.max(0.65, zoom));
   const detailed = scale >= (schematic ? 1450 : 2600);
   const markers: string[] = [];
+  const shuttleMarkers: string[] = [];
   const pending = [];
-  for (const stop of stationPriority(data)) {
+  for (const stop of stationPriority(data, detailed && !printStation)) {
     const { station, index, networks, rank, hub, transfer, local } = stop;
     if (printStation && !printStation(station.xy)) continue;
     if (!detailed && local && networks.includes("subway") && rank < 0) continue;
@@ -152,7 +161,7 @@ export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, mea
     if (printStation) {
       const serving = station.routes.map((id) => tracks.routeInk.get(id)!);
       [x, y] = printPosition([x, y], radians, halfSize, layout.markers, serving, station.name);
-    } else {
+    } else if (!stop.shuttle) {
       // A local stop can sit on the outer lane of a shared corridor.
       // Suppress it only for a separate crossing over the stop.
       const box = rectangle(x, y, ...halfSize);
@@ -174,7 +183,10 @@ export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, mea
       halfLength > radius
         ? `<rect ${paint} transform="rotate(${angle})" x="${-radius}" y="${-halfLength}" width="${2 * radius}" height="${2 * halfLength}" rx="${radius}"/>`
         : `<circle ${paint} r="${radius}"/>`;
-    markers.push(
+    // Draw shuttle endpoints behind larger interchanges. Their rectangular
+    // clearance can cover a free corner of a rotated pill. Where the symbols
+    // actually touch, the hub masks the inset and keeps its own hit target.
+    (stop.shuttle ? shuttleMarkers : markers).push(
       `<g ${attributes} transform="translate(${x} ${y})">${symbol}<circle r="${Math.max(5, radius)}" fill="transparent"/></g>`
     );
     if (showName(stop, scale, schematic)) pending.push({ stop, x, y, rx, ry, attributes, major });
@@ -239,7 +251,7 @@ export function drawStations(data: ZoneData, camera: Camera, tracks: Tracks, mea
       printed.get(name)!.push([x, y]);
     }
   }
-  return { layout: printStation ? layout.placeAll(requests) : layout, markers };
+  return { layout: printStation ? layout.placeAll(requests) : layout, markers: shuttleMarkers.concat(markers) };
 }
 
 /**
