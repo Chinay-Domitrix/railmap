@@ -13,6 +13,27 @@
       {
         const link = new URLSearchParams(location.hash.slice(1));
         const root = document.documentElement;
+        // The entry module cannot report its own download failure. Listen
+        // before the module tag and wait for the status region to be parsed.
+        const moduleError = (event) => {
+          const script = event.target;
+          if (script !== document.querySelector('script[type="module"][src]')) return;
+          document.addEventListener("DOMContentLoaded", () => {
+            const status = document.getElementById("loading");
+            const title = document.createElement("strong");
+            title.textContent = "Could not start Railmap";
+            const file = document.createElement("code");
+            file.textContent = location.origin + new URL(script.src).pathname;
+            const retry = document.createElement("button");
+            retry.className = "primary";
+            retry.textContent = "Try again";
+            retry.onclick = () => location.reload();
+            status.replaceChildren(title, "The browser could not load the map script.", file, retry);
+            status.hidden = false;
+          });
+        };
+        document.addEventListener("error", moduleError, true);
+        document.addEventListener("DOMContentLoaded", () => document.removeEventListener("error", moduleError, true));
         // The embedded sheet can paint before React loads. Resolve the user's
         // preference here so the browser chrome, header and map agree at once.
         const system = matchMedia("(prefers-color-scheme: dark)");

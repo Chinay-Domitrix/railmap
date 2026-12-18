@@ -20,7 +20,7 @@ export class AssetError extends Error {
 
 /** Validate the response before a JSON, SVG or font decoder sees it. Fetch
  * exposes no HTTP status when the browser itself rejects the request. */
-export async function fetchAsset(path: string, options?: RequestInit) {
+async function fetchAsset(path: string, options?: RequestInit) {
   let response: Response;
   try {
     response = await fetch(path, options);
@@ -47,7 +47,7 @@ export async function fetchAsset(path: string, options?: RequestInit) {
     );
   }
   if (!response.ok) throw new AssetError(path, "File unavailable (" + status + ")", "");
-  if (/^text\/html\b/i.test(response.headers.get("content-type") ?? "")) {
+  if (/^(?:text\/html|application\/xhtml\+xml)\b/i.test(response.headers.get("content-type") ?? "")) {
     throw new AssetError(
       path,
       "Unexpected web page (" + status + ")",
@@ -57,17 +57,38 @@ export async function fetchAsset(path: string, options?: RequestInit) {
   return response;
 }
 
+/** A successful status is only the start of a transfer. Keep the requested URL
+ * when the stream breaks or the decoder rejects a partial or mislabeled file.
+ * Parser messages can quote the response body, so keep them out of the UI. */
+export async function decodeAsset<T>(path: string, decode: () => Promise<T>): Promise<T> {
+  try {
+    return await decode();
+  } catch (cause) {
+    throw new AssetError(path, "Invalid or incomplete file", "", cause);
+  }
+}
+
+export async function readAsset<T>(path: string, read: (response: Response) => Promise<T>, options?: RequestInit) {
+  const response = await fetchAsset(path, options);
+  return decodeAsset(path, () => read(response));
+}
+
 /** Use the existing live region even when the map fails before React mounts.
  * Keep the usual retry instructions for errors with no more specific remedy. */
-export function showLoadError(element: HTMLElement, error: unknown, title: string, retry: string) {
+export function showLoadError(element: HTMLElement, error: unknown, title: string, retry: string, onRetry: () => void) {
+  const heading = document.createElement("strong");
+  heading.textContent = title;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "primary";
+  button.textContent = "Try again";
+  button.onclick = onRetry;
   if (error instanceof AssetError) {
-    const heading = document.createElement("strong");
-    heading.textContent = title;
     const file = document.createElement("code");
     file.textContent = error.url;
-    element.replaceChildren(heading, error.reason, file, error.advice || retry);
+    element.replaceChildren(heading, error.reason, file, error.advice || retry, button);
   } else {
-    element.textContent = title + ". " + retry;
+    element.replaceChildren(heading, retry, button);
   }
   element.hidden = false;
 }

@@ -24,7 +24,7 @@ const styled = shell.replace(/<link rel="stylesheet" crossorigin href="(\/assets
 // Every entry point needs the controls. Let the HTML parser start the
 // download alongside the viewer, without waiting for its dynamic import.
 const [controls] = (await readdir("dist/assets")).filter((name) => /^ui-[\w-]+\.js$/.test(name));
-const preload = `<link rel="modulepreload" crossorigin href="/assets/${controls}"/>`;
+const preload = `<link id="controls-module" rel="modulepreload" crossorigin href="/assets/${controls}"/>`;
 await writeFile("dist/index.html", styled.replace("</head>", preload + "</head>"));
 await mkdir("dist", { recursive: true });
 for (const f of ["railmap.svg", "_headers"]) await copyFile("public/" + f, "dist/" + f);
@@ -41,14 +41,3 @@ await copyFile("vendor/libjxl/LICENSE", "dist/libjxl-LICENSE.txt");
 await copyFile("vendor/libjxl/RUNTIME.txt", "dist/libjxl-RUNTIME.txt");
 await import("./measure.mjs");
 await import("./downloads.mjs");
-
-// ExportMap imports this data URL only for a full-network JXL request.
-// Keep the file name in sync with its zone, projection and download suffix.
-for (const name of await readdir("dist/downloads")) {
-  if (!name.endsWith(".jxl")) continue;
-  const bytes = await readFile("dist/downloads/" + name);
-  await writeFile(
-    "dist/zones/" + name.slice(0, -4) + "-download.js",
-    `export default "data:image/jxl;base64,${bytes.toString("base64")}"`
-  );
-}

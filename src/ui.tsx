@@ -20,7 +20,7 @@ import {
 import { flushSync } from "react-dom";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { borderDashes, borderInk } from "./borders";
-import { AssetError } from "./assets";
+import { AssetError, readAsset } from "./assets";
 
 import { Checkbox } from "@base-ui/react/checkbox";
 import { Combobox } from "@base-ui/react/combobox";
@@ -92,6 +92,36 @@ function Modal({ title, children, id }: { title: string; children: ReactNode; id
   );
 }
 
+// The build writes standalone SVGs, PNGs, JPEGs and raw JPEG XL codestreams.
+// A proxy can return its block page with status 200 and the original MIME
+// type. Check just the file signature without decoding a poster-sized image.
+const posterHeaders: Record<Format, string> = {
+  svg: "<svg ",
+  png: "\x89PNG\r\n\x1a\n",
+  jpeg: "\xff\xd8\xff",
+  jxl: "\xff\x0a"
+};
+
+function poster(name: string, format: Format) {
+  return readAsset("/downloads/" + name, async (response) => {
+    const file = await response.blob();
+    const expected = posterHeaders[format];
+    const prefix = await file.slice(0, expected.length).arrayBuffer();
+    if (String.fromCharCode(...new Uint8Array(prefix)) !== expected) throw Error("Unexpected poster format");
+    return file;
+  });
+}
+
+function saveFile(name: string, file: Blob) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
 /** Default to the current view after a selection, filter or label change. Recheck on every open. */
 function ExportMap({ ctrl }: Props) {
   const [open, setOpen] = useState(false),
@@ -100,7 +130,7 @@ function ExportMap({ ctrl }: Props) {
   const [key, setKey] = useState(true),
     [quality, setQuality] = useState(90);
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState<string | AssetError>("");
   const [full, setFull] = useState(true);
   const ctx = ctrl.state;
   const width = ctx.cam.width,
@@ -120,35 +150,18 @@ function ExportMap({ ctrl }: Props) {
     setError("");
     setBusy(true);
     try {
+      const base = "railmap-" + ctx.data.zone.id;
       if (full) {
-        const name =
-          "railmap-" + ctx.data.zone.id + "-" + (ctx.data.schematic ? "schematic" : "geographic") + "." + format;
-        const link = document.createElement("a");
-        if (format === "jxl") {
-          const url = "/zones/" + name.slice(0, -4) + "-download.js";
-          const { default: download } = await import(/* @vite-ignore */ url);
-          link.href = download;
-        } else link.href = "/downloads/" + name;
-        link.download = name;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        setOpen(false);
-        return;
+        const name = base + (ctx.data.schematic ? "-schematic." : "-geographic.") + format;
+        saveFile(name, await poster(name, format));
+      } else {
+        const [{ encode }] = await Promise.all([import("./export"), ctrl.ready()]);
+        saveFile(base + "." + format, await encode(ctrl.state, format, key, multiplier, quality));
       }
-      const [{ encode }] = await Promise.all([import("./export"), ctrl.ready()]);
-      const out = await encode(ctrl.state, format, key, multiplier, quality);
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(out);
-      link.download = "railmap-" + ctx.data.zone.id + "." + format;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
       setOpen(false);
     } catch (e) {
       console.error(e);
-      setError(e instanceof AssetError ? e.message : "Try a smaller size or reload the page.");
+      setError(e instanceof AssetError ? e : "Try a smaller size or reload the page.");
     } finally {
       setBusy(false);
     }
@@ -265,7 +278,16 @@ function ExportMap({ ctrl }: Props) {
           )}
           {error && (
             <p id="error" role="alert">
-              Could not export this view. {error}
+              <strong>Could not export the map</strong>
+              {error instanceof AssetError ? (
+                <>
+                  {error.reason}
+                  <code>{error.url}</code>
+                  {error.advice}
+                </>
+              ) : (
+                error
+              )}
             </p>
           )}
           <button className="primary" type="submit" disabled={busy}>

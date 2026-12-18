@@ -377,7 +377,11 @@ main {
   font-size: 18px;
   letter-spacing: -0.4px;
 }
-#loading code {
+#loading button {
+  margin-top: 14px;
+}
+#loading code,
+#error code {
   display: block;
   margin: 12px 0;
   padding: 10px;
@@ -1021,10 +1025,9 @@ form .primary {
   height: 44px;
   margin: 24px 0 0;
 }
-#error {
+#error strong {
+  display: block;
   color: #bf2a37;
-  overflow-wrap: anywhere;
-  white-space: pre-line;
 }
 @media (width < 1720px) {
   header {
@@ -1467,7 +1470,7 @@ main.schematic #scale {
 [data-theme="dark"] .modal a {
   color: #90c9ff;
 }
-[data-theme="dark"] #error {
+[data-theme="dark"] #error strong {
   color: #ff989d;
 }
 [data-theme="dark"] #labels:not([data-checked]) {

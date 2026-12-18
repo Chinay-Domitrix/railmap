@@ -214,3 +214,47 @@ test("a valid catalog still loads when an intermediary strips the content type",
   await expect(page.locator("#map[data-ready] > svg")).toBeVisible();
   await expect(page.locator("#loading")).toBeHidden();
 });
+
+test("a blocked entry module leaves a reload action on the static preview", async ({ page }) => {
+  await page.route("**/assets/index-*.js", (route) => route.abort("blockedbyclient"), { times: 1 });
+  await page.goto("/#z=dc&view=geographic");
+  const notice = page.getByRole("status");
+  await expect(notice).toContainText("Could not start Railmap");
+  await expect(notice.locator("code")).toHaveText(/\/assets\/index-[\w-]+\.js$/);
+  await expect(notice).not.toContainText("HTTP");
+  await notice.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator('#map[data-ready] > svg[data-sheet^="dc-geographic-"]')).toBeVisible();
+  await expect(notice).toBeHidden();
+});
+
+test("a late catalog cannot clear a controls module failure", async ({ page }) => {
+  const release = await holdRequest(page, "**/ny-index.json");
+  await page.route("**/assets/ui-*.js", (route) => route.fulfill({ status: 403, body: "Private details" }));
+  await page.goto("/");
+  const notice = page.getByRole("status");
+  await expect(notice).toContainText("Could not load the map controls");
+  await expect(notice.locator("code")).toHaveText(/\/assets\/ui-[\w-]+\.js$/);
+  const finished = page.waitForEvent("requestfinished", (request) => request.url().endsWith("ny-index.json"));
+  release();
+  await finished;
+  await page.waitForLoadState("networkidle");
+  await expect(notice).toBeVisible();
+  await expect(notice).not.toContainText(/HTTP|Private details/);
+  await expect(page.locator("#map[data-ready]")).toHaveCount(0);
+});
+
+test("malformed catalogs show the requested URL without quoting the parser input", async ({ page }) => {
+  await page.route(
+    "**/ny-index.json",
+    (route) => route.fulfill({ contentType: "application/json", body: "Private gateway message" }),
+    { times: 1 }
+  );
+  await page.goto("/");
+  const notice = page.getByRole("status");
+  await expect(notice).toContainText("Invalid or incomplete file");
+  await expect(notice.locator("code")).toHaveText(/\/zones\/ny-index\.json$/);
+  await expect(notice).not.toContainText("Private gateway");
+  await notice.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("#map[data-ready]")).toBeVisible();
+  await expect(notice).toBeHidden();
+});

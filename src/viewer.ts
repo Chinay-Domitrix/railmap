@@ -19,7 +19,7 @@ import {
 } from "./geo";
 import { scheduled, type Timetable } from "./timetable";
 import { parseMapSvg } from "./map-svg";
-import { fetchAsset, showLoadError } from "./assets";
+import { decodeAsset, readAsset, showLoadError } from "./assets";
 
 // Chromium exposes an approximate RAM tier, not current free space. On
 // smaller devices keep only the active level and avoid speculative artwork.
@@ -126,7 +126,7 @@ export class Sheet {
 
   /** Share speculative downloads with a click arriving mid-request. Only a
    * foreground-only fetch is tied to the gesture that started it. */
-  private load(id: string, read: typeof asset, signal?: AbortSignal) {
+  private load(id: string, read: typeof this.readDrawing, signal?: AbortSignal) {
     const pending = this.preparing.get(id);
     if (pending) return pending;
     const options: RequestInit = signal ? { signal } : { priority: "low" };
@@ -146,7 +146,7 @@ export class Sheet {
   async artwork(id: string, serviceId: string, signal?: AbortSignal) {
     const [svg, detail] = await Promise.all([
       this.cached(id) ?? this.load(id, this.readDrawing, signal),
-      serviceId && this.service?.id !== serviceId ? this.load(serviceId, asset, signal) : undefined
+      serviceId && this.service?.id !== serviceId ? this.load(serviceId, this.readService, signal) : undefined
     ]);
     return {
       svg,
@@ -156,14 +156,21 @@ export class Sheet {
 
   /** A press may start the transfer before the catalog is available. Use
    * the same validation for that response and for ordinary level changes. */
-  async decodeDrawing(id: string, bytes: ArrayBuffer) {
-    const svg = await parseMapSvg(bytes, this.catalog.drawings?.[id]);
-    if (svg.dataset.sheet !== id) throw Error("Unexpected sheet");
-    return svg;
+  decodeDrawing(id: string, bytes: ArrayBuffer) {
+    return decodeAsset(drawingPath(id), async () => {
+      const svg = await parseMapSvg(bytes, this.catalog.drawings?.[id]);
+      if (svg.dataset.sheet !== id) throw Error("Unexpected sheet");
+      return svg;
+    });
   }
 
   private readonly readDrawing = async (id: string, options: RequestInit) =>
     this.decodeDrawing(id, await downloadDrawing(id, options));
+
+  private readonly readService = async (id: string, options: RequestInit) => {
+    const bytes = await downloadDrawing(id, options);
+    return decodeAsset(drawingPath(id), () => parseMapSvg(bytes));
+  };
 
   /**
    * Recreate the compiler's native SVG dimensions, including the upward
@@ -176,13 +183,12 @@ export class Sheet {
 }
 const svgNS = "http://www.w3.org/2000/svg";
 
-export async function downloadDrawing(id: string, options: RequestInit) {
-  const response = await fetchAsset("/zones/" + id + ".svg", options);
-  return response.arrayBuffer();
+function drawingPath(id: string) {
+  return "/zones/" + id + ".svg";
 }
 
-async function asset(id: string, options: RequestInit) {
-  return parseMapSvg(await downloadDrawing(id, options));
+export function downloadDrawing(id: string, options: RequestInit) {
+  return readAsset(drawingPath(id), (response) => response.arrayBuffer(), options);
 }
 
 /**
@@ -348,6 +354,7 @@ function restore(svg: SVGSVGElement) {
 export class Viewer {
   private settleTimer = 0;
   private settle?: () => void;
+  private failure?: unknown;
   private pending?: { id: string; abort: AbortController; done: Promise<void> };
   private readonly layers = new Map<Sheet, HTMLElement>();
   private readonly scoped = new WeakSet<SVGSVGElement>();
@@ -441,6 +448,9 @@ export class Viewer {
   async ready(exporting = false) {
     if (exporting) this.settle?.();
     await this.pending?.done;
+    // A failed switch keeps the old sheet visible. It must never be saved
+    // as the new projection or as a line whose overlay did not arrive.
+    if (exporting && this.failure) throw this.failure;
   }
   /**
    * Move the existing sheet immediately, then load missing artwork as needed.
@@ -452,6 +462,13 @@ export class Viewer {
   update(sheet: Sheet, cam: Camera, view: View, moving = false) {
     clearTimeout(this.settleTimer);
     this.settle = undefined;
+    // Release the retry button's closure over the previous sheet and view,
+    // including when navigation switches straight to a cached map.
+    if (this.failure) {
+      this.loading.hidden = true;
+      this.loading.replaceChildren();
+      this.failure = undefined;
+    }
     const id = sheet.drawingId(cam.scale);
     const serviceId = sheet.serviceId(view);
     // A foreground gesture takes ownership of this sheet, even if it
@@ -502,7 +519,11 @@ export class Viewer {
         display(svg, service);
       } catch (e) {
         if (!abort.signal.aborted) {
-          showLoadError(this.loading, e, "Could not load this view", "Move the map to retry.");
+          this.failure = e;
+          // Retrying from either the banner or the export dialog must fetch
+          // the missing drawing before the viewer considers the map ready.
+          this.settle = () => this.update(sheet, cam, view);
+          showLoadError(this.loading, e, "Could not load this view", "Move the map to retry.", this.settle);
           console.error(e);
         }
       } finally {

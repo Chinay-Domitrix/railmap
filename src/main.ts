@@ -8,7 +8,7 @@
  * should cause React to render that control again.
  */
 import "./style.css";
-import { fetchAsset, showLoadError } from "./assets";
+import { AssetError, readAsset, showLoadError } from "./assets";
 import manifest from "../public/zones/index.json";
 import { Sheet, Viewer, lowMemory, nearestLevel, downloadDrawing, type Catalog } from "./viewer";
 import {
@@ -596,13 +596,18 @@ type ZoneSheets = { geographic: Sheet; schematic?: Sheet };
 const catalogs = new Map<RegisteredZone, Promise<ZoneSheets>>();
 const readyZones = new Map<RegisteredZone, ZoneSheets>();
 
-async function readZone(zone: RegisteredZone) {
-  const response = await fetchAsset(zone.catalog, { priority: "high" });
-  const catalog: Catalog = await response.json();
-  return {
-    geographic: new Sheet(zone, catalog, "geographic"),
-    schematic: catalog.schematic ? new Sheet(zone, catalog, "schematic") : undefined
-  };
+function readZone(zone: RegisteredZone) {
+  return readAsset(
+    zone.catalog,
+    async (response) => {
+      const catalog: Catalog = await response.json();
+      return {
+        geographic: new Sheet(zone, catalog, "geographic"),
+        schematic: catalog.schematic ? new Sheet(zone, catalog, "schematic") : undefined
+      };
+    },
+    { priority: "high" }
+  );
 }
 
 function sheetsFor(zone: RegisteredZone) {
@@ -752,7 +757,9 @@ async function visit(zone: RegisteredZone) {
   } catch (error) {
     if (!controller.signal.aborted) {
       controller.abort();
-      showLoadError(loading, error, "Could not load " + zone.name, "Select it again to retry.");
+      showLoadError(loading, error, "Could not load " + zone.name, "Select it again to retry.", () =>
+        controls.zone(zone)
+      );
     }
   } finally {
     if (navigation?.controller === controller) {
@@ -762,13 +769,9 @@ async function visit(zone: RegisteredZone) {
   }
 }
 
-/** Load both projections from one catalog, then apply optional URL state over the zone defaults. */
-async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
-  // Only the latest request may replace the active projection, filters and title.
+/** Apply a complete catalog and optional URL state over the zone defaults. */
+function activate(zone: RegisteredZone, region: ZoneSheets, params?: URLSearchParams) {
   const previous = data?.zone as RegisteredZone | undefined;
-  if (!viewer.active.querySelector("svg")) $("loading").hidden = false;
-  const region = readyZones.get(zone) ?? (await (params ? sheetsFor(zone) : visit(zone)));
-  if (!region) return;
   readyZones.set(zone, region);
   ({ geographic, schematic } = region);
   // The initial HTML already contains one parsed sheet. Keep it available
@@ -887,17 +890,18 @@ const controls = {
     else view.visible.add(id);
     draw();
   },
-  zone(zone: RegisteredZone, params?: URLSearchParams) {
+  async zone(zone: RegisteredZone) {
     if (navigation) {
       navigation.controller.abort();
       setNavigation();
     }
     clearPreview();
-    if (data?.zone.id === zone.id) {
+    if (data.zone.id === zone.id) {
       $("loading").hidden = true;
       return reset();
     }
-    return changeZone(zone, params);
+    const region = readyZones.get(zone) ?? (await visit(zone));
+    if (region) activate(zone, region);
   }
 };
 
@@ -907,18 +911,24 @@ export type Controls = typeof controls;
 /** Resolve the initial hash before mounting controls so saved views render the correct panel. */
 async function start() {
   const p = new URLSearchParams(location.hash.slice(1));
-  // Fetch the catalog while React and the control library load. The viewer
-  // can fit the selected sheet without waiting for the controls to hydrate.
-  const [{ mountControls }] = await Promise.all([
-    import("./ui"),
-    controls.zone(zones.find((z) => z.id === p.get("z")) || zones[0], p)
+  const zone = zones.find((z) => z.id === p.get("z")) || zones[0];
+  if (!viewer.active.querySelector("svg")) $("loading").hidden = false;
+  // Start both requests together. A late catalog must never hide an earlier
+  // script error by activating a map whose controls cannot be mounted.
+  const [{ mountControls }, region] = await Promise.all([
+    import("./ui").catch((cause) => {
+      const script = document.querySelector<HTMLLinkElement>("#controls-module")!;
+      throw new AssetError(new URL(script.href).pathname, "Could not load the map controls", "Reload to retry.", cause);
+    }),
+    sheetsFor(zone)
   ]);
+  activate(zone, region, p);
   redrawUI = mountControls(controls, () => {
     viewer.active.dataset.ready = "true";
     document.documentElement.classList.remove("restoring");
   });
 }
 start().catch((e) => {
-  showLoadError($("loading"), e, "Could not load the map", "Reload to retry.");
+  showLoadError($("loading"), e, "Could not load the map", "Reload to retry.", () => location.reload());
   console.error(e);
 });

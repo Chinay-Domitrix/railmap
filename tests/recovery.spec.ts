@@ -393,3 +393,84 @@ test("a completed response cannot paint a sheet after the user switches back", a
   });
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
 });
+
+test("a blocked projection cannot be exported under the new mode", async ({ page }) => {
+  const drawing = "**/ny-geographic-*.svg";
+  await page.route(drawing, (route) => route.fulfill({ status: 403 }));
+  await visit(page);
+  await page.locator("#geographic").click();
+  await expect(page.locator("#loading")).toContainText("HTTP 403");
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
+  const files: string[] = [];
+  page.on("download", (download) => files.push(download.suggestedFilename()));
+  await page.locator("#export").click();
+  await page.getByText("Current view", { exact: true }).click();
+  const save = page.getByRole("button", { name: "Download SVG" });
+  await save.click();
+  await expect(page.locator("#error")).toContainText("HTTP 403");
+  await expect(page.locator("#error")).toContainText("/zones/ny-geographic-");
+  expect(files).toEqual([]);
+  await page.unroute(drawing);
+  const waiting = page.waitForEvent("download");
+  await save.click();
+  const downloaded = await waiting;
+  const svg = await readFile(await downloaded.path(), "utf8");
+  const current = page.locator("#map > svg");
+  await expect(current).toHaveAttribute("data-sheet", /^ny-geographic-/);
+  expect(svg).toContain('viewBox="' + (await current.getAttribute("viewBox")) + '"');
+  await expect(page.locator("#loading")).toBeHidden();
+});
+
+test("retrying a malformed drawing keeps the camera and replaces the previous sheet", async ({ page }) => {
+  const drawing = "**/ny-geographic-*.svg";
+  await page.route(drawing, (route) => route.fulfill({ contentType: "image/svg+xml", body: "<svg" }));
+  await visit(page);
+  await page.locator("#geographic").click();
+  const notice = page.getByRole("status");
+  await expect(notice).toContainText("Invalid or incomplete file");
+  await expect(notice.locator("code")).toHaveText(/\/zones\/ny-geographic-\d+\.svg$/);
+  const camera = page.url();
+  await page.unroute(drawing);
+  await notice.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
+  await expect(notice).toBeHidden();
+  expect(page.url()).toBe(camera);
+});
+
+for (const [format, status, contentType, reason] of [
+  ["svg", 403, "text/html", "Access denied (HTTP 403)"],
+  ["png", 200, "text/html", "Unexpected web page"],
+  ["jpeg", 200, "image/jpeg", "Invalid or incomplete file"],
+  ["jxl", 200, "application/xhtml+xml", "Unexpected web page"]
+] as const) {
+  test("a blocked " + format + " poster stays in the export dialog and retries the same file", async ({ page }) => {
+    const name = "railmap-ny-schematic." + format;
+    const files: string[] = [];
+    page.on("download", (download) => files.push(download.suggestedFilename()));
+    await page.route(
+      "**/downloads/" + name,
+      (route) =>
+        route.fulfill({
+          status,
+          contentType,
+          body: "<h1>Private block page</h1>"
+        }),
+      { times: 1 }
+    );
+    await visit(page);
+    await page.locator("#export").click();
+    await page.getByRole("radio", { name: format.toUpperCase(), exact: true }).click();
+    const save = page.getByRole("button", { name: "Download " + format.toUpperCase() });
+    await save.click();
+    await expect(page.locator("#error")).toContainText(reason);
+    await expect(page.locator("#error code")).toHaveText(new URL("/downloads/" + name, page.url()).href);
+    await expect(page.locator("#error")).not.toContainText("Private block page");
+    expect(files).toEqual([]);
+    const waiting = page.waitForEvent("download");
+    await save.click();
+    const file = await waiting;
+    expect(file.suggestedFilename()).toBe(name);
+    expect((await readFile(await file.path())).equals(await readFile("dist/downloads/" + name))).toBe(true);
+    await expect(page.locator("#exporter")).toBeHidden();
+  });
+}

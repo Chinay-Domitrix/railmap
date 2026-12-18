@@ -227,7 +227,7 @@ test("a failed cold catalog keeps the old city usable and allows a retry without
   await expect(page.locator("#loading")).toContainText("/zones/dc-index.json");
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
   await expect(page.locator("#preview img")).toHaveCount(0);
-  await choose(page, "Washington, DC");
+  await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-schematic-/);
 });
 
