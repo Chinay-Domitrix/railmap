@@ -160,7 +160,8 @@ export function renderDirectory(regions: Region[]) {
         </section>
       </main>
       <footer className="wrap">
-        <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+        <a href={repository + "#license"}>Railmap source code (AGPLv3)</a>
+        <a href="https://www.openstreetmap.org/copyright">Some map data © OpenStreetMap contributors</a>
         <a href={repository + "/issues/new"}>
           Report an issue <ArrowUpRight size={15} />
         </a>

@@ -14,6 +14,15 @@ test("the home page lists every region without loading the viewer or a station c
   await expect(page.locator("li h3")).toHaveText(regions.map((region) => region.name));
   await expect(page.getByRole("link", { name: /New York Metro/ })).toContainText("9 networks · 943 stations");
   await expect(page.getByRole("link", { name: /Honolulu/ })).toContainText("1 network · 13 stations");
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("link", { name: "Railmap source code (AGPLv3)" })).toHaveAttribute(
+    "href",
+    "https://github.com/Chinay-Domitrix/railmap#license"
+  );
+  await expect(footer.getByRole("link", { name: "Some map data © OpenStreetMap contributors" })).toHaveAttribute(
+    "href",
+    "https://www.openstreetmap.org/copyright"
+  );
   expect(resources.filter((path) => /-index\.json$|^\/assets\/(?:ui|index)-|^\/zones\/.*\.svg$/.test(path))).toEqual(
     []
   );

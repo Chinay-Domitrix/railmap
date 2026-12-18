@@ -383,6 +383,12 @@ footer a {
     left: 56%;
   }
 }
+@media (max-width: 720px) {
+  footer {
+    flex-direction: column;
+    text-align: center;
+  }
+}
 @media (max-width: 680px) {
   :root {
     --margin: 20px;
@@ -458,9 +464,6 @@ footer a {
   }
   .modes svg {
     display: none;
-  }
-  footer {
-    justify-content: center;
   }
   footer a {
     font-size: 12px;
