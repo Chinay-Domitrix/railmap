@@ -2,6 +2,7 @@
 // See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
 
 import { periodLabel } from "./timetable";
+import { borderSymbol } from "./borders";
 import { esc, scaleBar, type ZoneData } from "./geo";
 import type { Snapshot } from "./export";
 
@@ -28,7 +29,6 @@ export function footer({ cam, data, view, heading }: Pick<Snapshot, "cam" | "dat
   );
   const scale = scaleBar(cam);
   const cols = Math.max(1, Math.floor((width - 30) / 185));
-  const height = 82 + Math.ceil(nets.length / cols) * 22;
   const name = view.highlight
     ? data.routes.get(view.highlight)!.name
     : data.schematic
@@ -40,18 +40,23 @@ export function footer({ cam, data, view, heading }: Pick<Snapshot, "cam" | "dat
   const caption = data.schematic
     ? '<text x="' + (width - 24) + '" y="29" text-anchor="end" font-size="11">Not to scale</text>'
     : `<g transform="translate(${sx} 32)"><path d="M0 -5 V0 H${scale.length} V-5" fill="none" stroke="#142238" stroke-width="1.7"/><text y="-9">${scale.label}</text></g>`;
-  const labels = nets
-    .map((n, i) => {
+  const entries = nets.map((n) => {
+    const colors = swatches(data, n.id);
+    const bars = colors
+      .map(
+        (col, j) =>
+          `<path d="M${(j * 25) / colors.length} 0H${((j + 1) * 25) / colors.length}" stroke="${col}" stroke-width="4"/>`
+      )
+      .join("");
+    return { name: n.name, mark: `${bars}<circle cx="12" r="4" fill="white" stroke="${colors[0]}" stroke-width="2"/>` };
+  });
+  if (data.zone.borders) entries.push({ name: "State border", mark: borderSymbol("M0 0H25") });
+  const height = 82 + Math.ceil(entries.length / cols) * 22;
+  const labels = entries
+    .map(({ name, mark }, i) => {
       const x = 20 + ((i % cols) * (width - 28)) / cols,
         y = 61 + Math.floor(i / cols) * 22;
-      const colors = swatches(data, n.id);
-      const bars = colors
-        .map(
-          (col, j) =>
-            `<path d="M${(j * 25) / colors.length} 0H${((j + 1) * 25) / colors.length}" stroke="${col}" stroke-width="4"/>`
-        )
-        .join("");
-      return `<g transform="translate(${x} ${y})">${bars}<circle cx="12" r="4" fill="white" stroke="${colors[0]}" stroke-width="2"/><text x="33" y="4">${esc(n.name)}</text></g>`;
+      return `<g transform="translate(${x} ${y})">${mark}<text x="33" y="4">${esc(name)}</text></g>`;
     })
     .join("");
   return {

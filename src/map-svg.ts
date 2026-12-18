@@ -55,6 +55,7 @@ const attributes = [
   "font-weight",
   "letter-spacing",
   "data-caption",
+  "data-borders",
   "data-context",
   "data-corridor",
   "data-label",

@@ -7,6 +7,7 @@ import { rectangle as rect } from "./layout-grid";
 import { drawStations, railLayers } from "./stations";
 import { geographicCorridors } from "./rail-graph";
 import { drawCorridors } from "./corridors";
+import { stateBorders } from "./borders";
 import {
   bounds,
   esc,
@@ -72,7 +73,8 @@ export class Cartography {
   private readonly boundary;
   constructor(
     readonly data: ZoneData,
-    readonly measure: TextWidth
+    readonly measure: TextWidth,
+    private readonly borders: Path[] = []
   ) {
     this.boundary = data.zone.boundary.map(project);
     this.coast = data.coast.map((rings) => ({
@@ -120,7 +122,8 @@ export class Cartography {
       const [u, z] = maskArea[(i + 1) % maskArea.length];
       return Math.max(x, u) > -10 && Math.min(x, u) < w + 10 && Math.max(y, z) > -10 && Math.min(y, z) < h + 10;
     });
-    if (!outside) return geography;
+    const borders = stateBorders(c, this.borders);
+    if (!outside) return geography + borders;
     // A zoomed-out viewBox can extend well beyond the native sheet. Coast
     // polygons reach farther still. Bound the muted copy and its filter
     // output together so neither can paint outside the sheet.
@@ -152,7 +155,8 @@ export class Cartography {
       </mask>
     </defs>
     <g mask="url(#surround)">${backdrop}</g>
-    ${blur ? interior : ""}`;
+    ${blur ? interior : ""}
+    <g clip-path="url(#coverage)">${borders}</g>`;
   }
 
   /** Station lettering has first claim on the paper. Context is optional. */

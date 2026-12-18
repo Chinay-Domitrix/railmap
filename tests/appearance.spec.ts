@@ -14,10 +14,14 @@ test("system appearance follows the OS, while a saved preference paints before h
   await page.goto("/");
   const root = page.locator("html");
   const paper = page.locator('#map [fill="#fff"]').first();
+  const borders = page.locator('#map #paper[clip-path="url(#coverage)"] [data-borders]');
+  await expect(borders).toHaveCSS("stroke", "rgb(145, 167, 187)");
+  await expect(page.locator("#legend")).toContainText("State border");
   await expect(paper).toHaveCSS("fill", "rgb(27, 41, 56)");
   await expect(page.locator("#map[data-ready]")).toBeVisible();
   await page.emulateMedia({ colorScheme: "light" });
   await expect(paper).toHaveCSS("fill", "rgb(255, 255, 255)");
+  await expect(borders).toHaveCSS("stroke", "rgb(115, 135, 152)");
   const original = await page.locator("#map > svg").elementHandle();
   await choose(page, "Dark");
   expect(await original.evaluate((node) => node === document.querySelector("#map > svg"))).toBe(true);
@@ -47,12 +51,16 @@ test("dark geographic maps keep mask luminance, preview and exported colors in a
   expect((await preview).ok()).toBe(true);
   await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", /^dc-geographic-/);
   await expect(page.locator("#map mask path").first()).toHaveCSS("fill", "rgb(255, 255, 255)");
+  const border = page.locator('#map [clip-path="url(#coverage)"] [data-borders]');
+  await expect(border).toHaveCSS("stroke", "rgb(145, 167, 187)");
+  await expect(border).toHaveCSS("pointer-events", "none");
   await expect(page.locator("#map [fill-rule]").first()).toHaveCSS("fill", "rgb(27, 41, 56)");
   await page.locator("#export").click();
   await page.getByText("Current view", { exact: true }).click();
   const pending = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download SVG" }).click();
   const source = await readFile(await (await pending).path(), "utf8");
+  expect(source).toContain(await border.getAttribute("d"));
   expect(
     await page.evaluate(async (source) => {
       const image = new Image();

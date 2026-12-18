@@ -87,7 +87,8 @@ for (const zone of zones) {
           routes: new Map(colored.map((r) => [r.id, r]))
         }
       : data,
-    measure
+    measure,
+    zone.borders ? json<Path[]>(zone.borders).map((line) => line.map(project)) : []
   );
   const view = { visible: new Set(data.networks.keys()), showNames: true };
   const source = read(zone.sourceNotes);

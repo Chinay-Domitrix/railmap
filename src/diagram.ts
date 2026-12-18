@@ -6,6 +6,7 @@ import { esc, screen, type Camera, type ZoneData, type XY, type Path, type Box }
 import { corridors } from "./rail-graph";
 import { drawCorridors } from "./corridors";
 import { drawStations, railLayers } from "./stations";
+import { stateBorders } from "./borders";
 import type { TextWidth } from "./labels";
 
 type PaperLabel = [text: string, x: number, y: number, rotationDegrees: number];
@@ -23,6 +24,8 @@ export type Paper = {
   focus: XY;
   coast: string[];
   islands: string[];
+  /** Open traces in the same diagram units as the shoreline and station anchors. */
+  borders: Path[];
   names: PaperLabel[];
   waterNames: PaperLabel[];
   trunks?: Record<string, string>;
@@ -41,6 +44,7 @@ export class Diagram {
   readonly data: ZoneData;
   readonly limits: Box;
   readonly focus: XY;
+  private readonly borders: Path[];
   readonly edges: ReturnType<typeof corridors>;
   constructor(
     readonly source: ZoneData,
@@ -66,6 +70,7 @@ export class Diagram {
     };
     this.limits = paper.extent.map((x) => x / 1000) as Box;
     this.focus = scaleDown(paper.focus);
+    this.borders = paper.borders.map((line) => line.map(scaleDown));
   }
 
   /**
@@ -98,6 +103,7 @@ export class Diagram {
         <g transform="translate(${originX} ${originY}) scale(${scale / 1000})">
           ${paths(this.paper.coast, water)}${paths(this.paper.islands, land)}
         </g>
+        ${stateBorders(camera, this.borders)}
       </g>`;
   }
 

@@ -164,6 +164,21 @@ Leave space between station centers and the shoreline. The build checks station 
 The [layout tests](../tests/layout.spec.ts) use flood fills to check connectivity between waterways and separation
 between land masses. Update the sample points when moving a shoreline across one.
 
+## State borders
+
+Geographic zones can specify a `borders` file in the [zone index](../public/zones/index.json). Run
+`uv run --locked python scripts/borders.py` after changing a zone boundary or refreshing the national TIGER/Line county
+archive. The [compiler](../scripts/borders.py) dissolves counties by state or district, then intersects the outlines in
+pairs. It keeps shared lines through water, including the Hudson, the Potomac and Long Island Sound.
+
+Draw the schematic equivalent as open polylines in the paper's `borders` array. Use the same coordinates as the stations
+and shorelines. Meet at a common vertex where three jurisdictions touch. Extend lines that leave the map past the paper
+edge so the rounded clip trims them. A boundary that ends offshore can stop inside the map. The
+[jurisdiction test](../tests/test_borders.py) checks that each side contains the same stations in both views.
+
+Both renderers draw a single dash-dot path below the rails and labels. The [stroke and key](../src/borders.ts) use sheet
+pixels, so zooming to a new level preserves the dash spacing without recomputing borders in the browser.
+
 ## Inspecting a build
 
 For changes to the New York diagram generator or rail catalog, [set up uv](maintenance.md#python-setup) and run

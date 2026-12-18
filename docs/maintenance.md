@@ -17,7 +17,7 @@ complex can have multiple platform records.
 | [PATH](https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/14843/PATHGTFS.zip)                | PATH routes and stations                                                  |
 | [511NY archive](https://s3.amazonaws.com/datatools-511ny/public/Airtrain_JFK.zip)                           | JFK AirTrain                                                              |
 | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)                                     | Newark AirTrain stops                                                     |
-| [U.S. Census Bureau](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html) | County boundaries and water polygons for geographic shorelines            |
+| [U.S. Census Bureau](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html) | County boundaries and water polygons for shorelines and state borders     |
 
 The Meadowlands spur, Waterbury branch, and Newark AirTrain have approximate alignments. The JFK feed is archived.
 Verify airport stops against current operator information when refreshing the data.
@@ -62,6 +62,7 @@ geometry only.
 ```sh
 uv run --locked python scripts/fetch.py --dc --refresh
 uv run --locked python scripts/coast.py --dc
+uv run --locked python scripts/borders.py
 uv run --locked python scripts/washington.py
 pnpm build
 pnpm test
@@ -107,6 +108,7 @@ shoreline, rail catalog, and schematic in `public/zones/`.
 ```sh
 uv run --locked python scripts/fetch.py --refresh
 uv run --locked python scripts/coast.py
+uv run --locked python scripts/borders.py
 uv run --locked python scripts/rail.py
 uv run --locked python scripts/diagram.py
 ```

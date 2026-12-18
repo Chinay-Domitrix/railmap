@@ -8,6 +8,7 @@
     "paper": "ny-paper.json",
     "rail": "ny-rail.json",
     "coast": "ny-coast.json",
+    "borders": "ny-borders.json",
     "annotations": "ny-labels.json",
     "center": [-74.045, 40.77],
     "detail": {
@@ -54,6 +55,7 @@
     "paper": "dc-paper.json",
     "rail": "dc-rail.json",
     "coast": "dc-coast.json",
+    "borders": "dc-borders.json",
     "annotations": "dc-labels.json",
     "center": [-77.08, 38.914],
     "posterScale": 3850,

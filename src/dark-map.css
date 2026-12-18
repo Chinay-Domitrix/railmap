@@ -35,6 +35,9 @@
 :root[data-theme="dark"] [stroke="#627283"] {
   stroke: #9eb1c6;
 }
+:root[data-theme="dark"] [data-borders] {
+  stroke: #91a7bb;
+}
 :root[data-theme="dark"] [stroke="#2268d8"] {
   stroke: #79bcff;
 }

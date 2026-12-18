@@ -35,6 +35,8 @@ export type Zone = {
   boundary: Path;
   rail: string;
   coast: string;
+  /** Shared geographic jurisdiction lines, compiled into the sheets alongside the coast. */
+  borders?: string;
   annotations: string;
   sourceNotes: string;
   /** Optional local-hour timetable and its coverage notes. */

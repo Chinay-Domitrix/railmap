@@ -10,6 +10,7 @@
 import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, hydrateRoot } from "react-dom/client";
+import { borderDashes, borderInk } from "./borders";
 
 import { Checkbox } from "@base-ui/react/checkbox";
 import { Combobox } from "@base-ui/react/combobox";
@@ -903,6 +904,21 @@ export function App({ ctrl }: Props) {
           <i className="stopSymbol transfer" />
           Interchange
         </span>
+        {ctrl.state.data.zone.borders && (
+          <span>
+            <svg width="26" height="10" aria-hidden="true">
+              <path
+                data-borders=""
+                d="M1 5H25"
+                stroke={borderInk}
+                strokeDasharray={borderDashes}
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+            State border
+          </span>
+        )}
       </div>
     </>
   );

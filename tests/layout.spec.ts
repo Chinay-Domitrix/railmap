@@ -124,6 +124,9 @@ for (const zone of ["ny", "dc"]) {
             : geographicCorridors(source);
         const svg = read("dist/downloads/railmap-" + zone + "-" + mode + ".svg");
         expect(svg).not.toMatch(/<use\b|\bhref=/i);
+        expect(svg).toContain(">State border</text>");
+        // Each panel has one map stroke and one small sample in its own key.
+        expect(svg.match(/<path data-borders=/g)).toHaveLength(mode === "geographic" ? 4 : 2);
         await page.setContent("<style>body{margin:0}svg{display:block}</style><main>" + svg + "</main>");
         await page.evaluate(async () => {
           await document.fonts.ready;
@@ -225,6 +228,9 @@ for (const zone of ["ny", "dc"]) {
         const file = zone + "-" + mode + "-" + level;
         const markup = read("dist/zones/" + file + ".svg");
         expect(markup, file).not.toMatch(/<use\b|\bhref=/i);
+        expect(markup.match(/<path data-borders=/g), file).toHaveLength(1);
+        expect(markup.indexOf("data-borders"), file).toBeLessThan(markup.indexOf("data-route"));
+        expect(markup, file).toMatch(/<path data-borders="" d="M[^Z"]+"[^>]+stroke-dasharray=/);
         const audit = await page.evaluate(inspectSheet, markup);
         expect(audit.railCount, file).toBe(audit.targets);
         expect(audit.services, file).toEqual(projection.rail.routes.map((route) => route.id).sort());
