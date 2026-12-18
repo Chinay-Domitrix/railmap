@@ -38,6 +38,37 @@ The Lorton Auto Train terminal and Lorton VRE station are separate.
 | [Metropolitan Washington Airports Authority](https://www.flydulles.com/travel-information/services-amenities/aerotrain-washington-dulles-international-airport) | Approximate AeroTrain alignment and airside stops                                                                                                       |
 | [U.S. Census Bureau](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html)                                                     | County and water polygons                                                                                                                               |
 
+## Regional snapshots
+
+The December 18, 2026 snapshots cover scheduled passenger rail in the regions below. The source notes for each map link
+to the operator feeds and identify approximate alignments. The map ends at a regional boundary even when a train runs
+farther. Intercity services can therefore appear in more than one zone.
+
+| Map and sources                                           | Coverage                                                                                                           |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [Atlanta](../public/zones/atl-sources.html)               | MARTA rail, Atlanta Streetcar, Crescent to Gainesville, ATL SkyTrain and Plane Train                               |
+| [Boston](../public/zones/bos-sources.html)                | MBTA subway, Green Line, Mattapan Line, Commuter Rail, CapeFLYER and Amtrak                                        |
+| [Chicago](../public/zones/chi-sources.html)               | CTA, Metra, both South Shore corridors, Amtrak and O’Hare airport trains                                           |
+| [Cleveland](../public/zones/cle-sources.html)             | RTA Red, Blue, Green and Waterfront lines, Lake Shore Limited and Floridian                                        |
+| [Honolulu](../public/zones/hon-sources.html)              | Skyline from East Kapolei to Kalihi Transit Center                                                                 |
+| [Los Angeles](../public/zones/la-sources.html)            | Metro Rail, Metrolink, Arrow, Amtrak and Angels Flight                                                             |
+| [Miami](../public/zones/mia-sources.html)                 | Metrorail, Metromover, Tri-Rail, Brightline, Amtrak, MIA Mover and Skytrain                                        |
+| [Philadelphia](../public/zones/phl-sources.html)          | SEPTA Metro and Regional Rail, PATCO, NJ Transit Atlantic City Rail Line and River LINE, Amtrak                    |
+| [San Francisco Bay Area](../public/zones/sf-sources.html) | BART, Muni Metro, streetcars and cable cars, VTA, Caltrain, SMART, ACE, Amtrak including Gold Runner, SFO AirTrain |
+| [San Juan](../public/zones/sju-sources.html)              | Tren Urbano between Bayamón and Sagrado Corazón                                                                    |
+
+These maps are maintained as snapshots in `public/zones`. The New York and Washington import commands below only rebuild
+those two regions. For a regional update, match the station’s `codes` to the operator's GTFS parent station or platform.
+Keep existing array indices when changing a stop. Check each direction for one-way platforms and branches before editing
+the ordered sections. Preserve a loop's return to the first station. A route ID can represent multiple services in a
+feed. Miami's Orange Line trips serve the airport, while Green Line trips serve Palmetto. Metrolink lists Arrow trips
+under the San Bernardino Line. Separate those trips before assigning calls to the map's route IDs.
+
+Update the geographic endpoints, diagram segments and timetable together. Check station placement on both sides of state
+lines with `uv run --locked python -m unittest tests.test_borders tests.test_metros`. The build also checks the
+schematic shoreline and fits labels on the full-network posters. See [Editing the rail map](cartography.md) for
+coordinate systems and drawing conventions.
+
 ## Python setup
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run these commands from the repository root.
@@ -81,7 +112,12 @@ covers December 16–22, 2026. PATH uses November 2–8 because its feed ends be
 for the whole system. Individual stations can open later or close earlier. Airport shuttles without a usable timetable
 appear only in **All hours**.
 
-After refreshing either rail catalog, cache the rail archives for both regions and run the following command.
+Use the time zone of the map, indicated by `localTime` in the registry. Convert GTFS times from the agency's time zone
+before deciding which local day and hour gets each call. The Amtrak feed uses Eastern time even on its California
+routes. The Chicago map uses Central time throughout, including stops across the Eastern time boundary. Seasonal and
+event services without trips in the sample week appear only in **All hours**.
+
+For New York and Washington, cache the rail archives for both regions and run the following command.
 
 ```sh
 uv run --locked python scripts/timetable.py

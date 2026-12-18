@@ -68,7 +68,7 @@ class BorderTests(unittest.TestCase):
                 rail = json.loads((zones / zone["rail"]).read_text())
                 diagram = json.loads((zones / zone["diagram"]).read_text())
                 paper = json.loads((zones / zone["paper"]).read_text())
-                traces = json.loads((zones / zone["borders"]).read_text())
+                traces = json.loads((zones / zone["borders"]).read_text()) if "borders" in zone else []
                 boundary = g.Polygon(zone["boundary"])
                 frame = g.box(*paper["extent"])
                 if zone["id"] == "ny":
@@ -83,6 +83,7 @@ class BorderTests(unittest.TestCase):
                 geographic = [station["xy"] for station in rail["stations"]]
                 schematic = [diagram["stations"][str(i)]["xy"] for i in range(len(geographic))]
                 expected = station_groups(boundary, traces, geographic)
-                self.assertEqual(len(expected), {"ny": 3, "dc": 4}[zone["id"]])
+                occupied_states = {"ny": 3, "dc": 4, "bos": 2, "chi": 4, "phl": 3}
+                self.assertEqual(len(expected), occupied_states.get(zone["id"], 1))
                 self.assertEqual(set().union(*expected), set(range(len(geographic))))
                 self.assertEqual(station_groups(frame, paper["borders"], schematic), expected)

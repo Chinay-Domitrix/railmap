@@ -590,8 +590,8 @@ function ServiceHours({ ctrl }: Props) {
           }}
         >
           <p>
-            Choose an hour in Eastern time. Stops show scheduled arrivals or departures during that hour. Select a line
-            to see its route.
+            Choose a local hour in {data.zone.name} ({data.zone.localTime}). Stops show scheduled arrivals or departures
+            during that hour. Select a line to see its route.
           </p>
           <div className="timeFields">
             <label>

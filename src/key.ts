@@ -34,7 +34,7 @@ export function footer({ cam, data, view, heading }: Pick<Snapshot, "cam" | "dat
     : data.schematic
       ? "Passenger rail schematic"
       : "Passenger rail";
-  const stamp = view.hour === undefined ? "" : periodLabel(view.hour) + " ET · ";
+  const stamp = view.hour === undefined ? "" : periodLabel(view.hour) + " " + esc(data.zone.localTime) + " · ";
   const title = heading ?? data.zone.name + (width > 560 ? " · " + name : "");
   const sx = width - scale.length - 24;
   const caption = data.schematic

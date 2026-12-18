@@ -1334,6 +1334,9 @@ form .primary {
 .zoneMenu {
   padding: 7px;
   min-width: 218px;
+  max-height: min(var(--available-height), calc(100dvh - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .zoneMenu :is([role="menuitem"], [role="menuitemradio"]) {
   outline: none;

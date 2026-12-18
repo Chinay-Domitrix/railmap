@@ -1,12 +1,21 @@
 # Railmap
 
-Railmap shows where subway, light rail, commuter rail, intercity trains, and airport services connect in
-[New York](https://railmap.chinay.dev/#z=ny) and [Washington, DC](https://railmap.chinay.dev/#z=dc).
+Railmap shows how subway, streetcar, light rail, commuter, intercity and airport trains connect across twelve U.S. metro
+areas.
 
 **[Open Railmap](https://railmap.chinay.dev/)** ·
 [Report an issue](https://github.com/Chinay-Domitrix/railmap/issues/new) · [Contribute](CONTRIBUTING.md)
 
 [![Schematic map of passenger rail across New York, New Jersey, and Connecticut with the network filters open](docs/railmap.png)](https://railmap.chinay.dev/)
+
+## Metro areas
+
+[Atlanta](https://railmap.chinay.dev/#z=atl) · [Boston](https://railmap.chinay.dev/#z=bos) ·
+[Chicago](https://railmap.chinay.dev/#z=chi) · [Cleveland](https://railmap.chinay.dev/#z=cle) ·
+[Honolulu](https://railmap.chinay.dev/#z=hon) · [Los Angeles](https://railmap.chinay.dev/#z=la) ·
+[Miami](https://railmap.chinay.dev/#z=mia) · [New York](https://railmap.chinay.dev/#z=ny) ·
+[Philadelphia](https://railmap.chinay.dev/#z=phl) · [San Francisco Bay Area](https://railmap.chinay.dev/#z=sf) ·
+[San Juan](https://railmap.chinay.dev/#z=sju) · [Washington, DC and Baltimore](https://railmap.chinay.dev/#z=dc)
 
 ## Explore the map
 
@@ -14,13 +23,13 @@ Railmap shows where subway, light rail, commuter rail, intercity trains, and air
   run.
 - Open **Appearance** to choose light or dark mode. By default, the map follows your device settings.
 - Search for a station to find connections or select a line to see its stops and branches.
-- Under **Rail networks**, open **All hours** to choose a day and hour in Eastern time. The map shows stops with a
-  scheduled arrival or departure in that hour. Select a line to see where those trains run. The time picker lists
+- Under **Rail networks**, open **All hours** to choose a day and hour in the region’s local time. The map shows stops
+  with a scheduled arrival or departure in that hour. Select a line to see where those trains run. The time picker lists
   [coverage limits](docs/maintenance.md#service-hours) for each region.
 - Select a shared stretch of track to see which services use it.
 - Filter by network and copy the URL to share your view, including the selected station or line.
-- Download an SVG, PNG, lossless JPEG XL, or lossy JPEG. **Full network** includes every service and station label. The
-  geographic map pairs a regional overview with an enlarged city map. **Current view** keeps the zoom, visible networks,
+- Download an SVG, PNG, lossless JPEG XL, or lossy JPEG. **Full network** includes every service and station label.
+  Geographic posters for dense networks include an enlarged city map. **Current view** keeps the zoom, visible networks,
   selection, service hours, and color scheme on screen. Full-network posters use a light background.
 
 Railmap shows scheduled service as of each [region's data snapshot](docs/maintenance.md). Check with the operator for
@@ -56,11 +65,10 @@ add a region.
 
 ## Data and credits
 
-Railmap uses operator maps and transit feeds from Amtrak, WMATA, Maryland Transit Administration, VRE, MTA, NJ Transit,
-PATH, and 511NY. Shorelines come from the U.S. Census Bureau. Newark AirTrain stops ©
-[OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See the sources and coverage for
-[New York](docs/maintenance.md#new-york-data-sources-and-coverage) and
-[Washington](docs/maintenance.md#washington-data-sources-and-coverage).
+Each map's **About Railmap** panel links to its operator feeds and describes the area covered. The
+[maintenance guide](docs/maintenance.md) lists regional sources, coverage limits and schedule dates. Shorelines and
+state borders come from the U.S. Census Bureau. Newark AirTrain stops ©
+[OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 ## License
 

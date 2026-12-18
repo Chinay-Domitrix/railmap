@@ -320,9 +320,9 @@ are encoded on demand. Only a current-view JPEG XL export loads the [Web Worker]
 Use an existing entry in [the zone index](../public/zones/index.json) as a template. The [zone types](../src/geo.ts)
 define the required fields and coordinate formats.
 
-1. Append an entry with a unique URL-safe `id`, display `name`, `center`, `width` in degrees of longitude, and
-   `boundary` polygon. Use `mobileCenter` for an optional starting point on small screens. The first zone in the index
-   opens by default.
+1. Append an entry with a unique URL-safe `id`, display `name`, local time abbreviation `localTime`, `center`, `width`
+   in degrees of longitude, and `boundary` polygon. Use `mobileCenter` for an optional starting point on small screens.
+   The first zone in the index opens by default.
 2. Provide `rail`, `coast`, `annotations`, and `sourceNotes` files relative to the index. The viewer embeds the source
    notes as HTML. Use trusted markup and include attribution and coverage limits.
 3. Give each route one or more polylines and ordered `stopSequences`. Verify that all station route IDs resolve and the
