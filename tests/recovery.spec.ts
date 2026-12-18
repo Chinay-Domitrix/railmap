@@ -112,7 +112,9 @@ for (const parser of ["native", "fallback"] as const) {
     expect(compatibilityScripts).toHaveLength(parser === "native" ? 0 : 1);
     await expect(map.locator("use, [href], [data-unknown], #unexpected-id")).toHaveCount(0);
     await expect(map.locator('g[mask="url(#surround)"] path')).toBeAttached();
-    await expect(map.locator('g[clip-path="url(#coverage)"] path')).toBeAttached();
+    const interior = map.locator('g[clip-path="url(#coverage)"]');
+    await expect(interior.locator("path[fill-rule]")).toBeAttached();
+    await expect(interior.locator("path[data-borders]")).toHaveAttribute("pointer-events", "none");
     await expect(map.locator("#zoneBoundary")).toBeAttached();
     await expect(map.locator("filter feGaussianBlur").first()).toBeAttached();
     for (const marker of ["sheet-probe", "overlay-probe"]) {

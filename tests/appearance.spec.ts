@@ -51,7 +51,8 @@ test("dark geographic maps keep mask luminance, preview and exported colors in a
   expect((await preview).ok()).toBe(true);
   await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", /^dc-geographic-/);
   await expect(page.locator("#map mask path").first()).toHaveCSS("fill", "rgb(255, 255, 255)");
-  const border = page.locator('#map [clip-path="url(#coverage)"] [data-borders]');
+  // A prepared sheet prefixes its coverage clip with the zone, projection and scale.
+  const border = page.locator('#map [clip-path$="coverage)"] [data-borders]');
   await expect(border).toHaveCSS("stroke", "rgb(145, 167, 187)");
   await expect(border).toHaveCSS("pointer-events", "none");
   await expect(page.locator("#map [fill-rule]").first()).toHaveCSS("fill", "rgb(27, 41, 56)");
