@@ -18,8 +18,8 @@ test("the home page lists every region without loading the viewer or a station c
   await expect(github.locator("svg")).toBeVisible();
   await expect(github).toHaveText("");
   await expect(page.locator("li h3")).toHaveText(regions.map((region) => region.name));
-  await expect(page.getByRole("link", { name: /New York Metro/ })).toContainText("9 networks · 943 stations");
-  await expect(page.getByRole("link", { name: /Honolulu/ })).toContainText("1 network · 13 stations");
+  await expect(page.getByRole("link", { name: /Tri-State Area New York/ })).toContainText("9 networks · 943 stations");
+  await expect(page.getByRole("link", { name: /Oʻahu Honolulu/ })).toContainText("1 network · 13 stations");
   const footer = page.getByRole("contentinfo");
   await expect(footer.getByRole("link", { name: "Railmap source code (AGPLv3)" })).toHaveAttribute(
     "href",
@@ -48,11 +48,11 @@ test("search matches regions, alternative names and network names without changi
   await page.keyboard.press("/");
   await expect(input).toHaveValue("/");
   await input.fill("  SAN FRANCISCO ");
-  await expect(found).toHaveText(["SF Bay Area"]);
+  await expect(found).toHaveText(["Bay Area"]);
   await input.fill("baltimore");
-  await expect(found).toHaveText(["Washington, DC"]);
+  await expect(found).toHaveText(["DMV & Baltimore"]);
   await input.fill("metrorail");
-  await expect(found).toHaveText(["Washington, DC", "Miami"]);
+  await expect(found).toHaveText(["DMV & Baltimore", "South Florida"]);
   await expect(page.locator("#count")).toHaveText("2");
   await input.fill("No such network");
   await expect(page.getByText("No matching regions")).toBeVisible();
@@ -61,12 +61,37 @@ test("search matches regions, alternative names and network names without changi
   await expect(found).toHaveCount(regions.length);
 });
 
+test("former region names and unaccented spellings still find the same map", async ({ page }) => {
+  await page.goto("/");
+  const search = page.getByRole("searchbox");
+  for (const [query, id] of [
+    ["New York Metro", "ny"],
+    ["Washington, DC", "dc"],
+    ["Boston", "bos"],
+    ["Chicago", "chi"],
+    ["SF Bay Area", "sf"],
+    ["Philadelphia", "phl"],
+    ["Santo Domingo", "do"],
+    ["Los Angeles", "la"],
+    ["Atlanta", "atl"],
+    ["Miami", "mia"],
+    ["San Juan", "sju"],
+    ["Cleveland", "cle"],
+    ["Honolulu", "hon"],
+    ["Area Metro", "sju"],
+    ["Oahu", "hon"]
+  ]) {
+    await search.fill(query);
+    await expect(page.locator("li:visible a"), query).toHaveAttribute("href", `/map/${id}/`);
+  }
+});
+
 test("changing projection updates filtered links in place without adding browser history", async ({ page }) => {
   await page.goto("/?source=atlas");
   const history = await page.evaluate(() => window.history.length);
   await page.getByRole("searchbox").fill("BART");
   const result = page.locator("li:visible a");
-  await expect(result).toContainText("SF Bay Area");
+  await expect(result).toContainText("Bay Area");
   await page.getByRole("radio", { name: "Geographic" }).check();
   await expect(page).toHaveURL("/?source=atlas&view=geographic");
   await expect(result).toHaveAttribute("href", "/map/sf/#view=geographic");
@@ -116,7 +141,7 @@ test("mobile cards follow the system palette and a saved override, even after re
   const appearance = page.getByLabel("Appearance");
   await appearance.selectOption("light");
   await expect.poll(current).toContain("ny-schematic-card.webp");
-  await page.getByRole("link", { name: /Washington, DC/ }).click();
+  await page.getByRole("link", { name: /DMV & Baltimore/ }).click();
   await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", /^dc-schematic/);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.goBack();
@@ -156,10 +181,10 @@ test("region links and the matching static sheet work with JavaScript disabled",
   try {
     await page.goto("/");
     await expect(page.locator("li a")).toHaveCount(regions.length);
-    await page.getByRole("link", { name: /Philadelphia/ }).click();
+    await page.getByRole("link", { name: /Delaware Valley/ }).click();
     await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", "phl-schematic-555");
-    await expect(page.locator("#zone")).toHaveText("Philadelphia");
-    await expect(page).toHaveTitle("Railmap — Philadelphia");
+    await expect(page.locator("#zone")).toHaveText("Delaware Valley");
+    await expect(page).toHaveTitle("Railmap — Delaware Valley");
   } finally {
     await page.close();
   }

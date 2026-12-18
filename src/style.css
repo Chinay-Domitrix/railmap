@@ -183,12 +183,11 @@ header {
   font-size: 14px;
   padding: 0 9px;
   gap: 8px;
-  white-space: nowrap;
   letter-spacing: -0.25px;
 }
 #zone span {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.2;
+  text-wrap: balance;
 }
 #zone svg {
   width: 16px;
@@ -1410,7 +1409,7 @@ form .primary {
 }
 .zoneMenu {
   padding: 7px;
-  min-width: 218px;
+  min-width: min(292px, calc(100vw - 24px));
   max-height: min(var(--available-height), calc(100dvh - 24px));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1431,6 +1430,14 @@ form .primary {
 }
 .zoneMenu svg {
   width: 16px;
+}
+.zoneMenu small {
+  color: var(--grey);
+  font-size: 12px;
+  font-weight: 450;
+}
+.zoneMenu .lucide-check {
+  margin-left: auto;
 }
 .check button {
   width: 17px;

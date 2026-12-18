@@ -128,7 +128,7 @@ test("pan, drag, and double-click update the camera without selecting a station"
   await expect.poll(() => scale(page)).toBeGreaterThan(before);
   await expect(page.locator("#detail")).toBeHidden();
   await page.locator("#zone").click();
-  await page.getByRole("menuitem", { name: "New York Metro" }).click();
+  await page.getByRole("menuitem", { name: "Tri-State Area" }).click();
   await expect.poll(() => scale(page)).toBe(initial);
 });
 

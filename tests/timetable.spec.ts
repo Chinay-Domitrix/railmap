@@ -41,7 +41,7 @@ test("overnight short turns meet their terminal markers in both projections", as
   await expect(stops).toHaveCount(36);
   await expect(page.locator("#map #selection g[data-st]")).toHaveCount(36);
   await page.locator("#zone").click();
-  await page.getByRole("menuitem", { name: "Washington, DC" }).click();
+  await page.getByRole("menuitem", { name: "DMV & Baltimore" }).click();
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-geographic-/);
   await expect(page.locator(".serviceTime")).toContainText("Mon · 8 AM");
   await selectHour(page, 146);

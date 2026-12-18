@@ -56,7 +56,7 @@ for (const [zone, view] of [
       // Each region now has a matching server-rendered schematic, including
       // when a visitor reloads after switching away from the original city.
       await expect(preview).toBeVisible();
-      await expect(page.locator("#zone")).toHaveText("Washington, DC");
+      await expect(page.locator("#zone")).toHaveText("DMV & Baltimore");
       startApp();
       showDrawing();
       await expect(page.locator("#map[data-ready]")).toBeVisible();

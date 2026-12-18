@@ -7,23 +7,23 @@ import { test, expect } from "./fixtures";
 
 test("the zone picker lists the busiest rail networks first and keeps the active zone in place", async ({ page }) => {
   await page.goto("/map/cle/#z=cle");
-  await expect(page.locator("#zone")).toContainText("Cleveland");
+  await expect(page.locator("#zone")).toContainText("Greater Cleveland");
   await page.locator("#zone").click();
   await expect(page.getByRole("menuitem")).toHaveText([
-    "New York Metro",
-    "Washington, DC",
-    "Boston",
-    "Chicago",
-    "SF Bay Area",
-    "Philadelphia",
-    "Santo Domingo",
-    "Los Angeles",
-    "Atlanta",
-    "Miami",
-    "San Juan",
-    "Cleveland",
+    "Tri-State Area New York",
+    "DMV & Baltimore Washington, DC",
+    "Greater Boston",
+    "Chicagoland",
+    "Bay Area San Francisco",
+    "Delaware Valley Philadelphia",
+    "Gran Santo Domingo",
+    "SoCal Los Angeles",
+    "Metro Atlanta",
+    "South Florida Miami",
+    "Área Metro San Juan",
+    "Greater Cleveland",
     "Cuba",
-    "Honolulu",
+    "Oʻahu Honolulu",
     "Reset map and filters",
     "About this map"
   ]);
@@ -37,10 +37,10 @@ test("a short viewport can reach the last metro and carry the local hour between
   await page.locator("#zone").click();
   const menu = page.getByRole("menu");
   expect(await menu.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-  const last = page.getByRole("menuitem", { name: "Honolulu" });
+  const last = page.getByRole("menuitem", { name: "Oʻahu" });
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
-  const destination = page.getByRole("menuitem", { name: "Santo Domingo" });
+  const destination = page.getByRole("menuitem", { name: "Gran Santo Domingo" });
   await destination.scrollIntoViewIfNeeded();
   await expect(destination).toBeInViewport();
   await destination.click();
@@ -48,7 +48,7 @@ test("a short viewport can reach the last metro and carry the local hour between
   await expect(page).toHaveURL(/hour=8/);
   await page.locator("#layers").click();
   await page.locator(".serviceTime").click();
-  await expect(page.locator("#hours")).toContainText("Santo Domingo (AST)");
+  await expect(page.locator("#hours")).toContainText("Gran Santo Domingo (AST)");
   await page.keyboard.press("Escape");
   await page.locator("#export").click();
   await page.getByText("Current view", { exact: true }).click();

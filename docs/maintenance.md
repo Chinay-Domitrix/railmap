@@ -44,20 +44,20 @@ The December 18, 2026 snapshots cover passenger rail in the regions below. The s
 available sources and identify approximate alignments. The map ends at a regional boundary even when a train runs
 farther. Intercity services can therefore appear in more than one zone.
 
-| Map and sources                                           | Coverage                                                                                                           |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| [Atlanta](../public/zones/atl-sources.html)               | MARTA rail, Atlanta Streetcar, Crescent to Gainesville, ATL SkyTrain and Plane Train                               |
-| [Boston](../public/zones/bos-sources.html)                | MBTA subway, Green Line, Mattapan Line, Commuter Rail, CapeFLYER and Amtrak                                        |
-| [Chicago](../public/zones/chi-sources.html)               | CTA, Metra, both South Shore corridors, Amtrak and O’Hare airport trains                                           |
-| [Cleveland](../public/zones/cle-sources.html)             | RTA Red, Blue, Green and Waterfront lines, Lake Shore Limited and Floridian                                        |
-| [Cuba](../public/zones/cu-sources.html)                   | Ferrocarriles de Cuba, regional routes, Havana suburban trains and the Hershey–Jaruco electric branch              |
-| [Honolulu](../public/zones/hon-sources.html)              | Skyline from East Kapolei to Kalihi Transit Center                                                                 |
-| [Los Angeles](../public/zones/la-sources.html)            | Metro Rail, Metrolink, Arrow, Amtrak and Angels Flight                                                             |
-| [Miami](../public/zones/mia-sources.html)                 | Metrorail, Metromover, Tri-Rail, Brightline, Amtrak, MIA Mover and Skytrain                                        |
-| [Philadelphia](../public/zones/phl-sources.html)          | SEPTA Metro and Regional Rail, PATCO, NJ Transit Atlantic City Rail Line and River LINE, Amtrak                    |
-| [San Francisco Bay Area](../public/zones/sf-sources.html) | BART, Muni Metro, streetcars and cable cars, VTA, Caltrain, SMART, ACE, Amtrak including Gold Runner, SFO AirTrain |
-| [San Juan](../public/zones/sju-sources.html)              | Tren Urbano between Bayamón and Sagrado Corazón                                                                    |
-| [Santo Domingo](../public/zones/do-sources.html)          | Metro lines 1 and 2, including the extension to Los Alcarrizos                                                     |
+| Map and sources                                       | Coverage                                                                                                           |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [Metro Atlanta](../public/zones/atl-sources.html)     | MARTA rail, Atlanta Streetcar, Crescent to Gainesville, ATL SkyTrain and Plane Train                               |
+| [Greater Boston](../public/zones/bos-sources.html)    | MBTA subway, Green Line, Mattapan Line, Commuter Rail, CapeFLYER and Amtrak                                        |
+| [Chicagoland](../public/zones/chi-sources.html)       | CTA, Metra, both South Shore corridors, Amtrak and O’Hare airport trains                                           |
+| [Greater Cleveland](../public/zones/cle-sources.html) | RTA Red, Blue, Green and Waterfront lines, Lake Shore Limited and Floridian                                        |
+| [Cuba](../public/zones/cu-sources.html)               | Ferrocarriles de Cuba, regional routes, Havana suburban trains and the Hershey–Jaruco electric branch              |
+| [Oʻahu](../public/zones/hon-sources.html)             | Skyline from East Kapolei to Kalihi Transit Center                                                                 |
+| [SoCal](../public/zones/la-sources.html)              | Metro Rail, Metrolink, Arrow, Amtrak and Angels Flight                                                             |
+| [South Florida](../public/zones/mia-sources.html)     | Metrorail, Metromover, Tri-Rail, Brightline, Amtrak, MIA Mover and Skytrain                                        |
+| [Delaware Valley](../public/zones/phl-sources.html)   | SEPTA Metro and Regional Rail, PATCO, NJ Transit Atlantic City Rail Line and River LINE, Amtrak                    |
+| [Bay Area](../public/zones/sf-sources.html)           | BART, Muni Metro, streetcars and cable cars, VTA, Caltrain, SMART, ACE, Amtrak including Gold Runner, SFO AirTrain |
+| [Área Metro](../public/zones/sju-sources.html)        | Tren Urbano between Bayamón and Sagrado Corazón                                                                    |
+| [Gran Santo Domingo](../public/zones/do-sources.html) | Metro lines 1 and 2, including the extension to Los Alcarrizos                                                     |
 
 These maps are maintained as snapshots in `public/zones`. The New York and Washington import commands below only rebuild
 those two regions. For a GTFS update, match the station’s `codes` to the operator's GTFS parent station or platform.
@@ -78,22 +78,22 @@ The zone switcher lists the busiest regions first. To update `averageDailyRiders
 the same year and round to the nearest whole trip. The figures below use 2025, so the divisor is 365. A rider who
 transfers can count more than once. Weekends and holidays count toward the average.
 
-| Zone           |    2025 trips | Trips per day | NTD agency IDs or source                           |
-| -------------- | ------------: | ------------: | -------------------------------------------------- |
-| New York Metro | 2,649,611,212 |     7,259,209 | 20008, 20078, 20080 except YR, 20098, 20099, 20100 |
-| Washington, DC |   206,327,811 |       565,282 | 30030, 30034, 30073                                |
-| Boston         |   181,193,301 |       496,420 | 10003                                              |
-| Chicago        |   178,471,554 |       488,963 | 50066, 50104, 50118                                |
-| SF Bay Area    |   122,809,226 |       336,464 | 90003, 90013, 90015, 90134, 90182, 90299           |
-| Philadelphia   |   109,605,082 |       300,288 | 20075, 20080 YR only, 30019                        |
-| Santo Domingo  |   103,427,491 |       283,363 | [Metro lines 1 and 2][metro-do]                    |
-| Los Angeles    |    74,552,252 |       204,253 | 90151, 90154                                       |
-| Atlanta        |    31,008,675 |        84,955 | 40022                                              |
-| Miami          |    27,326,286 |        74,867 | 40034, 40077                                       |
-| San Juan       |     5,156,088 |        14,126 | 40094                                              |
-| Cleveland      |     3,618,173 |         9,913 | 50015                                              |
-| Cuba           |    ≈2,900,000 |        ≈7,945 | [ONEI, table 13.1][rail-cu]                        |
-| Honolulu       |     1,695,875 |         4,646 | 90002                                              |
+| Zone               |    2025 trips | Trips per day | NTD agency IDs or source                           |
+| ------------------ | ------------: | ------------: | -------------------------------------------------- |
+| Tri-State Area     | 2,649,611,212 |     7,259,209 | 20008, 20078, 20080 except YR, 20098, 20099, 20100 |
+| DMV & Baltimore    |   206,327,811 |       565,282 | 30030, 30034, 30073                                |
+| Greater Boston     |   181,193,301 |       496,420 | 10003                                              |
+| Chicagoland        |   178,471,554 |       488,963 | 50066, 50104, 50118                                |
+| Bay Area           |   122,809,226 |       336,464 | 90003, 90013, 90015, 90134, 90182, 90299           |
+| Delaware Valley    |   109,605,082 |       300,288 | 20075, 20080 YR only, 30019                        |
+| Gran Santo Domingo |   103,427,491 |       283,363 | [Metro lines 1 and 2][metro-do]                    |
+| SoCal              |    74,552,252 |       204,253 | 90151, 90154                                       |
+| Metro Atlanta      |    31,008,675 |        84,955 | 40022                                              |
+| South Florida      |    27,326,286 |        74,867 | 40034, 40077                                       |
+| Área Metro         |     5,156,088 |        14,126 | 40094                                              |
+| Greater Cleveland  |     3,618,173 |         9,913 | 50015                                              |
+| Cuba               |    ≈2,900,000 |        ≈7,945 | [ONEI, table 13.1][rail-cu]                        |
+| Oʻahu              |     1,695,875 |         4,646 | 90002                                              |
 
 For US zones, sum monthly unlinked passenger trips (`upt`) in the [Federal Transit Administration’s adjusted ridership
 data][ntd-monthly] for the listed agencies. Include all types of service for rail modes `CC`, `CR`, `HR`, `LR`, `MG`,

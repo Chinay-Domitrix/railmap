@@ -47,7 +47,7 @@ test("dark geographic maps keep mask luminance, preview and exported colors in a
   await choose(page, "Dark");
   await page.locator("#zone").click();
   const preview = page.waitForResponse(/dc-geographic-\d+-dark\.webp$/);
-  await page.getByRole("menuitem", { name: "Washington, DC" }).click();
+  await page.getByRole("menuitem", { name: "DMV & Baltimore" }).click();
   expect((await preview).ok()).toBe(true);
   await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", /^dc-geographic-/);
   await expect(page.locator("#map mask path").first()).toHaveCSS("fill", "rgb(255, 255, 255)");

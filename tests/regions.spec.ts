@@ -59,7 +59,7 @@ test("a geographic-only zone supports mobile export and keeps its mode on exit",
     await page.locator("#zone").click();
     await page.getByRole("menuitem", { name }).click();
   };
-  await choose("New York Metro");
+  await choose("Tri-State Area");
   await pending;
   await choose("Sample Coast");
   const complete = page.waitForEvent("requestfinished", (req) => req.url().endsWith("/ny-index.json"));
@@ -70,15 +70,15 @@ test("a geographic-only zone supports mobile export and keeps its mode on exit",
   await expect(page.locator("#zone")).toContainText("Sample Coast");
 
   // The picker must now search the selected zone.
-  await choose("New York Metro");
-  await expect(page.locator("#zone")).toContainText("New York Metro");
+  await choose("Tri-State Area");
+  await expect(page.locator("#zone")).toContainText("Tri-State Area");
   await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
   await page.keyboard.press("/");
   await page.getByRole("combobox").fill("Grand Central");
   await expect(page.getByRole("option").first()).toContainText("Grand Central");
   await page.keyboard.press("Escape");
   // A third city should release the earlier pair's unused surface.
-  await choose("Washington, DC");
+  await choose("DMV & Baltimore");
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-geographic-/);
   await expect(page.locator('#viewport svg[data-sheet^="coast-"]')).toHaveCount(0);
 });

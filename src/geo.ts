@@ -27,6 +27,8 @@ export type Path = XY[];
 export type Zone = {
   id: string;
   name: string;
+  /** City shown in the directory and picker when the regional name alone is ambiguous. */
+  anchorCity?: string;
   /** Calendar-day average of rail trips across the zone. See the ridership table in docs/maintenance.md. */
   averageDailyRidership: number;
   /** Geographic landing point in longitude and latitude. */

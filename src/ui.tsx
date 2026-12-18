@@ -548,6 +548,7 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
                     onClick={() => ctrl.zone(z)}
                   >
                     {z.name}
+                    {z.anchorCity && <small> {z.anchorCity}</small>}
                     {displayedZone.id === z.id && <Check />}
                   </Menu.Item>
                 ))}

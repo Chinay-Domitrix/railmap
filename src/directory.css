@@ -264,6 +264,7 @@ ul {
 }
 li a {
   display: block;
+  height: 100%;
   overflow: hidden;
   background: var(--surface);
   border-radius: 15px;
@@ -287,6 +288,17 @@ picture {
   border-top: 1px solid var(--line);
   padding: 18px 20px 19px;
   gap: 8px;
+}
+.regionName {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.regionName span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
 }
 h3 {
   font-size: 20px;

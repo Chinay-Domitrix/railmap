@@ -13,6 +13,7 @@ import { build } from "vite";
 const registry = resolve("public/zones/index.json");
 const [ny, dc] = JSON.parse(await readFile(registry, "utf8"));
 const coast = { ...ny, id: "coast", name: "Sample Coast" };
+delete coast.anchorCity;
 delete coast.mobileCenter;
 delete coast.diagram;
 delete coast.paper;

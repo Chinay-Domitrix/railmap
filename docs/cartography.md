@@ -288,6 +288,11 @@ network counts from the same catalogs as the viewer. Each card links to a workin
 [directory script](../src/directory.ts). The script filters the existing links and selects previews for the chosen
 projection and appearance. Older root links with map fragments redirect to the matching region.
 
+Use the local name for each region in the [zone index](../public/zones/index.json). When that name leaves the city
+unclear, set `anchorCity` to show it alongside the name in the directory and map picker. Both labels are searchable.
+Keep the region ID stable so existing links still work. Add former names to the search aliases in
+[regions.json](../scripts/regions.json) if neither label includes them.
+
 The [preview builder](../scripts/measure.mjs) crops a sheet around its focus and hides labels at card size. Use
 [regions.json](../scripts/regions.json) to add search aliases or override a crop. `schematic` uses diagram coordinates,
 `geographic` uses longitude and latitude, and `level` selects a native schematic sheet. A new region needs no overrides

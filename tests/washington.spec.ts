@@ -45,11 +45,11 @@ test("Washington station records agree with the local, express and branch patter
 test("switch regions, search by airport code and retain the selection in both DC views", async ({ page }) => {
   await page.goto("/map/ny/");
   await page.locator("#zone").click();
-  await page.getByRole("menuitem", { name: "Washington, DC" }).click();
+  await page.getByRole("menuitem", { name: "DMV & Baltimore" }).click();
   const map = page.locator("#map > svg");
   await expect(map).toHaveAttribute("data-sheet", /^dc-schematic-/);
   await expect(page).toHaveURL(/z=dc/);
-  await expect(page).toHaveTitle("Railmap — Washington, DC");
+  await expect(page).toHaveTitle("Railmap — DMV & Baltimore");
   await page.keyboard.press("/");
   await page.getByRole("combobox").fill("IAD");
   await page.getByRole("option").first().click();
@@ -62,7 +62,7 @@ test("switch regions, search by airport code and retain the selection in both DC
   await page.reload();
   await expect(page.locator("#detail h2")).toHaveText("Silver Line");
   await page.locator("#zone").click();
-  await page.getByRole("menuitem", { name: "New York Metro" }).click();
+  await page.getByRole("menuitem", { name: "Tri-State Area" }).click();
   await expect(map).toHaveAttribute("data-sheet", /^ny-geographic-/);
   await expect(page.locator("#geographic")).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/view=geographic/);
@@ -76,14 +76,14 @@ test("switching regions on mobile keeps the active mode in both directions", asy
   const map = page.locator("#map[data-ready] > svg");
   await expect(map).toHaveAttribute("data-sheet", /^ny-geographic-/);
   await page.locator("#zone").click();
-  await page.getByRole("menuitem", { name: "Washington, DC" }).click();
+  await page.getByRole("menuitem", { name: "DMV & Baltimore" }).click();
   await expect(map).toHaveAttribute("data-sheet", /^dc-geographic-/);
   await expect(page).toHaveURL(/z=dc&.*view=geographic/);
 
   await page.locator("#schematic").click();
   await expect(map).toHaveAttribute("data-sheet", /^dc-schematic-/);
   await page.locator("#zone").click();
-  await page.getByRole("menuitem", { name: "New York Metro" }).click();
+  await page.getByRole("menuitem", { name: "Tri-State Area" }).click();
   await expect(map).toHaveAttribute("data-sheet", /^ny-schematic-/);
   await expect(page.locator("#schematic")).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/z=ny&.*view=schematic/);
@@ -117,9 +117,9 @@ async function visitBoth(page: Page) {
   await page.goto("/map/ny/");
   const surfaces = page.locator("#viewport > div > svg");
   await expect(surfaces).toHaveCount(2);
-  await choose(page, "Washington, DC");
+  await choose(page, "DMV & Baltimore");
   await expect(surfaces).toHaveCount(4);
-  await choose(page, "New York Metro");
+  await choose(page, "Tri-State Area");
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
 }
 
@@ -140,9 +140,9 @@ test("prepared mode and zone switches commit in the click and reuse the same sur
   });
   for (const [action, expected] of [
     ["geographic", "ny-geographic"],
-    ["Washington, DC", "dc-geographic"],
+    ["DMV & Baltimore", "dc-geographic"],
     ["schematic", "dc-schematic"],
-    ["New York Metro", "ny-schematic"]
+    ["Tri-State Area", "ny-schematic"]
   ]) {
     if (action.includes(" ")) {
       await page.locator("#zone").click();
@@ -177,7 +177,7 @@ test("keyboard selection starts a cold map without a pointer press", async ({ pa
     if (path.startsWith("/zones/dc-")) requests.push(path);
   });
   await page.locator("#zone").press("Enter");
-  await page.getByRole("menuitem", { name: "Washington, DC" }).press("Enter");
+  await page.getByRole("menuitem", { name: "DMV & Baltimore" }).press("Enter");
   const map = page.locator("#map > svg");
   await expect(map).toHaveAttribute("data-sheet", /^dc-geographic-/);
   const id = await map.getAttribute("data-sheet");
@@ -195,9 +195,9 @@ test("selecting the same pending city twice shares a single catalog", async ({ p
     await route.continue();
   });
   await page.goto("/map/ny/");
-  await choose(page, "Washington, DC");
+  await choose(page, "DMV & Baltimore");
   await expect(page.locator("#preview img")).toBeVisible();
-  await choose(page, "Washington, DC");
+  await choose(page, "DMV & Baltimore");
   release();
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-schematic-/);
   expect(requests).toBe(1);
@@ -222,7 +222,7 @@ test("a failed cold catalog keeps the old city usable and allows a retry without
   await page.route("**/dc-index.json", (route) => route.fulfill({ status: 503 }), { times: 1 });
   await page.route("**/dc-*.webp", (route) => route.abort());
   await page.goto("/map/ny/");
-  await choose(page, "Washington, DC");
+  await choose(page, "DMV & Baltimore");
   await expect(page.locator("#loading")).toContainText("Select it again to retry");
   await expect(page.locator("#loading")).toContainText("/zones/dc-index.json");
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
@@ -249,13 +249,13 @@ for (const [status, reason] of [
       { times: 1 }
     );
     await page.goto("/map/ny/");
-    await choose(page, "Washington, DC");
+    await choose(page, "DMV & Baltimore");
     const notice = page.locator("#loading");
-    await expect(notice).toContainText("Could not load Washington, DC");
+    await expect(notice).toContainText("Could not load DMV & Baltimore");
     await expect(notice).toContainText(`${reason} (HTTP ${status})`);
     await expect(notice.locator("code")).toHaveText(/\/zones\/dc-schematic-\d+\.svg$/);
     await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
-    await choose(page, "Washington, DC");
+    await choose(page, "DMV & Baltimore");
     await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-schematic-/);
     await expect(notice).toBeHidden();
   });
@@ -273,18 +273,18 @@ test("a cold switch requests only the chosen city, without a catalog waterfall",
   await page.goto("/map/ny/");
   await expect(page.locator("#viewport > div > svg")).toHaveCount(2);
   await page.locator("#zone").click();
-  const destination = page.getByRole("menuitem", { name: "Washington, DC" });
+  const destination = page.getByRole("menuitem", { name: "DMV & Baltimore" });
   await destination.hover();
   await destination.dispatchEvent("pointerdown", { button: 2 });
   expect(requests).toEqual([]);
   await page.mouse.down();
   await expect.poll(() => requests.length).toBe(3);
   await expect(page.locator("#preview img")).toHaveCount(0);
-  await expect(page.locator("#zone")).toContainText("New York Metro");
+  await expect(page.locator("#zone")).toContainText("Tri-State Area");
   await page.mouse.up();
   const preview = page.locator("#preview img");
   await expect(preview).toBeVisible();
-  await expect(page.locator("#zone")).toContainText("Washington, DC");
+  await expect(page.locator("#zone")).toContainText("DMV & Baltimore");
   await expect(page.locator("#panel")).toBeHidden();
   await page.keyboard.press("/");
   await expect(page.locator("#searchbox")).toHaveAttribute("data-open", "false");
@@ -303,7 +303,7 @@ test("a cold switch requests only the chosen city, without a catalog waterfall",
 test("canceling a press aborts its drawing and a later keyboard choice starts fresh", async ({ page }) => {
   await page.goto("/map/ny/");
   await page.locator("#zone").click();
-  const destination = page.getByRole("menuitem", { name: "Washington, DC" });
+  const destination = page.getByRole("menuitem", { name: "DMV & Baltimore" });
   const { wait, release } = holdRequest();
   const pattern = "**/dc-schematic-*.svg";
   await page.route(
@@ -321,7 +321,7 @@ test("canceling a press aborts its drawing and a later keyboard choice starts fr
   await destination.dispatchEvent("pointercancel");
   release();
   await aborted;
-  await expect(page.locator("#zone")).toContainText("New York Metro");
+  await expect(page.locator("#zone")).toContainText("Tri-State Area");
   await expect(page.locator("#preview img")).toHaveCount(0);
   await destination.press("Enter");
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^dc-schematic-/);
@@ -334,9 +334,9 @@ test("reselecting the current city cancels an outstanding preview and drawing", 
     await route.continue();
   });
   await page.goto("/map/ny/");
-  await choose(page, "Washington, DC");
+  await choose(page, "DMV & Baltimore");
   await expect(page.locator("#preview img")).toBeVisible();
-  await choose(page, "New York Metro");
+  await choose(page, "Tri-State Area");
   release();
   await expect(page.locator("#preview img")).toHaveCount(0);
   await expect(page.locator("#loading")).toBeHidden();
@@ -350,7 +350,7 @@ test("a mode change while the other city loads supersedes its preview", async ({
     await route.continue();
   });
   await page.goto("/map/ny/");
-  await choose(page, "Washington, DC");
+  await choose(page, "DMV & Baltimore");
   await expect(page.locator("#preview img")).toBeVisible();
   await page.locator("#geographic").click();
   await expect(page.locator("#preview img")).toHaveCount(0);
@@ -385,7 +385,7 @@ test("closing the mobile zone menu does not restyle the atlas", async ({ page, c
   await visitBoth(page);
   const artwork = page.locator("#viewport > div > svg");
   await page.locator("#zone").click();
-  const destination = page.getByRole("menuitem", { name: "Washington, DC" });
+  const destination = page.getByRole("menuitem", { name: "DMV & Baltimore" });
   await expect(destination).toBeVisible();
 
   // Counting restyled elements catches a document-wide invalidation even

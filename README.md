@@ -6,33 +6,33 @@ run, which services share tracks, and where passengers can transfer.
 **[Open Railmap](https://railmap.chinay.dev/)** ·
 [Report an issue](https://github.com/Chinay-Domitrix/railmap/issues/new) · [Contribute](CONTRIBUTING.md)
 
-[![New York’s schematic rail map with network and service hour filters](docs/railmap.png)](https://railmap.chinay.dev/)
+[![The Tri-State Area schematic rail map with network and service hour filters](docs/railmap.png)](https://railmap.chinay.dev/)
 
 ## Regional maps
 
 The project aims to map passenger rail across North America. The 14 regions currently available are listed by
 [average daily rail ridership](docs/maintenance.md#average-daily-rail-ridership), in the same order as the map menu.
 
-| Region                          | Maps                                                                                                                                |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| New York                        | [Schematic](https://railmap.chinay.dev/map/ny/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/ny/#view=geographic)   |
-| Washington, DC and Baltimore    | [Schematic](https://railmap.chinay.dev/map/dc/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/dc/#view=geographic)   |
-| Boston                          | [Schematic](https://railmap.chinay.dev/map/bos/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/bos/#view=geographic) |
-| Chicago                         | [Schematic](https://railmap.chinay.dev/map/chi/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/chi/#view=geographic) |
-| San Francisco Bay Area          | [Schematic](https://railmap.chinay.dev/map/sf/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/sf/#view=geographic)   |
-| Philadelphia                    | [Schematic](https://railmap.chinay.dev/map/phl/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/phl/#view=geographic) |
-| Santo Domingo                   | [Schematic](https://railmap.chinay.dev/map/do/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/do/#view=geographic)   |
-| Los Angeles                     | [Schematic](https://railmap.chinay.dev/map/la/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/la/#view=geographic)   |
-| Atlanta                         | [Schematic](https://railmap.chinay.dev/map/atl/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/atl/#view=geographic) |
-| Miami                           | [Schematic](https://railmap.chinay.dev/map/mia/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/mia/#view=geographic) |
-| San Juan                        | [Schematic](https://railmap.chinay.dev/map/sju/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/sju/#view=geographic) |
-| Cleveland                       | [Schematic](https://railmap.chinay.dev/map/cle/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/cle/#view=geographic) |
-| Havana and the national network | [Schematic](https://railmap.chinay.dev/map/cu/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/cu/#view=geographic)   |
-| Honolulu                        | [Schematic](https://railmap.chinay.dev/map/hon/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/hon/#view=geographic) |
+| Region                           | Maps                                                                                                                                |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Tri-State Area (New York)        | [Schematic](https://railmap.chinay.dev/map/ny/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/ny/#view=geographic)   |
+| DMV & Baltimore (Washington, DC) | [Schematic](https://railmap.chinay.dev/map/dc/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/dc/#view=geographic)   |
+| Greater Boston                   | [Schematic](https://railmap.chinay.dev/map/bos/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/bos/#view=geographic) |
+| Chicagoland                      | [Schematic](https://railmap.chinay.dev/map/chi/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/chi/#view=geographic) |
+| Bay Area (San Francisco)         | [Schematic](https://railmap.chinay.dev/map/sf/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/sf/#view=geographic)   |
+| Delaware Valley (Philadelphia)   | [Schematic](https://railmap.chinay.dev/map/phl/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/phl/#view=geographic) |
+| Gran Santo Domingo               | [Schematic](https://railmap.chinay.dev/map/do/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/do/#view=geographic)   |
+| SoCal (Los Angeles)              | [Schematic](https://railmap.chinay.dev/map/la/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/la/#view=geographic)   |
+| Metro Atlanta                    | [Schematic](https://railmap.chinay.dev/map/atl/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/atl/#view=geographic) |
+| South Florida (Miami)            | [Schematic](https://railmap.chinay.dev/map/mia/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/mia/#view=geographic) |
+| Área Metro (San Juan)            | [Schematic](https://railmap.chinay.dev/map/sju/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/sju/#view=geographic) |
+| Greater Cleveland                | [Schematic](https://railmap.chinay.dev/map/cle/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/cle/#view=geographic) |
+| Havana and the national network  | [Schematic](https://railmap.chinay.dev/map/cu/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/cu/#view=geographic)   |
+| Oʻahu (Honolulu)                 | [Schematic](https://railmap.chinay.dev/map/hon/#view=schematic) · [Geographic](https://railmap.chinay.dev/map/hon/#view=geographic) |
 
 ## Using Railmap
 
-- Choose a region on the home page, or search by region or network. Select **Geographic** to follow the tracks on a
+- Choose a map on the home page, or search by region, city, or network. Select **Geographic** to follow the tracks on a
   geographic map.
 - On a map, press `/` to search for a station or line. Select the Railmap logo to return to the directory.
 - To clear filters and restore the starting view, open the region menu and choose **Reset map and filters**.

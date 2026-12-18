@@ -200,9 +200,9 @@ test("map and network key are present without JavaScript", async ({ browser, bas
   }
 });
 
-test("search stays centered in the viewport with room for both region names", async ({ page }) => {
-  for (const region of ["New York Metro", "Washington, DC"]) {
-    if (region === "Washington, DC") {
+test("search stays centered in the viewport with room for long region names", async ({ page }) => {
+  for (const region of ["Tri-State Area", "DMV & Baltimore", "Gran Santo Domingo"]) {
+    if (region !== "Tri-State Area") {
       await page.locator("#zone").click();
       await page.getByRole("menuitem", { name: region }).click();
     }
@@ -216,6 +216,7 @@ test("search stays centered in the viewport with room for both region names", as
       [1280, 800],
       [1024, 768],
       [930, 640],
+      [824, 1024],
       [768, 1024]
     ]) {
       await page.setViewportSize({ width, height });
@@ -224,7 +225,7 @@ test("search stays centered in the viewport with room for both region names", as
         const name = document.querySelector("#zone span")!;
         return {
           offset: Math.abs(field.x + field.width / 2 - innerWidth / 2),
-          clipped: name.scrollWidth > name.clientWidth
+          clipped: name.scrollWidth > name.clientWidth || name.scrollHeight > name.parentElement!.clientHeight
         };
       });
       expect(geometry.offset, region + " at " + width).toBeLessThan(0.5);
@@ -284,7 +285,7 @@ for (const zone of ["ny", "dc"]) {
         const catalog: Catalog = JSON.parse(await readFile("dist/zones/" + zone + "-index.json", "utf8"));
         if (zone === "dc") {
           await page.locator("#zone").click();
-          await page.getByRole("menuitem", { name: "Washington, DC" }).click();
+          await page.getByRole("menuitem", { name: "DMV & Baltimore" }).click();
           await expect(page.locator('#map svg[data-sheet^="dc-schematic-"]')).toBeVisible();
         }
         if (view === "geographic") await page.locator("#geographic").click();

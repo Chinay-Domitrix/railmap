@@ -9,8 +9,8 @@ import { expect, test } from "@playwright/test";
 
 const budget = 250;
 const destinations = [
-  { id: "ny", from: "dc", name: "New York Metro" },
-  { id: "dc", from: "ny", name: "Washington, DC" }
+  { id: "ny", from: "dc", name: "Tri-State Area" },
+  { id: "dc", from: "ny", name: "DMV & Baltimore" }
 ];
 const devices = [
   { width: 1366, height: 840 },

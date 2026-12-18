@@ -57,7 +57,7 @@ function Junction() {
 function RegionCard({ zone, networks, stations }: Region) {
   const mode = zone.diagram ? "schematic" : "geographic";
   const thumbnail = "/zones/" + zone.id + "-" + mode + "-card";
-  const keywords = [zone.name, zone.id, aliases[zone.id]?.aliases, ...networks.map((n) => n.name)];
+  const keywords = [zone.name, zone.anchorCity, zone.id, aliases[zone.id]?.aliases, ...networks.map((n) => n.name)];
   return (
     <li data-search={normalize(keywords.join(" "))} data-region={zone.id} data-default={mode}>
       <a href={"/map/" + zone.id + "/"}>
@@ -67,7 +67,10 @@ function RegionCard({ zone, networks, stations }: Region) {
         </picture>
         <div className="caption">
           <div>
-            <h3>{zone.name}</h3>
+            <div className="regionName">
+              <h3>{zone.name}</h3>
+              {zone.anchorCity && <span>{zone.anchorCity}</span>}
+            </div>
             <p>
               {networks.length} {networks.length === 1 ? "network" : "networks"} · {stations} stations
             </p>
