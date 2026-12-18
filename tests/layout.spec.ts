@@ -98,6 +98,7 @@ function inspectSheet(markup: string) {
     narrowest,
     services: [...serviceIDs].sort(),
     pathColors: [...pathColors].sort(),
+    targetsAligned: targets.every((target, i) => target.getAttribute("d") === rails[i]?.getAttribute("d")),
     railCount: rails.length,
     targets: targets.length,
     imbalance: clip && [2 * clip.x + clip.width - sheet.width, 2 * clip.y + clip.height - sheet.height],
@@ -233,6 +234,7 @@ for (const zone of ["ny", "dc"]) {
         expect(markup, file).toMatch(/<path data-borders="" d="M[^Z"]+"[^>]+stroke-dasharray=/);
         const audit = await page.evaluate(inspectSheet, markup);
         expect(audit.railCount, file).toBe(audit.targets);
+        expect(audit.targetsAligned, file).toBe(true);
         expect(audit.services, file).toEqual(projection.rail.routes.map((route) => route.id).sort());
         // Every PATH target must follow a stroke of its feed color, including
         // on shared track. The two Journal Square variants share one color.

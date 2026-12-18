@@ -312,7 +312,7 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
   // transfer, and prevents the last painted color hiding its neighbour.
   bundles.sort((a, b) => a.layer - b.layer || a.span - b.span);
   for (const { lanes, bar, radius, span, path } of bundles) {
-    const group: string[] = [];
+    const group: { ink: string; target: string }[] = [];
     const corridor =
       lanes.length > 1 ? ' data-corridor="' + lanes.flatMap((lane) => lane.band.ids).join(" ") + '"' : "";
     const len = path.slice(1).reduce((l, p, i) => l + length(sub(p, path[i])), 0);
@@ -345,16 +345,19 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
         );
       }
       const service = print ? ` data-route="${ids[0]}"` : membership;
-      // Paint the continuous stripe over the tips of its merging neighbors.
       const ink = `<path ${attrs}${service} stroke="${color}" stroke-width="${round(bar)}"/>`;
-      if (merging) group.unshift(ink);
-      else group.push(ink);
       const hitWidth = round(Math.max(7, bar + 3));
-      targets.push(
-        `<path ${attrs}${corridor} data-services="${ids.join(" ")}" data-route="${ids[0]}" stroke="transparent" stroke-width="${hitWidth}"/>`
-      );
+      const target = `<path ${attrs}${corridor} data-services="${ids.join(" ")}" data-route="${ids[0]}" stroke="transparent" stroke-width="${hitWidth}"/>`;
+      // Keep the continuing stripe above the merging tips in both layers.
+      // When hit areas overlap, the last painted path also wins the click.
+      const pair = { ink, target };
+      if (merging) group.unshift(pair);
+      else group.push(pair);
     }
-    tracks.push(...group);
+    for (const { ink, target } of group) {
+      tracks.push(ink);
+      targets.push(target);
+    }
   }
   /**
    * Locate the outermost serving stripes near a station. Prefer a span
