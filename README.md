@@ -1,41 +1,55 @@
 # Railmap
 
-Railmap shows how subway, streetcar, light rail, commuter, intercity and airport trains connect in the United States,
-Cuba and the Dominican Republic.
+Railmap is an interactive passenger rail atlas covering 14 regions in the United States, Cuba, and the Dominican
+Republic. Explore connections between subways, streetcars, light rail, commuter trains, airport links, and intercity
+services.
 
 **[Open Railmap](https://railmap.chinay.dev/)** ·
 [Report an issue](https://github.com/Chinay-Domitrix/railmap/issues/new) · [Contribute](CONTRIBUTING.md)
 
-[![Schematic map of passenger rail across New York, New Jersey, and Connecticut with the network filters open](docs/railmap.png)](https://railmap.chinay.dev/)
+[![New York’s schematic rail map with network and service hour filters](docs/railmap.png)](https://railmap.chinay.dev/)
 
-## Regions
+## Regional maps
 
-[Atlanta](https://railmap.chinay.dev/#z=atl) · [Boston](https://railmap.chinay.dev/#z=bos) ·
-[Chicago](https://railmap.chinay.dev/#z=chi) · [Cleveland](https://railmap.chinay.dev/#z=cle) ·
-[Cuba](https://railmap.chinay.dev/#z=cu) · [Honolulu](https://railmap.chinay.dev/#z=hon) ·
-[Los Angeles](https://railmap.chinay.dev/#z=la) · [Miami](https://railmap.chinay.dev/#z=mia) ·
-[New York](https://railmap.chinay.dev/#z=ny) · [Philadelphia](https://railmap.chinay.dev/#z=phl) ·
-[San Francisco Bay Area](https://railmap.chinay.dev/#z=sf) · [San Juan](https://railmap.chinay.dev/#z=sju) ·
-[Santo Domingo, Dominican Republic](https://railmap.chinay.dev/#z=do) ·
-[Washington, DC and Baltimore](https://railmap.chinay.dev/#z=dc)
+Choose **Schematic** to follow a line through its stops and branches or **Geographic** to see where the tracks run. The
+regions below follow the map menu’s order by
+[average daily rail ridership](docs/maintenance.md#average-daily-rail-ridership).
 
-## Explore the map
+| Region                            | Maps                                                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| New York                          | [Schematic](https://railmap.chinay.dev/#z=ny&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=ny&view=geographic)   |
+| Washington, DC and Baltimore      | [Schematic](https://railmap.chinay.dev/#z=dc&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=dc&view=geographic)   |
+| Boston                            | [Schematic](https://railmap.chinay.dev/#z=bos&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=bos&view=geographic) |
+| Chicago                           | [Schematic](https://railmap.chinay.dev/#z=chi&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=chi&view=geographic) |
+| San Francisco Bay Area            | [Schematic](https://railmap.chinay.dev/#z=sf&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=sf&view=geographic)   |
+| Philadelphia                      | [Schematic](https://railmap.chinay.dev/#z=phl&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=phl&view=geographic) |
+| Santo Domingo, Dominican Republic | [Schematic](https://railmap.chinay.dev/#z=do&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=do&view=geographic)   |
+| Los Angeles                       | [Schematic](https://railmap.chinay.dev/#z=la&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=la&view=geographic)   |
+| Atlanta                           | [Schematic](https://railmap.chinay.dev/#z=atl&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=atl&view=geographic) |
+| Miami                             | [Schematic](https://railmap.chinay.dev/#z=mia&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=mia&view=geographic) |
+| San Juan, Puerto Rico             | [Schematic](https://railmap.chinay.dev/#z=sju&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=sju&view=geographic) |
+| Cleveland                         | [Schematic](https://railmap.chinay.dev/#z=cle&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=cle&view=geographic) |
+| Cuba                              | [Schematic](https://railmap.chinay.dev/#z=cu&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=cu&view=geographic)   |
+| Honolulu                          | [Schematic](https://railmap.chinay.dev/#z=hon&view=schematic) · [Geographic](https://railmap.chinay.dev/#z=hon&view=geographic) |
 
-- Choose a region from the map menu. Use the schematic to follow connections or the geographic view to see where trains
-  run.
-- Open **Appearance** to choose light or dark mode. By default, the map follows your device settings.
-- Search for a station to find connections or select a line to see its stops and branches.
-- Where schedules are available, open **Rail networks** → **All hours** to choose a day and hour in the region’s local
-  time. The map shows stops served during that hour. Select a line to see where those trains run. The time picker lists
-  [coverage limits](docs/maintenance.md#service-hours) for each region.
-- Select a shared stretch of track to see which services use it.
-- Filter by network and copy the URL to share your view, including the selected station or line.
-- Download an SVG, PNG, lossless JPEG XL, or lossy JPEG. **Full network** includes every service and station label.
-  Geographic posters for dense networks include an enlarged city map. **Current view** keeps the zoom, visible networks,
-  selection, service hours, and color scheme on screen. Full-network posters use a light background.
+## Using Railmap
 
-Each [regional snapshot](docs/maintenance.md) lists its sources and coverage. Cuba’s map includes routes with
-intermittent or suspended service. Check with the operator for departures and service changes.
+- Press `/` to search for a station or line.
+- Select a station to see connections or a stretch of track to see which trains use it. Open a line to see its stops in
+  order. **Back** returns to the station or track you selected.
+- Use **Rail networks** to hide individual networks. Where schedules are available, choose a day and hour under **All
+  hours** to see which stops have service at that local time.
+- Copy the URL to share your zoom level, filters, and selected station or line.
+- Under **Appearance**, choose light or dark mode or follow your device settings.
+
+Railmap uses [schedule snapshots](docs/maintenance.md#service-hours). Cuba’s map includes intermittent and suspended
+services. Check with the operator for live departures and disruptions.
+
+### Downloads
+
+**Export map** offers SVG, PNG, lossless JPEG XL, and lossy JPEG. Choose **Current view** to keep the zoom, filters,
+selection, and color scheme on screen. **Full network** includes all services and station labels on a light background.
+Some geographic maps include an enlarged view of the city center.
 
 ## Run locally
 
