@@ -20,6 +20,7 @@ import { Switch } from "@base-ui/react/switch";
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import {
+  Clock3,
   Waypoints,
   Map as MapIcon,
   MapPin,
@@ -50,6 +51,7 @@ import { description, search, searchIndex, type Destination, type ResultGroup } 
 import type { Controls } from "./main";
 import type { ZoneData } from "./geo";
 import type { Format } from "./export";
+import { hourLabel, periodLabel, weekdays } from "./timetable";
 import { footer, swatches } from "./key";
 
 /**
@@ -152,6 +154,7 @@ function ExportMap({ ctrl }: Props) {
           setFull(
             ctx.view.showNames &&
               ctx.view.visible.size === ctx.data.networks.size &&
+              ctx.view.hour === undefined &&
               !ctx.view.highlight &&
               ctx.view.selected === undefined
           );
@@ -180,7 +183,8 @@ function ExportMap({ ctrl }: Props) {
           <p>
             {full ? (
               <>
-                {ctx.posterSize.join(" × ")} px · Map key included<span className="printNote"> · Light background</span>
+                {ctx.posterSize.join(" × ")} px · Map key included{ctx.view.hour !== undefined && " · All hours"}
+                <span className="printNote"> · Light background</span>
               </>
             ) : (
               "Save what’s on screen at the current zoom, including visible networks and labels."
@@ -559,6 +563,71 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
   );
 }
 
+/** A recurring local hour is independent of the viewer's own time zone.
+ * Keep edits in the dialog until Apply so scrolling the hours never redraws
+ * a dense map. Native selects also use the mobile platform's picker. */
+function ServiceHours({ ctrl }: Props) {
+  const { data, view } = ctrl.state;
+  const [open, setOpen] = useState(false);
+  const slot = view.hour ?? 8;
+  const label = view.hour === undefined ? "All hours" : periodLabel(slot);
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger className="serviceTime" aria-label={"Service hours: " + label}>
+        <Clock3 />
+        {label}
+        <ChevronRight />
+      </Dialog.Trigger>
+      <Modal title="Service hours" id="hours">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const fields = new FormData(event.currentTarget);
+            ctrl.setHour(Number(fields.get("day")) * 24 + Number(fields.get("hour")));
+            setOpen(false);
+          }}
+        >
+          <p>
+            Choose an hour in Eastern time. Stops show scheduled arrivals or departures during that hour. Select a line
+            to see its route.
+          </p>
+          <div className="timeFields">
+            <label>
+              Day
+              <select name="day" defaultValue={Math.floor(slot / 24)}>
+                {weekdays.map((day, i) => (
+                  <option key={day} value={i}>
+                    {day}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Hour
+              <select name="hour" defaultValue={slot % 24}>
+                {Array.from({ length: 24 }, (_, i) => (
+                  <option key={i} value={i}>
+                    {hourLabel(i)} – {hourLabel(i + 1)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <small>{data.zone.scheduleNote}</small>
+          <button type="submit" className="primary">
+            Show scheduled service
+          </button>
+          {view.hour !== undefined && (
+            <Dialog.Close className="allHours" onClick={() => ctrl.setHour()}>
+              Show all hours
+            </Dialog.Close>
+          )}
+        </form>
+      </Modal>
+    </Dialog.Root>
+  );
+}
+
 /** Keep browsing and visibility independent. The name opens services and the eye toggles a layer. */
 function Networks({ ctrl }: Props) {
   const { data, expanded, view } = ctrl.state;
@@ -571,10 +640,11 @@ function Networks({ ctrl }: Props) {
         onClick={() => ctrl.toggleLayers(!expanded)}
       >
         <Layers />
-        Rail networks
+        {expanded || view.hour === undefined ? "Rail networks" : periodLabel(view.hour)}
         <ChevronUp />
       </button>
       <div id="layerBody" hidden={!expanded}>
+        {data.zone.timetable && <ServiceHours ctrl={ctrl} />}
         <div id="networks">
           {data.rail.networks.map((n) => {
             const on = view.visible.has(n.id);
@@ -640,7 +710,7 @@ function Networks({ ctrl }: Props) {
  * branch boundaries when showing a journey.
  */
 function Details({ ctrl, panel: p }: Props & { panel: Panel }) {
-  const { data, geographic } = ctrl.state;
+  const { data, nearby: neighbors } = ctrl.state;
   const { routes, networks, rail } = data;
   let title = "",
     subtitle = "",
@@ -674,20 +744,19 @@ function Details({ ctrl, panel: p }: Props & { panel: Panel }) {
     const lines = rail.routes.filter((r) => r.network === p.id);
     title = networks.get(p.id)!.name;
     subtitle = lines.length + (lines.length === 1 ? " line" : " lines");
-    content = lines.map((r) => lineButton(r.id));
+    content = lines.length ? (
+      lines.map((r) => lineButton(r.id))
+    ) : (
+      <p>{p.id === "air" ? "No timetable available." : "No scheduled stops this hour."}</p>
+    );
   } else if (p.type === "station") {
     const station = rail.stations[p.i];
     title = station.name;
-    // Always test proximity in projected geographic degrees. Diagram spacing
-    // is editorial and could suggest a connection across a river.
-    const [x, y] = geographic.rail.stations[p.i].xy;
-    const nearby = geographic.rail.stations.flatMap((s, i) => {
-      if (
-        p.i === i ||
-        Math.hypot(x - s.xy[0], y - s.xy[1]) > 0.0039 ||
-        s.routes.every((id) => station.routes.includes(id))
-      )
-        return [];
+    // Candidate stations are compiled in geographic space. Check only
+    // those offering an additional service in the selected hour.
+    const nearby = neighbors[p.i].flatMap((i) => {
+      const s = rail.stations[i];
+      if (s.routes.every((id) => station.routes.includes(id))) return [];
       return [
         <button key={i} onClick={() => ctrl.station(i)}>
           <span>
@@ -701,7 +770,8 @@ function Details({ ctrl, panel: p }: Props & { panel: Panel }) {
     const count = new Set(station.routes.map((id) => routes.get(id)!.network)).size;
     subtitle =
       count > 1 ? count + " networks · " + station.routes.length + " services" : description(data, station.routes);
-    if (p.previous) back = () => ctrl.line(p.previous!);
+    if (!station.routes.length) subtitle = "No scheduled stops this hour.";
+    if (p.previous && routes.has(p.previous)) back = () => ctrl.line(p.previous!);
     content = (
       <>
         {nearby.length > 0 && (
@@ -771,6 +841,7 @@ function Details({ ctrl, panel: p }: Props & { panel: Panel }) {
           <X />
         </button>
       </div>
+      {data.zone.timetable && <ServiceHours ctrl={ctrl} />}
       <div className="list">{content}</div>
     </div>
   );
@@ -853,6 +924,7 @@ export function mountControls(ctrl: Controls, onReady: () => void) {
     ctrl.state.canZoomIn &&
     ctrl.state.canZoomOut &&
     !panel &&
+    view.hour === undefined &&
     view.showNames &&
     view.visible.size === data.networks.size;
   const root = defaultState ? hydrateRoot(controls, <App ctrl={ctrl} />) : createRoot(controls);

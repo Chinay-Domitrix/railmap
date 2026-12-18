@@ -1,6 +1,8 @@
 [
   {
     "id": "ny",
+    "timetable": "ny-hours.json",
+    "scheduleNote": "Dec 16–22, 2026. PATH uses Nov 2–8. AirTrain is excluded because its timetable is unavailable.",
     "name": "New York Metro",
     "diagram": "ny-diagram.json",
     "paper": "ny-paper.json",
@@ -45,6 +47,8 @@
   },
   {
     "id": "dc",
+    "timetable": "dc-hours.json",
+    "scheduleNote": "Dec 16–22, 2026. Metrorail uses approximate system hours. AeroTrain is excluded because its timetable is unavailable.",
     "name": "Washington, DC",
     "diagram": "dc-diagram.json",
     "paper": "dc-paper.json",

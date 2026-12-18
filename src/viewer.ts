@@ -17,7 +17,13 @@ import {
   type View,
   type ZoneData
 } from "./geo";
+import { scheduled, type Timetable } from "./timetable";
 import { parseMapSvg } from "./map-svg";
+
+// Chromium exposes an approximate RAM tier, not current free space. On
+// smaller devices keep only the active level and avoid speculative artwork.
+// Other browsers still benefit from the bounded cache and gesture path.
+export const lowMemory = "deviceMemory" in navigator && Number(navigator.deviceMemory) <= 4;
 
 /**
  * One projection of the compiled atlas. levels is ascending in pixels per
@@ -38,6 +44,8 @@ type Projection = {
 /** The zone index written by generate.tsx and completed by measure.mjs before publication. */
 export type Catalog = {
   source: string;
+  nearby: number[][];
+  timetable?: Timetable;
   drawings?: Record<string, string>;
   labels: Annotations;
   schematic?: Projection;
@@ -57,8 +65,7 @@ export class Sheet {
   readonly data: ZoneData;
   readonly projection: Projection;
   readonly prefix: string;
-  // Keep the last two native levels and one service per projection. Only the
-  // current level has a live rendering surface. Zooming reuses the other SVG.
+  // Keep one extra zoom level only on devices with room for a second drawing.
   private readonly drawings = new Map<string, SVGSVGElement>();
   private readonly preparing = new Map<string, Promise<SVGSVGElement>>();
   service?: { id: string; levels: Record<number, SVGSymbolElement> };
@@ -81,6 +88,17 @@ export class Sheet {
       routes: new Map(rail.routes.map((r) => [r.id, r]))
     };
   }
+  private window?: { hour: number; data: ZoneData };
+
+  /** Keep a single filtered index per projection, independent of camera scale. */
+  atHour(hour?: number) {
+    if (hour === undefined) return this.data;
+    if (this.window?.hour !== hour) {
+      this.window = { hour, data: scheduled(this.data, this.catalog.timetable!, hour) };
+    }
+    return this.window.data;
+  }
+
   /** Match the geometric midpoints used by the camera's fit calculation. */
   drawingId(scale: number) {
     return this.prefix + nearestLevel(this.projection.levels, scale);
@@ -92,7 +110,13 @@ export class Sheet {
     const id = svg.dataset.sheet!;
     this.drawings.delete(id);
     this.drawings.set(id, svg);
-    if (this.drawings.size > 2) this.drawings.delete(this.drawings.keys().next().value!);
+    if (this.drawings.size > (lowMemory ? 1 : 2)) this.drawings.delete(this.drawings.keys().next().value!);
+  }
+
+  release() {
+    this.window = undefined;
+    this.drawings.clear();
+    this.service = undefined;
   }
 
   cached(id: string) {
@@ -113,7 +137,9 @@ export class Sheet {
 
   /** A line overlay uses an independent sprite containing every zoom level. */
   serviceId(view: View) {
-    return view.highlight ? this.prefix + "line-" + view.highlight : "";
+    if (!view.highlight) return "";
+    const route = this.atHour(view.hour).routes.get(view.highlight)!;
+    return this.prefix + "line-" + (route.artwork ?? route.id);
   }
 
   async artwork(id: string, serviceId: string, signal?: AbortSignal) {
@@ -173,30 +199,59 @@ function serviceLayers(sprite: SVGSVGElement, levels: number[]) {
   return layers;
 }
 
-/**
- * Update the active SVG in place. The base sheet stays usable while the
- * foreground is loading. Only dim it and hide its station labels when the
- * matching service artwork is available. Rebuild the pin or highlight last
- * so a station hidden by the overview can still be selected by search.
- */
+/** Stroke, casing and target have the same membership. A shared station
+ * needs at least one scheduled call on a visible network, not just a nearby
+ * stripe. Test its own calls rather than the all-hours operator list. */
+function visibleElement(node: SVGElement, data: ZoneData, view: View) {
+  const { st, net, services, route } = node.dataset;
+  if (!view.showNames && (node.tagName === "text" || node.hasAttribute("data-label"))) return false;
+  if (st !== undefined)
+    return data.rail.stations[+st].routes.some((id) => view.visible.has(data.routes.get(id)!.network));
+  if (!net!.split(" ").some((n) => view.visible.has(n))) return false;
+  const members = services || route;
+  return view.hour === undefined || !members || members.split(" ").some((id) => data.routes.has(id));
+}
+
+/** Clone the prebuilt foreground, never modifying a cached level. A trip
+ * may continue into another hour, but only calls inside the window get dots. */
+function serviceGroup(foreground: SVGSymbolElement, data: ZoneData, view: View, highlight: string) {
+  const group = document.createElementNS(svgNS, "g");
+  group.id = "selection";
+  group.dataset.service = highlight;
+  for (const child of foreground.children) group.append(child.cloneNode(true));
+  if (!view.showNames) {
+    for (const caption of group.querySelectorAll("[data-caption]")) caption.setAttribute("display", "none");
+  }
+  if (view.hour !== undefined) {
+    for (const node of group.querySelectorAll<SVGElement>("[data-st]")) {
+      if (!data.rail.stations[Number(node.dataset.st)].routes.includes(highlight)) node.remove();
+    }
+  }
+  return group;
+}
+
+/** Never dim the base until matching foreground artwork is available. A
+ * station change with unchanged layers updates just the independent pin. */
 function applyFilters(root: SVGSVGElement, sheet: Sheet, level: number, view: View, foreground?: SVGSymbolElement) {
   const { visible, showNames, selected } = view;
   const highlight = foreground ? view.highlight : undefined;
-  const key = [[...visible].join(","), showNames, selected, highlight].join("|");
+  // Changing a pin must not walk every label, stroke and hit target.
+  const station = selected?.toString();
+  if (root.dataset.station !== station) {
+    if (station === undefined) delete root.dataset.station;
+    else root.dataset.station = station;
+    setPin(root, sheet, level, selected);
+  }
+  const key = [[...visible].join(","), showNames, highlight, view.hour].join("|");
   if (root.dataset.filters === key) return;
   const first = !root.dataset.filters;
   root.dataset.filters = key;
   root.querySelector("#selection")?.remove();
-  root.querySelector("#pin")?.remove();
-  const { networks, rail } = sheet.data;
+  const data = sheet.atHour(view.hour);
   const target = root.querySelector("#targets")!;
-  if (!(first && visible.size === networks.size && showNames && !highlight)) {
+  if (!(first && visible.size === data.networks.size && showNames && !highlight && view.hour === undefined)) {
     for (const node of root.querySelectorAll<SVGElement>("[data-net]")) {
-      const { st, net } = node.dataset;
-      const hide =
-        !net!.split(" ").some((n) => visible.has(n)) ||
-        (!showNames && (node.tagName === "text" || node.hasAttribute("data-label"))) ||
-        (highlight && st !== undefined);
+      const hide = (highlight && node.hasAttribute("data-st")) || !visibleElement(node, data, view);
       if (hide) node.setAttribute("display", "none");
       else node.removeAttribute("display");
     }
@@ -206,40 +261,51 @@ function applyFilters(root: SVGSVGElement, sheet: Sheet, level: number, view: Vi
     if (highlight) node.setAttribute("display", "none");
     else node.removeAttribute("display");
   }
-  if (highlight && foreground) {
-    const group = document.createElementNS(svgNS, "g");
-    group.id = "selection";
-    group.dataset.service = highlight;
-    // Caption visibility is per view. Leave the cached symbol untouched.
-    for (const child of foreground.children) group.append(child.cloneNode(true));
-    if (!showNames)
-      for (const caption of group.querySelectorAll("[data-caption]")) {
-        caption.setAttribute("display", "none");
-      }
-    root.append(group);
-  }
+  if (highlight && foreground) root.append(serviceGroup(foreground, data, view, highlight));
+}
+
+function setPin(root: SVGSVGElement, sheet: Sheet, level: number, selected?: number) {
+  root.querySelector("#pin")?.remove();
   if (selected !== undefined) {
-    const [x, y] = screen(sheet.dimensions(level), rail.stations[selected].xy);
+    const [x, y] = screen(sheet.dimensions(level), sheet.data.rail.stations[selected].xy);
     const pin = document.createElementNS(svgNS, "g");
     pin.id = "pin";
     pin.setAttribute("transform", "translate(" + x + " " + y + ")");
     pin.setAttribute("pointer-events", "none");
     pin.innerHTML =
       '<circle r="13" fill="white" stroke="white" stroke-width="6"/><circle r="13" fill="white" stroke="#2268d8" stroke-width="4"/><circle r="5" fill="#142238"/>';
-    target.parentElement!.after(pin);
+    root.querySelector("#targets")!.parentElement!.after(pin);
   }
 }
 
+/**
+ * Move the already painted sheet as a single layer during input. The SVG
+ * overflows into a clipped viewport, so newly exposed edges remain visible.
+ * Always transform from the last settled viewBox, avoiding accumulated drift.
+ * SVG hit testing follows the transform. Placement restores full resolution.
+ */
+function moveSurface(svg: SVGSVGElement, level: number, cam: Camera, cx: number, cy: number) {
+  const box = svg.viewBox.baseVal;
+  const ratio = cam.scale / level;
+  const x = cam.width / 2 + (box.x - cx) * ratio;
+  const y = cam.height / 2 + (box.y - cy) * ratio;
+  svg.style.transform = `translate3d(${x}px,${y}px,0) scale(${(box.width * ratio) / cam.width})`;
+}
+
 /** Place the camera and filter the map before exposing it to the user. */
-function place(svg: SVGSVGElement, sheet: Sheet, cam: Camera, view: View, serviceId: string) {
+function place(svg: SVGSVGElement, sheet: Sheet, cam: Camera, view: View, serviceId: string, moving = false) {
   const current = Number(svg.dataset.sheet!.slice(sheet.prefix.length));
   const [cx, cy] = screen(sheet.dimensions(current), cam.center);
-  const width = (cam.width * current) / cam.scale,
-    height = (cam.height * current) / cam.scale;
-  const box = [cx - width / 2, cy - height / 2, width, height].join(" ");
-  if (svg.getAttribute("viewBox") !== box) svg.setAttribute("viewBox", box);
-  if (svg.getAttribute("width") !== String(cam.width)) svg.setAttribute("width", String(cam.width));
-  if (svg.getAttribute("height") !== String(cam.height)) svg.setAttribute("height", String(cam.height));
+  if (moving) moveSurface(svg, current, cam, cx, cy);
+  else {
+    svg.style.removeProperty("transform");
+    const width = (cam.width * current) / cam.scale,
+      height = (cam.height * current) / cam.scale;
+    const box = [cx - width / 2, cy - height / 2, width, height].join(" ");
+    if (svg.getAttribute("viewBox") !== box) svg.setAttribute("viewBox", box);
+    if (svg.getAttribute("width") !== String(cam.width)) svg.setAttribute("width", String(cam.width));
+    if (svg.getAttribute("height") !== String(cam.height)) svg.setAttribute("height", String(cam.height));
+  }
   applyFilters(svg, sheet, current, view, sheet.service?.id === serviceId ? sheet.service.levels[current] : undefined);
 }
 
@@ -277,6 +343,8 @@ function restore(svg: SVGSVGElement) {
 /** One full-size surface per prepared projection. Keep surfaces mounted
  * behind the opaque active map so a switch needs no SVG layout or paint. */
 export class Viewer {
+  private settleTimer = 0;
+  private settle?: () => void;
   private pending?: { id: string; abort: AbortController; done: Promise<void> };
   private readonly layers = new Map<Sheet, HTMLElement>();
   private readonly scoped = new WeakSet<SVGSVGElement>();
@@ -345,6 +413,15 @@ export class Viewer {
     const layer = this.layerFor(sheet);
     if (layer !== this.active) {
       park(previous!);
+      if (lowMemory) {
+        for (const [old, surface] of this.layers) {
+          if (surface === this.active) {
+            old.release();
+            surface.remove();
+            this.layers.delete(old);
+          }
+        }
+      }
       this.active.removeAttribute("id");
       this.active.setAttribute("aria-hidden", "true");
       this.active = layer;
@@ -356,8 +433,10 @@ export class Viewer {
     this.mount(layer, svg);
   }
 
-  /** Wait for the current sheet and service request before a current-view export reads the DOM. */
-  async ready() {
+  /** An export needs native coordinates even in the last frame of a pinch.
+   * Background preparation must never force a gesture to settle early. */
+  async ready(exporting = false) {
+    if (exporting) this.settle?.();
     await this.pending?.done;
   }
   /**
@@ -367,7 +446,9 @@ export class Viewer {
    * Requests are keyed by sheet and service, allowing a pan to reuse an
    * in-flight download. Movement alone must never trigger a new layout.
    */
-  update(sheet: Sheet, cam: Camera, view: View) {
+  update(sheet: Sheet, cam: Camera, view: View, moving = false) {
+    clearTimeout(this.settleTimer);
+    this.settle = undefined;
     const id = sheet.drawingId(cam.scale);
     const serviceId = sheet.serviceId(view);
     // A foreground gesture takes ownership of this sheet, even if it
@@ -380,7 +461,14 @@ export class Viewer {
     // Transform the viewport using the mounted sheet's native pixel scale.
     if (sameMode) {
       this.layers.set(sheet, this.active);
-      place(root!, sheet, cam, view, serviceId);
+      place(root!, sheet, cam, view, serviceId, moving);
+      if (moving) {
+        this.pending?.abort.abort();
+        this.pending = undefined;
+        this.settle = () => this.update(sheet, cam, view);
+        this.settleTimer = window.setTimeout(this.settle, 130);
+        return;
+      }
     }
     if (this.pending?.id === request) return;
     this.pending?.abort.abort();
@@ -403,9 +491,6 @@ export class Viewer {
     }
     const abort = new AbortController();
     const done = (async () => {
-      // A short delay avoids downloading each intermediate level during a pinch.
-      if (sameMode && !cached) await new Promise((resolve) => setTimeout(resolve, 110));
-      if (abort.signal.aborted) return;
       try {
         const { svg, service } = await sheet.artwork(id, serviceId, abort.signal);
         // A background download may have finished after a newer selection.

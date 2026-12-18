@@ -34,7 +34,7 @@
         system.addEventListener("change", apply);
         root.addEventListener("appearancechange", apply);
         const { previewZone, previewView } = root.dataset;
-        if ((link.get("z") || previewZone) !== previewZone || (link.get("view") || previewView) !== previewView) {
+        if (link.has("hour") || (link.get("z") || previewZone) !== previewZone || (link.get("view") || previewView) !== previewView) {
           root.classList.add("restoring");
         } else {
           // Paint the header first. The map and its controls can then appear

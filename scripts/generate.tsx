@@ -7,6 +7,7 @@
  * just the station records and route bounds used by search and framing.
  * The first zone also supplies the complete initial view before JS loads.
  */
+import { shortTurns, type Calendar } from "./short-turns";
 import { measureFont } from "./measure-font";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
@@ -91,7 +92,20 @@ for (const zone of zones) {
   const view = { visible: new Set(data.networks.keys()), showNames: true };
   const source = read(zone.sourceNotes);
   const initial = diagram ?? geo;
-  const index: Record<string, unknown> = { source, labels: data.labels };
+  // Compute walking connections once in projected coordinates. The viewer
+  // only has to check service membership for this small set of candidates.
+  const nearby = rail.stations.map(({ xy: [x, y] }, i) =>
+    rail.stations.flatMap((station, j) =>
+      i !== j && Math.hypot(x - station.xy[0], y - station.xy[1]) <= 0.0039 ? [j] : []
+    )
+  );
+  const calendar = zone.timetable ? json<Calendar>(zone.timetable) : undefined;
+  const index: Record<string, unknown> = {
+    source,
+    labels: data.labels,
+    nearby,
+    timetable: calendar && { profiles: calendar.profiles, routes: calendar.routes }
+  };
   for (const atlas of diagram ? [diagram, geo] : [geo]) {
     const type = atlas.data.schematic ? "schematic" : "geographic";
     const d = atlas.data;
@@ -102,21 +116,35 @@ for (const zone of zones) {
     // The client needs route bounds to frame a line. All track and coast vertices stay here.
     // Route order also pairs each source route with the corresponding
     // margins record below. Station order is shared with bookmarked IDs.
+    // Build every distinct service extent once. The slim catalog shares
+    // each margins object with the render pass below until it is serialized.
+    const groups = d.rail.routes.map((route) =>
+      [{ route, slots: [] as number[] }, ...shortTurns(d, route, calendar)].map(({ route, slots }) => {
+        const [x, y, u, v] = bounds(route.paths.flat());
+        return {
+          route,
+          slots,
+          frame: {
+            artwork: route.id,
+            paths: [
+              [
+                [x, y],
+                [u, v]
+              ]
+            ] as Path[],
+            margins: {} as Record<number, Insets>
+          }
+        };
+      })
+    );
+    const drawings = groups.flat();
     const slim = {
       ...d.rail,
       stations: d.rail.stations.map(({ xy, name, routes }) => ({ xy, name, routes })),
-      routes: d.rail.routes.map((route) => {
-        const [x, y, u, v] = bounds(route.paths.flat());
-        return {
-          ...route,
-          margins: {} as Record<number, Insets>,
-          paths: [
-            [
-              [x, y],
-              [u, v]
-            ]
-          ]
-        };
+      routes: groups.map(([full, ...turns]) => {
+        const { paths, margins } = full.frame;
+        const variants = turns.map(({ frame, slots }) => ({ ...frame, slots }));
+        return { ...full.route, paths, margins, variants };
       })
     };
     const levels = d.schematic ? overview : [...overview, 7200, 11800];
@@ -134,7 +162,7 @@ for (const zone of zones) {
     writeFileSync("dist/downloads/railmap-" + zone.id + "-" + type + ".svg", posterSvg);
     // Bundle a service's levels together. Choosing a line costs one small
     // request, and zooming it needs no additional foreground downloads.
-    const services = new Map(d.rail.routes.map((r) => [r.id, {} as Record<number, string>]));
+    const services = new Map(drawings.map(({ route }) => [route.id, {} as Record<number, string>]));
     for (const scale of levels) {
       const cam: Camera = {
         center,
@@ -142,10 +170,10 @@ for (const zone of zones) {
         width: Math.ceil(extent[0] * scale),
         height: Math.ceil(extent[1] * scale)
       };
-      for (const [i, route] of d.rail.routes.entries()) {
+      for (const { route, frame } of drawings) {
         const { markup, margins } = drawService(d, route, cam, measure);
         services.get(route.id)![scale] = markup;
-        slim.routes[i].margins[scale] = margins;
+        frame.margins[scale] = margins;
       }
       const scene = atlas.draw(cam);
       const mapped = scene
@@ -166,7 +194,7 @@ for (const zone of zones) {
           state: {
             data: d,
             posterSize: size,
-            geographic: data,
+            nearby,
             cam: start,
             view,
             zones,

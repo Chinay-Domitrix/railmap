@@ -71,6 +71,33 @@ Omit `--refresh` to reuse cached archives. Both regions share the Amtrak and nat
 in `public/zones/dc-*.json` and update the snapshot date in [services.json](../data/dc/services.json) when the service
 review is complete.
 
+## Service hours
+
+A zone can supply a `timetable` file and a `scheduleNote` in the [zone index](../public/zones/index.json). The default
+map includes every service. Hourly views use local clock time and combine both travel directions. The current sample
+covers December 16–22, 2026. PATH uses November 2–8 because its feed ends before the main sample. Metrorail uses
+[WMATA's published operating hours](https://www.wmata.com/news/metrorail-service-changes-take-effect-sunday-june-22.html)
+for the whole system. Individual stations can open later or close earlier. Airport shuttles without a usable timetable
+appear only in **All hours**.
+
+After refreshing either rail catalog, cache the rail archives for both regions and run the following command.
+
+```sh
+uv run --locked python scripts/timetable.py
+```
+
+Check that the sample weeks in [the compiler](../scripts/timetable.py) fall within the feeds' validity periods and
+update both schedule notes. Compare the output against the previous snapshot for unexpected missing services. The
+compiler resolves [GTFS](https://gtfs.org/documentation/schedule/reference/) service calendars and exceptions before
+assigning overnight trips to civil days. It includes an arrival when passengers can alight and a departure when
+passengers can board. A profile contains seven 24-bit masks, Monday first, with midnight in the low bit. The URL
+parameter `hour` runs from 0 (Monday at midnight) to 167 (Sunday at 11 PM).
+
+The `routes` table maps each station call to its profile. The `runs` table covers whole trips that serve the zone during
+that hour. This keeps a train crossing an hour boundary from appearing to turn back between stops. The
+[map compiler](../scripts/short-turns.ts) uses these patterns to trim the selected line to the branches in use. The
+overview preserves the underlying corridors of active lines. Full-network posters always include all hours.
+
 ## Refresh the New York data
 
 Install `curl` and run the following from the repository root. The first command replaces cached archives in
@@ -211,3 +238,15 @@ pnpm test:live
 Only the SHA-256 verifier and the 365-day expiration in `.local/checks/.dev.vars` go to Wrangler. Keep both local files
 private. A successful deployment invalidates the previous password. Discard the old backup once the live checks pass. To
 revoke access without a replacement, disable the `workers.dev` route for `railmap-checks` in Cloudflare.
+
+## Measure interaction under memory pressure
+
+Run `node tests/interaction.bench.mjs` after a production build. An optional first argument points to another built
+checkout. Compare runs on the same idle machine. The script opens both New York projections near Penn Station, reports
+the number of mounted map elements, and samples 48 frames each of dragging and wheel zoom plus ten station changes.
+Station samples end on the animation frame after the selected card title changes. Input is dispatched in the page, so
+these numbers exclude physical input and display latency.
+
+The Chromium session advertises a 2 GiB memory tier, requests a 96 MiB V8 old-space limit and a 64 MiB GPU budget,
+throttles the CPU threefold and sends a moderate memory pressure notification. These settings exercise the constrained
+cache and gesture code. They cannot reproduce every device's memory limits or compositor.

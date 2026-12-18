@@ -37,6 +37,9 @@ export type Zone = {
   coast: string;
   annotations: string;
   sourceNotes: string;
+  /** Optional local-hour timetable and its coverage notes. */
+  timetable?: string;
+  scheduleNote?: string;
   diagram?: string;
   paper?: string;
   /** Optional geographic enlargement for the poster, in longitude and latitude. */
@@ -65,6 +68,9 @@ export type Route = {
   continuations?: { boundary: number; stop: number }[];
   /** Pixel overhang of the focused labels beyond route bounds at each sheet level. */
   margins?: Record<number, Insets>;
+  /** Compact frames and asset IDs for scheduled short turns, if any. */
+  variants?: { slots: number[]; artwork: string; paths: Path[]; margins: Record<number, Insets> }[];
+  artwork?: string;
   approximate?: boolean;
   color?: string;
   note?: string;
@@ -99,6 +105,8 @@ export type Annotations = {
 export type View = {
   visible: Set<string>;
   showNames: boolean;
+  /** Monday midnight is zero. Undefined keeps all services visible. */
+  hour?: number;
   /** Index into rail.stations. Zero is a valid station. A pin and a line focus are exclusive. */
   selected?: number;
   highlight?: string;

@@ -314,12 +314,17 @@ export function drawCorridors(edges: Corridor[], data: ZoneData, cam: Camera) {
         indexes.push(routeInk.get(id)!);
       }
       const d = paint(lane, tips, radius, indexes, bar);
+      // Keep shared stripes and their white backing whenever any member
+      // runs. The print master always includes all services.
+      const membership = print ? "" : ` data-services="${ids.join(" ")}"`;
       const attrs = `data-net="${network}" d="${d}"`;
       if (len > Math.min(10, radius) * 2.2) {
         const casing = round(bar + (schematic ? 3.5 : 3));
-        tracks.push(`<path ${attrs} stroke="white" stroke-linecap="butt" stroke-width="${casing}"${dash}/>`);
+        tracks.push(
+          `<path ${attrs}${membership} stroke="white" stroke-linecap="butt" stroke-width="${casing}"${dash}/>`
+        );
       }
-      const service = print ? ` data-route="${ids[0]}"` : "";
+      const service = print ? ` data-route="${ids[0]}"` : membership;
       group.push(`<path ${attrs}${service} stroke="${color}" stroke-width="${round(bar)}"/>`);
       const hitWidth = round(Math.max(7, bar + 3));
       targets.push(

@@ -14,11 +14,14 @@ Railmap shows where subway, light rail, commuter rail, intercity trains, and air
   run.
 - Open **Appearance** to choose light or dark mode. By default, the map follows your device settings.
 - Search for a station to find connections or select a line to see its stops and branches.
+- Under **Rail networks**, open **All hours** to choose a day and hour in Eastern time. The map shows stops with a
+  scheduled arrival or departure in that hour. Select a line to see where those trains run. The time picker lists
+  [coverage limits](docs/maintenance.md#service-hours) for each region.
 - Select a shared stretch of track to see which services use it.
 - Filter by network and copy the URL to share your view, including the selected station or line.
 - Download an SVG, PNG, lossless JPEG XL, or lossy JPEG. **Full network** includes every service and station label. The
   geographic map pairs a regional overview with an enlarged city map. **Current view** keeps the zoom, visible networks,
-  selection, and color scheme on screen. Full-network posters use a light background.
+  selection, service hours, and color scheme on screen. Full-network posters use a light background.
 
 Railmap shows scheduled service as of each [region's data snapshot](docs/maintenance.md). Check with the operator for
 live departures and service changes.

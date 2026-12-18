@@ -38,12 +38,14 @@ function normalize(text: string) {
 /** Normalize names once when the picker opens. Leave the original wording
  * intact for display. Numeric targets are station indices, strings are routes. */
 export function searchIndex({ rail, labels, networks }: ZoneData) {
-  const stations = rail.stations.map(({ name }, target) => ({
-    target,
-    name,
-    operator: "",
-    keys: [name, labels.labels[name], ...(labels.aliases?.[name] || [])].filter(Boolean).map(normalize)
-  }));
+  const stations = rail.stations
+    .map(({ name }, target) => ({
+      target,
+      name,
+      operator: "",
+      keys: [name, labels.labels[name], ...(labels.aliases?.[name] || [])].filter(Boolean).map(normalize)
+    }))
+    .filter((item) => rail.stations[item.target].routes.length);
   const lines = rail.routes.map(({ id, name, network }) => {
     const keys = [normalize(name)];
     if (network === "subway") {

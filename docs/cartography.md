@@ -142,12 +142,12 @@ left after station labels. Stations omitted at a given scale remain searchable.
 
 ## Finding stations and lines
 
-The [search index](../src/search.ts) reads the full catalog, including services on hidden layers. Keep alternate station
-names in the zone's `aliases` and use `labels` for printed names. The index normalizes punctuation, ordinals, and common
-street suffixes. It ranks exact matches ahead of prefixes, whole word starts, and substrings. A station result carries
-its catalog index and a line result carries its route ID. The [Base UI combobox](../src/ui.tsx) manages keyboard
-navigation, dismissal, and focus. Check duplicate station names using the operator and subway service codes announced
-for each result.
+The [search index](../src/search.ts) includes hidden layers but respects the selected service hour. Keep alternate
+station names in the zone's `aliases` and use `labels` for printed names. The index normalizes punctuation, ordinals,
+and common street suffixes. It ranks exact matches ahead of prefixes, whole word starts, and substrings. A station
+result carries its catalog index and a line result carries its route ID. The [Base UI combobox](../src/ui.tsx) manages
+keyboard navigation, dismissal, and focus. Check duplicate station names using the operator and subway service codes
+announced for each result.
 
 ## Shorelines and boundaries
 
@@ -186,9 +186,13 @@ and check that each name is easy to associate with the right marker.
 
 ## SVG and viewer contract
 
-Panning changes the SVG `viewBox`. After zooming, the [viewer](../src/viewer.ts) chooses the closest sheet by scale
-ratio. It switches sheets at the geometric mean of adjacent scales. Check both sides of a transition when changing the
-levels or label priorities.
+During a drag, zoom or station jump the [viewer](../src/viewer.ts) translates and scales the mounted sheet relative to
+its last settled `viewBox`. The viewport clips the result. After 130 ms without another gesture the viewer updates the
+`viewBox`, clears the transform and renders at native resolution. Current-view exports flush this step before cloning
+the SVG. Moving a pin alone leaves the service and label filters untouched.
+
+The viewer chooses the closest sheet by scale ratio. It switches sheets at the geometric mean of adjacent scales. Check
+both sides of a transition when changing the levels or label priorities.
 
 Fit frames the measured outline, routes, symbols, and lettering between the controls. Both projections allow further
 zooming out. At the minimum, the viewer centers the zone and uses 55% of the scale that fits its bounds within a
@@ -212,8 +216,12 @@ After a view opens, the viewer prepares the other projection of the current zone
 click during preparation shares the download. An unfiltered mode switch can show a preview while the drawing loads.
 Filtered maps, station pins and highlighted services skip the preview because it would show the wrong selection.
 
-Each projection keeps two native scales and one service sprite. Only one scale per projection is mounted. The opaque
-foreground map covers the prepared maps, so the browser can reuse their layout and painted layers. SVG fragment
+On devices that report at most 4 GiB through `navigator.deviceMemory`, the viewer skips speculative preparation, keeps
+one native scale and releases the old projection on a switch. This browser hint describes a hardware tier. It does not
+measure free memory.
+
+Otherwise each projection keeps two native scales and one service sprite. Only one scale per projection is mounted. The
+opaque foreground map covers the prepared maps, so the browser can reuse their layout and painted layers. SVG fragment
 identifiers resolve across the entire document. Each additional drawing therefore needs its own mask, filter and clip
 path IDs. Only the active drawing exposes the hit targets, pin and selection. Visiting a third zone releases the unused
 zone's drawings and catalog.

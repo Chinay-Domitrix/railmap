@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
 
+import { periodLabel } from "./timetable";
 import { esc, scaleBar, type ZoneData } from "./geo";
 import type { Snapshot } from "./export";
 
@@ -22,7 +23,9 @@ export function swatches(data: ZoneData, id: string) {
  */
 export function footer({ cam, data, view, heading }: Pick<Snapshot, "cam" | "data" | "view"> & { heading?: string }) {
   const width = cam.width;
-  const nets = data.rail.networks.filter((n) => view.visible.has(n.id));
+  const nets = data.rail.networks.filter(
+    (n) => view.visible.has(n.id) && data.rail.routes.some((r) => r.network === n.id)
+  );
   const scale = scaleBar(cam);
   const cols = Math.max(1, Math.floor((width - 30) / 185));
   const height = 82 + Math.ceil(nets.length / cols) * 22;
@@ -31,6 +34,7 @@ export function footer({ cam, data, view, heading }: Pick<Snapshot, "cam" | "dat
     : data.schematic
       ? "Passenger rail schematic"
       : "Passenger rail";
+  const stamp = view.hour === undefined ? "" : periodLabel(view.hour) + " ET · ";
   const title = heading ?? data.zone.name + (width > 560 ? " · " + name : "");
   const sx = width - scale.length - 24;
   const caption = data.schematic
@@ -52,6 +56,6 @@ export function footer({ cam, data, view, heading }: Pick<Snapshot, "cam" | "dat
     .join("");
   return {
     height,
-    content: `<g transform="translate(0 ${cam.height})" font-size="12" font-weight="550" fill="#142238"><rect width="${width}" height="${height}" fill="white"/><path d="M0 0H${width}" stroke="#cad5dc"/><text x="20" y="30" font-size="16" font-weight="730">${esc(title)}</text>${caption}${labels}<text x="20" y="${height - 9}" font-weight="450" font-size="9" fill="#506072">${esc(data.rail.date)} · Railmap${data.zone.id === "ny" ? " · Newark AirTrain © OpenStreetMap contributors" : ""}</text></g>`
+    content: `<g transform="translate(0 ${cam.height})" font-size="12" font-weight="550" fill="#142238"><rect width="${width}" height="${height}" fill="white"/><path d="M0 0H${width}" stroke="#cad5dc"/><text x="20" y="30" font-size="16" font-weight="730">${esc(title)}</text>${caption}${labels}<text x="20" y="${height - 9}" font-weight="450" font-size="9" fill="#506072">${stamp}${esc(data.rail.date)} · Railmap${data.zone.id === "ny" && !stamp ? " · Newark AirTrain © OpenStreetMap contributors" : ""}</text></g>`
   };
 }

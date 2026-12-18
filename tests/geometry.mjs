@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { measureFont } from "../scripts/measure-font";
+import { shortTurns } from "../scripts/short-turns";
 import { drawCorridors } from "../src/corridors";
 import { Cartography } from "../src/map";
 import { corridors, geographicCorridors } from "../src/rail-graph";
@@ -182,4 +183,43 @@ test("printing fails explicitly if a station cannot sit on its tracks or fit its
     attributes: ""
   };
   assert.throws(() => page.placeAll([stop]), /No room for print labels — Harborside/);
+});
+
+test("short turns clip both ends of a straight and retain disconnected calls", () => {
+  const stations = [0, 1, 2, 3].map((x) => ({ xy: [x, 0] }));
+  const data = { rail: { stations } };
+  const route = {
+    id: "local",
+    paths: [
+      [
+        [0, 0],
+        [3, 0]
+      ]
+    ],
+    stopSequences: [[0, 1, 2, 3]]
+  };
+  const calendar = { profiles: [[0], [1]], runs: { local: [0, 1, 1, 0] } };
+  assert.deepEqual(shortTurns(data, route), []);
+  const [short] = shortTurns(data, route, calendar);
+  assert.deepEqual(short.route.paths, [
+    [
+      [1, 0],
+      [2, 0]
+    ]
+  ]);
+  assert.deepEqual(short.slots, [0]);
+  const disconnected = {
+    ...route,
+    paths: [
+      [
+        [0, 0],
+        [1, 0]
+      ],
+      [
+        [2, 0],
+        [3, 0]
+      ]
+    ]
+  };
+  assert.deepEqual(shortTurns(data, disconnected, calendar), []);
 });

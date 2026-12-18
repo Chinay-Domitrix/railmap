@@ -9,7 +9,7 @@
  */
 import "./style.css";
 import manifest from "../public/zones/index.json";
-import { Sheet, Viewer, nearestLevel, downloadDrawing, type Catalog } from "./viewer";
+import { Sheet, Viewer, lowMemory, nearestLevel, downloadDrawing, type Catalog } from "./viewer";
 import {
   bounds,
   project,
@@ -42,6 +42,7 @@ let view: View = { visible: new Set(), showNames: true };
 const zones = (manifest as Zone[]).map((zone) => ({ ...zone, catalog: "/zones/" + zone.id + "-index.json" }));
 type RegisteredZone = (typeof zones)[number];
 let data: ZoneData, atlas: Sheet, geographic: Sheet, schematic: Sheet | undefined;
+let moving = false;
 let frame = 0,
   lastUi = "",
   lastPanel = "";
@@ -95,7 +96,8 @@ function render() {
   frame = 0;
   if (!atlas) return;
   constrain();
-  viewer.update(atlas, cam, view);
+  viewer.update(atlas, cam, view, moving);
+  moving = false;
   document.querySelector("main")!.classList.toggle("detailed", cam.scale > (data.schematic ? 1450 : 2600));
   document.querySelector("main")!.classList.toggle("schematic", !!data.schematic);
   // The map style only affects the header. Reuse network controls when
@@ -105,6 +107,7 @@ function render() {
     expanded,
     panel,
     view.showNames,
+    view.hour,
     [...view.visible],
     cam.scale < maxZoom(),
     cam.scale > minimum.scale
@@ -122,7 +125,7 @@ function render() {
   if (!data.schematic) {
     const scale = scaleBar(cam);
     $("scale").style.width = scale.length + "px";
-    $("scale").textContent = scale.label;
+    if ($("scale").textContent !== scale.label) $("scale").textContent = scale.label;
   }
 
   $("tooltip").hidden = true;
@@ -149,6 +152,7 @@ function savePosition() {
   q.set("view", data.schematic ? "schematic" : "geographic");
   if (view.visible.size !== data.networks.size) q.set("networks", [...view.visible].join(","));
   if (!view.showNames) q.set("labels", "0");
+  if (view.hour !== undefined) q.set("hour", String(view.hour));
   if (view.highlight) q.set("line", view.highlight);
   if (view.selected !== undefined) q.set("station", String(view.selected));
   history.replaceState(null, "", "#" + q.toString());
@@ -160,7 +164,8 @@ function draw() {
 }
 
 /** Move in world coordinates. Clamp immediately so the next pointer event sees the actual scale. */
-function position(center: XY, scale: number) {
+function position(center: XY, scale: number, gesture = false) {
+  moving = gesture;
   cam.center = center;
   cam.scale = scale;
   constrain();
@@ -170,7 +175,7 @@ function position(center: XY, scale: number) {
 /** Activate a projection and its bounds together. Geographic-only zones have no schematic sheet. */
 function setMap(mode: string) {
   atlas = mode === "schematic" && schematic ? schematic : geographic;
-  data = atlas.data;
+  data = atlas.atHour(view.hour);
   overview = networkFrame();
   minimum = minimumFrame();
 }
@@ -193,7 +198,13 @@ function switchView(mode: string) {
     // filtered map, station pin or service selection.
     const id = atlas.drawingId(cam.scale);
     const hint = landings[data.zone.id]?.[data.schematic ? "schematic" : "geographic"];
-    if (hint && !atlas.cached(id) && view.showNames && view.visible.size === data.networks.size) {
+    if (
+      view.hour === undefined &&
+      hint &&
+      !atlas.cached(id) &&
+      view.showNames &&
+      view.visible.size === data.networks.size
+    ) {
       const image = showPreview(id, hint, cam);
       render();
       void viewer.ready().then(() => image.remove());
@@ -315,7 +326,7 @@ function zoom(k: number, p: XY = [cam.width / 2, cam.height / 2]) {
   cam.scale *= k;
   constrain();
   const after = world(cam, p);
-  position([cam.center[0] + fixed[0] - after[0], cam.center[1] + fixed[1] - after[1]], cam.scale);
+  position([cam.center[0] + fixed[0] - after[0], cam.center[1] + fixed[1] - after[1]], cam.scale, true);
 }
 
 function toggleLayers(show: boolean) {
@@ -353,7 +364,7 @@ function station(i: number, focus = true) {
   if (focus) {
     for (const r of s.routes) view.visible.add(data.routes.get(r)!.network);
     const frame = stationFrame(atlas, s.xy);
-    position(frame.center, frame.scale);
+    position(frame.center, frame.scale, true);
   }
   const previous = view.highlight;
   closeDetail();
@@ -383,14 +394,17 @@ function line(id: string, focus = true) {
  */
 function inspectTrack(id: string, p: XY) {
   const { left, top } = map.getBoundingClientRect();
-  const ids = new Set([id]);
+  const ids = new Set<string>();
+  if (data.routes.has(id)) ids.add(id);
   for (const el of document.elementsFromPoint(p[0] + left, p[1] + top)) {
     if (!(el instanceof SVGElement) || !viewer.active.contains(el)) continue;
     const services = el.dataset.corridor || el.dataset.services || el.dataset.route;
-    if (services) for (const r of services.split(" ")) if (view.visible.has(data.routes.get(r)!.network)) ids.add(r);
+    if (services)
+      for (const r of services.split(" "))
+        if (data.routes.has(r) && view.visible.has(data.routes.get(r)!.network)) ids.add(r);
   }
   if (ids.size === 1) {
-    line(id);
+    line([...ids][0]);
     return;
   }
   closeDetail();
@@ -422,7 +436,8 @@ document.addEventListener("keydown", (e) => {
         x + delta * (Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft")),
         y + delta * (Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp"))
       ],
-      cam.scale
+      cam.scale,
+      true
     );
   }
 });
@@ -497,7 +512,8 @@ map.addEventListener("pointermove", (e) => {
       cam.center[0] + (prev.point[0] - next.point[0]) / cam.scale,
       cam.center[1] + (prev.point[1] - next.point[1]) / cam.scale
     ],
-    cam.scale
+    cam.scale,
+    true
   );
 });
 
@@ -577,6 +593,7 @@ function defaultView(sheet: Sheet): View {
 // Coalesce rapid changes, including multiple changes to the layer filters.
 let preparation = 0;
 function schedulePreparation() {
+  if (lowMemory) return;
   clearTimeout(preparation);
   void viewer.ready().then(() => {
     clearTimeout(preparation);
@@ -592,7 +609,7 @@ function prepareAlternate() {
   const { selected, highlight } = view;
   let frame: Framing;
   if (selected !== undefined) frame = stationFrame(other, other.data.rail.stations[selected].xy);
-  else if (highlight) frame = serviceFrame(other, other.data.routes.get(highlight)!);
+  else if (highlight) frame = serviceFrame(other, other.atHour(view.hour).routes.get(highlight)!);
   else frame = landingFrame(other, expanded);
   void viewer.prepare(other, { ...cam, ...frame }, { ...view, visible: new Set(view.visible) }).catch(() => {
     // A failed prediction must leave the current map usable. A click retries.
@@ -656,7 +673,7 @@ function pressZone(zone: RegisteredZone) {
   const target = destination(zone);
   if (target) {
     pressedZone = requestZone(zone, target.id);
-    pressPreview(target.id);
+    if (view.hour === undefined) pressPreview(target.id);
   }
 }
 
@@ -674,7 +691,7 @@ function takeRequest(zone: RegisteredZone) {
 async function loadDestination(zone: RegisteredZone, request: ReturnType<typeof takeRequest>) {
   if (!request) return sheetsFor(zone);
   const { id, mode, bounds, camera } = request.target;
-  showPreview(id, bounds, { ...cam, ...camera });
+  if (view.hour === undefined) showPreview(id, bounds, { ...cam, ...camera });
   const resources = await request.resources;
   if (!resources) throw Error("Missing zone data");
   const [region, bytes] = resources;
@@ -730,11 +747,15 @@ async function changeZone(zone: RegisteredZone, params?: URLSearchParams) {
   // Only startup supplies URL parameters. Read the active mode after the
   // fetch so a toggle made while the new catalog loads also carries over.
   const useGeographic = params ? params.get("view") === "geographic" : !data.schematic;
+  // A slot is relative to the destination's local week, never the device clock.
+  const hour = params?.has("hour") ? Number(params.get("hour")) : view.hour;
+  view = defaultView(geographic);
+  if (geographic.catalog.timetable && hour !== undefined && Number.isInteger(hour) && hour >= 0 && hour < 168)
+    view.hour = hour;
   setMap(useGeographic ? "geographic" : "schematic");
   // A bookmarked view can mount its controls before its SVG arrives. Keep
   // the preview cached for a return trip, but never reveal it under those controls.
   if (params && (atlas !== initial || !embedded)) viewer.active.replaceChildren();
-  view = defaultView(atlas);
   reset();
   if (params?.has("networks"))
     view.visible = new Set(
@@ -775,7 +796,7 @@ const controls = {
       pendingZone: navigation?.zone,
       cam,
       data,
-      geographic: geographic.data,
+      nearby: geographic.catalog.nearby,
       posterSize: atlas.projection.posterSize,
       view,
       zones,
@@ -787,7 +808,17 @@ const controls = {
       canZoomOut: cam.scale > minimum.scale
     };
   },
-  ready: () => viewer.ready(),
+  ready: () => viewer.ready(true),
+  setHour(hour?: number) {
+    view.hour = hour;
+    data = atlas.atHour(hour);
+    if (panel?.type === "corridor" || (view.highlight && !data.routes.has(view.highlight))) closeDetail();
+    if (view.highlight) {
+      const frame = serviceFrame(atlas, data.routes.get(view.highlight)!);
+      position(frame.center, frame.scale);
+    }
+    draw();
+  },
   station,
   line,
   showNetwork,
@@ -799,6 +830,8 @@ const controls = {
   reset,
   toggleLayers,
   home() {
+    view.hour = undefined;
+    data = atlas.data;
     view.showNames = true;
     view.visible = new Set(data.networks.keys());
     reset();
