@@ -113,6 +113,50 @@ test("selecting an outside stripe lists the entire visible Hudson corridor", asy
   await expect(details).not.toContainText("Amtrak");
 });
 
+test("Back retraces a station and line to the Hamilton–Trenton corridor", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 610 });
+  await page.goto("/#z=ny&view=schematic&lon=0.1&lat=0.985&s=2700");
+  const sheet = page.locator("#map[data-ready] > svg");
+  await expect(sheet).toHaveAttribute("data-sheet", "ny-schematic-2700");
+  // The stripe continues well past Hamilton. Click halfway between the two
+  // station markers so the hit test selects this specific stretch of track.
+  const point = await sheet.locator('g[data-st="352"], g[data-st="353"]').evaluateAll(([a, b]: SVGGElement[]) => {
+    const start = new DOMPoint().matrixTransform(a.getScreenCTM()!);
+    const end = new DOMPoint().matrixTransform(b.getScreenCTM()!);
+    return { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  });
+  await page.mouse.click(point.x, point.y);
+  const card = page.locator("#detail");
+  const heading = card.locator("h2");
+  const services = card.locator(".serviceGroup button");
+  await expect(heading).toHaveText("Lines here");
+  await expect(card.locator(".serviceGroup .subhead")).toHaveText(["Amtrak", "NJ Transit"]);
+  const corridor = await services.allTextContents();
+  expect(corridor).toContain("Northeast Corridor");
+  expect(corridor).not.toContain("Empire Service");
+  const original = page.url();
+  const offset = await card.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+    return el.scrollTop;
+  });
+  expect(offset).toBeGreaterThan(0);
+  await card.getByRole("button", { name: "Northeast Regional" }).click();
+  await expect(heading).toHaveText("Northeast Regional");
+  await card.getByRole("button", { name: "Trenton", exact: true }).click();
+  await expect(heading).toHaveText("Trenton");
+  await card.locator(".back").click();
+  await expect(heading).toHaveText("Northeast Regional");
+  await expect(sheet.locator('#selection[data-service="amtrak-88"]')).toBeVisible();
+  await card.locator(".back").click();
+  await expect(heading).toHaveText("Lines here");
+  await expect(services).toHaveText(corridor);
+  await expect(card.locator(".back")).toHaveCount(0);
+  await expect(card).toHaveJSProperty("scrollTop", offset);
+  await expect(page).toHaveURL(original);
+  await expect(sheet).toHaveAttribute("data-sheet", "ny-schematic-2700");
+  await expect(sheet.locator("#selection, #pin")).toHaveCount(0);
+});
+
 test("a forged zone link cannot request a different catalog", async ({ page }) => {
   const catalogs: string[] = [];
   await page.route("**/*.json", async (route) => {

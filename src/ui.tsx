@@ -7,7 +7,16 @@
  * effects and event handlers. Send map operations through Controls so search,
  * buttons and keyboard gestures use the same camera and zoom limits.
  */
-import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode
+} from "react";
 import { flushSync } from "react-dom";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { borderDashes, borderInk } from "./borders";
@@ -56,16 +65,13 @@ import type { Format } from "./export";
 import { hourLabel, periodLabel, weekdays } from "./timetable";
 import { footer, swatches } from "./key";
 
-/**
- * Only one detail panel is mounted. A line remembers its originating station
- * index in prev. A station remembers its originating line ID in previous.
- * These fields describe a one-step Back action, independent of browser history.
- */
+/** One visit to a detail card. The map controller owns the order of visits. */
 export type Panel =
   | { type: "network"; id: string }
-  | { type: "line"; id: string; prev?: number }
-  | { type: "station"; i: number; previous?: string }
+  | { type: "line"; id: string }
+  | { type: "station"; i: number }
   | { type: "corridor"; routes: string[] };
+const scrollPositions = new WeakMap<Panel, number>();
 type Props = { ctrl: Controls };
 const cssColor = (color: string) => ({ "--color": color }) as CSSProperties;
 function Modal({ title, children, id }: { title: string; children: ReactNode; id: string }) {
@@ -718,12 +724,23 @@ function Networks({ ctrl }: Props) {
  * branch boundaries when showing a journey.
  */
 function Details({ ctrl, panel: p }: Props & { panel: Panel }) {
-  const { data, nearby: neighbors } = ctrl.state;
+  const { data, nearby: neighbors, hasPreviousDetail } = ctrl.state;
   const { routes, networks, rail } = data;
+  // Save the offset when React detaches the card. Reusing the original panel
+  // on Back restores a long list without keeping its DOM or tracking every scroll.
+  const restoreScroll = useCallback(
+    (card: HTMLDivElement) => {
+      card.scrollTop = scrollPositions.get(p) ?? 0;
+      return () => {
+        scrollPositions.set(p, card.scrollTop);
+      };
+    },
+    [p]
+  );
   let title = "",
     subtitle = "",
     content: ReactNode,
-    back: (() => void) | undefined;
+    back = hasPreviousDetail ? ctrl.backToDetail : undefined;
   function lineButton(id: string) {
     const r = routes.get(id)!;
     return (
@@ -779,7 +796,6 @@ function Details({ ctrl, panel: p }: Props & { panel: Panel }) {
     subtitle =
       count > 1 ? count + " networks · " + station.routes.length + " services" : description(data, station.routes);
     if (!station.routes.length) subtitle = "No scheduled stops this hour.";
-    if (p.previous && routes.has(p.previous)) back = () => ctrl.line(p.previous!);
     content = (
       <>
         {nearby.length > 0 && (
@@ -799,7 +815,8 @@ function Details({ ctrl, panel: p }: Props & { panel: Panel }) {
     const count = new Set(r.stopSequences.flat()).size;
     title = r.name;
     subtitle = network.name + " · " + count + (count === 1 ? " station" : " stations");
-    back = p.prev === undefined ? () => ctrl.showNetwork(r.network) : () => ctrl.station(p.prev!);
+    // A direct link to a line has no originating card.
+    back ??= () => ctrl.showNetwork(r.network);
     content = (
       <>
         {r.note && <p>{r.note}</p>}
@@ -833,7 +850,7 @@ function Details({ ctrl, panel: p }: Props & { panel: Panel }) {
     content = services(p.routes);
   }
   return (
-    <div id="detail" className="card" key={title}>
+    <div id="detail" className="card" key={title} ref={restoreScroll}>
       <div className="title">
         <div>
           {back && (

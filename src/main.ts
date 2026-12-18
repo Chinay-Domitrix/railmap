@@ -51,6 +51,11 @@ type Framing = Pick<Camera, "center" | "scale">;
 let overview: Framing;
 let minimum: Framing;
 
+// Keep the panel trail out of the URL and the per-frame render key. A corridor
+// is the exact set of services hit by the pointer, which a route ID cannot recover.
+type DetailVisit = Framing & { panel: Panel; schematic?: boolean; visible: Set<string> };
+let detailHistory: DetailVisit[] = [];
+
 /**
  * Keep the tightest view tied to the last compiled sheet. Smaller screens
  * need more surrounding track to keep the next station visible.
@@ -106,6 +111,7 @@ function render() {
     data.zone.id,
     expanded,
     panel,
+    detailHistory.length,
     view.showNames,
     view.hour,
     [...view.visible],
@@ -190,9 +196,10 @@ function switchView(mode: string) {
   clearPreview();
   const { selected, highlight } = view;
   setMap(mode);
-  if (selected !== undefined) station(selected);
-  else if (highlight) line(highlight);
-  else {
+  if (selected !== undefined || highlight) {
+    const frame = selectionFrame(atlas);
+    position(frame.center, frame.scale);
+  } else {
     reset();
     // The static sheet has every network and label. Never flash it over a
     // filtered map, station pin or service selection.
@@ -335,13 +342,45 @@ function toggleLayers(show: boolean) {
   render();
 }
 
-/** Clear both focus modes before opening another panel. The scheduled draw sees the final state. */
-function closeDetail() {
-  panel = undefined;
-  delete view.highlight;
-  delete view.selected;
+/** The detail card and the map always describe the same selection. */
+function displayDetail(next?: Panel) {
+  panel = next;
+  view.highlight = next?.type === "line" ? next.id : undefined;
+  view.selected = next?.type === "station" ? next.i : undefined;
   draw();
 }
+
+/** Save the camera before a line or station moves it. Never retain the SVG or a mounted card. */
+function openDetail(next: Panel) {
+  if (panel) {
+    detailHistory.push({
+      panel,
+      schematic: data.schematic,
+      center: cam.center,
+      scale: cam.scale,
+      visible: new Set(view.visible)
+    });
+  }
+  displayDetail(next);
+}
+
+/** Restore one visit without recording the panel we just left as another destination. */
+function backToDetail() {
+  const previous = detailHistory.pop();
+  if (!previous) return; // A second click can arrive before React replaces the Back button.
+  displayDetail(previous.panel);
+  view.visible = previous.visible;
+  // Diagram coordinates and geographic coordinates are unrelated. When the
+  // projection changed, keep the current mode and frame the restored selection.
+  const frame = previous.schematic === data.schematic ? previous : selectionFrame(atlas);
+  position(frame.center, frame.scale);
+}
+
+function closeDetail() {
+  detailHistory = [];
+  displayDetail();
+}
+
 function showNetwork(id: string) {
   closeDetail();
   view.visible.add(id);
@@ -357,30 +396,24 @@ function stationFrame(sheet: Sheet, [x, y]: XY): Framing {
   };
 }
 
-/** Focus by station index, retaining the route for Back. Pass false to restore a saved camera. */
+/** Focus by station index. Pass false to restore a saved camera. */
 function station(i: number, focus = true) {
   const s = data.rail.stations[i];
   if (!s) return;
+  openDetail({ type: "station", i });
   if (focus) {
     for (const r of s.routes) view.visible.add(data.routes.get(r)!.network);
     const frame = stationFrame(atlas, s.xy);
     position(frame.center, frame.scale, true);
   }
-  const previous = view.highlight;
-  closeDetail();
-  panel = { type: "station", i, previous };
-  view.selected = i;
 }
 
 /** Show the route and its operator. Skip automatic framing when restoring an explicit camera. */
 function line(id: string, focus = true) {
   const r = data.routes.get(id);
   if (!r) return;
-  const prev = view.selected;
-  closeDetail();
+  openDetail({ type: "line", id });
   view.visible.add(r.network);
-  view.highlight = id;
-  panel = { type: "line", id, prev };
   if (focus) {
     const frame = serviceFrame(atlas, r);
     position(frame.center, frame.scale);
@@ -601,16 +634,18 @@ function schedulePreparation() {
   });
 }
 
-/** Predict the same camera the mode switch will choose, including pins
- * and highlighted routes. Skip redundant work during ordinary pans. */
+/** Use the same camera for preloading, changing projection and returning to a selection. */
+function selectionFrame(sheet: Sheet) {
+  const { selected, highlight } = view;
+  if (selected !== undefined) return stationFrame(sheet, sheet.data.rail.stations[selected].xy);
+  if (highlight) return serviceFrame(sheet, sheet.atHour(view.hour).routes.get(highlight)!);
+  return landingFrame(sheet, expanded);
+}
+
 function prepareAlternate() {
   const other = data.schematic ? geographic : schematic;
   if (!other) return;
-  const { selected, highlight } = view;
-  let frame: Framing;
-  if (selected !== undefined) frame = stationFrame(other, other.data.rail.stations[selected].xy);
-  else if (highlight) frame = serviceFrame(other, other.atHour(view.hour).routes.get(highlight)!);
-  else frame = landingFrame(other, expanded);
+  const frame = selectionFrame(other);
   void viewer.prepare(other, { ...cam, ...frame }, { ...view, visible: new Set(view.visible) }).catch(() => {
     // A failed prediction must leave the current map usable. A click retries.
   });
@@ -802,6 +837,7 @@ const controls = {
       zones,
       expanded,
       panel,
+      hasPreviousDetail: detailHistory.length > 0,
       sources,
       canSwitch: !!schematic,
       canZoomIn: cam.scale < maxZoom(),
@@ -812,6 +848,11 @@ const controls = {
   setHour(hour?: number) {
     view.hour = hour;
     data = atlas.atHour(hour);
+    // A corridor hit reflects the old timetable. A line that no longer runs
+    // cannot be drawn. Stations and networks resolve their menus at render time.
+    detailHistory = detailHistory.filter(
+      ({ panel }) => panel.type !== "corridor" && (panel.type !== "line" || data.routes.has(panel.id))
+    );
     if (panel?.type === "corridor" || (view.highlight && !data.routes.has(view.highlight))) closeDetail();
     if (view.highlight) {
       const frame = serviceFrame(atlas, data.routes.get(view.highlight)!);
@@ -822,6 +863,7 @@ const controls = {
   station,
   line,
   showNetwork,
+  backToDetail,
   closeDetail,
   switchView,
   pressZone,

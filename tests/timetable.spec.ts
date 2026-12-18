@@ -91,6 +91,25 @@ test("an inactive line closes and leaves search", async ({ page }) => {
   await expect(page.getByText("No stations or lines found.")).toBeVisible();
 });
 
+test("Back uses the current schedule and skips a service once it stops running", async ({ page }) => {
+  await page.goto("/#hour=8&station=352");
+  const card = page.locator("#detail");
+  await expect(card.locator("h2")).toHaveText("Trenton");
+  await card.getByRole("button", { name: "Northeast Regional" }).click();
+  await card.getByRole("button", { name: "Newark Penn", exact: true }).click();
+  await selectHour(page, 9);
+  await card.locator(".back").click();
+  await expect(card.locator("h2")).toHaveText("Northeast Regional");
+  await expect(card.locator("ol")).toContainText("Princeton Junction");
+  await card.getByRole("button", { name: "Newark Penn", exact: true }).click();
+  await selectHour(page, 2);
+  await expect(card.locator("h2")).toHaveText("Newark Penn");
+  await card.locator(".back").click();
+  await expect(card.locator(".back")).toHaveCount(0);
+  await expect(card.locator("h2")).toHaveText("Trenton");
+  await expect(card).not.toContainText("Northeast Regional");
+});
+
 test("a bookmarked station explains missing service", async ({ page }) => {
   await page.goto("/#z=dc&hour=146&station=147");
   await expect(page.locator("#detail")).toContainText("No scheduled stops this hour");

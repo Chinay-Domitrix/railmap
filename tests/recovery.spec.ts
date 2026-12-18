@@ -13,10 +13,18 @@ async function visit(page: Page, hash = "") {
 test("a station link preserves the camera and Back returns from a branch to its hub", async ({ page }) => {
   await visit(page, "#station=4&s=1650&lon=0.79&lat=0.57");
   await expect(page.locator("#detail h2")).toHaveText("Grand Central");
+  const original = page.url();
   await page.locator("#detail").getByText("Babylon Branch", { exact: true }).click();
   await expect(page.locator("#detail section").nth(1)).toContainText("Branch");
-  await page.locator("#detail .back").click();
+  // Both clicks can reach the old button before the next animation frame.
+  await page.locator("#detail .back").evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
   await expect(page.locator("#detail h2")).toHaveText("Grand Central");
+  await expect(page).toHaveURL(original);
+  await expect(page.locator("#detail .back")).toHaveCount(0);
+  await expect(page.locator("#map #pin")).toBeAttached();
 });
 
 test("a single-line network, a route note and an alternate projection retain their details", async ({ page }) => {
@@ -30,6 +38,10 @@ test("a single-line network, a route note and an alternate projection retain the
   await page.locator("#geographic").click();
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
   await expect(page.locator("#detail")).toContainText("Replacement buses");
+  await page.locator("#detail .back").click();
+  await expect(page.locator("#detail h2")).toHaveText("Metro-North Railroad");
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
+  await expect(page.locator("#map #selection")).toHaveCount(0);
 });
 
 test("unknown station and invalid geographic coordinates leave the map usable", async ({ page }) => {
