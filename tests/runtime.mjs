@@ -12,9 +12,18 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
+import { project, scaleBar } from "../src/geo.ts";
 import { encodeJxl } from "../src/jxl.ts";
 import vite from "../vite.config.ts";
 import playwright from "../playwright.config.ts";
+
+test("a geographic camera corrects the scale bar for latitude", () => {
+  const camera = { width: 1366, height: 840, scale: 6900 };
+  // At 60 degrees north the same Mercator distance spans half as many miles.
+  const bar = (latitude) => scaleBar({ ...camera, center: project([0, latitude]) });
+  assert.deepEqual(bar(0), { label: "1 mi", length: 100 });
+  assert.deepEqual(bar(60), { label: "0.5 mi", length: 100 });
+});
 
 test("local coverage builds use their own preview and preserve source locations", () => {
   assert.equal(vite.build.sourcemap, true);
