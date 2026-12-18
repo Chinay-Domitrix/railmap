@@ -624,7 +624,6 @@ main {
 }
 .searchPopup [role="option"],
 .list button {
-  --row-inset: 10px;
   display: flex;
   align-items: center;
   border-radius: 7px;
@@ -633,22 +632,17 @@ main {
   width: 100%;
   justify-content: start;
   text-align: left;
-  padding: 10px var(--row-inset);
+  padding: 10px;
   gap: 12px;
   font-size: 13px;
   line-height: 1.4;
 }
-/* Keep dividers inside each service group without changing row height or hit areas. */
-.serviceRow + .serviceRow {
-  position: relative;
-}
-.serviceRow + .serviceRow::before {
+/* Align the separator between operators with the inset of their headings. */
+.serviceGroup + .serviceGroup::before {
   content: "";
-  position: absolute;
-  top: 0;
-  inset-inline: var(--row-inset);
+  display: block;
+  margin: 4px 10px;
   border-top: 1px solid var(--line);
-  pointer-events: none;
 }
 .searchPopup [role="option"][data-highlighted] {
   background: #edf3fa;
