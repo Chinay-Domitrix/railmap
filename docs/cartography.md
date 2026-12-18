@@ -206,9 +206,14 @@ and check that each name is easy to associate with the right marker.
 ## SVG and viewer contract
 
 During a drag, zoom or station jump the [viewer](../src/viewer.ts) translates and scales the mounted sheet relative to
-its last settled `viewBox`. The viewport clips the result. After 130 ms without another gesture the viewer updates the
-`viewBox`, clears the transform and renders at native resolution. Current-view exports flush this step before cloning
-the SVG. Moving a pin alone leaves the service and label filters untouched.
+its last settled `viewBox`. The viewport clips the result. A drag or pinch stays active until the last pointer is
+released or canceled, even when touch events arrive slowly.
+
+After release, or after the last wheel or keyboard input, the viewer starts its idle timer on the next animation frame.
+This keeps the cost of painting a dense map out of the idle interval. The delay is twice the measured frame time,
+bounded to 130–320 ms. Further movement cancels the redraw. When the camera settles, the viewer updates the `viewBox`,
+clears the transform and renders at native resolution. Current-view exports flush this step before cloning the SVG.
+Moving a pin alone leaves the service and label filters untouched.
 
 The viewer chooses the closest sheet by scale ratio. It switches sheets at the geometric mean of adjacent scales. Check
 both sides of a transition when changing the levels or label priorities.

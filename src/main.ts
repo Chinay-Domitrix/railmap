@@ -31,6 +31,9 @@ import { clearPreview, landings, pressPreview, showPreview, type DiagramFrame } 
 import type { Panel } from "./ui";
 const $ = (id: string) => document.getElementById(id)!;
 const map = $("viewport");
+// The viewport is fixed below the header. Read its origin at the same time
+// as its size so a wheel or pinch event never forces layout of a moving SVG.
+let viewportBounds = map.getBoundingClientRect();
 let panel: Panel | undefined,
   expanded = true,
   sources = "";
@@ -95,7 +98,7 @@ function constrain() {
 /**
  * Synchronize the SVG, controls and URL after state changes. The control key
  * omits the exact camera center and scale so a pan normally adjusts only the
- * viewBox. Write the final URL after rapid movements settle.
+ * sheet transform. Write the final URL after rapid movements settle.
  */
 function render() {
   cancelAnimationFrame(frame);
@@ -427,7 +430,7 @@ function line(id: string, focus = true) {
  * Open a chooser when the topmost painted path alone is ambiguous.
  */
 function inspectTrack(id: string, p: XY) {
-  const { left, top } = map.getBoundingClientRect();
+  const { left, top } = viewportBounds;
   const ids = new Set<string>();
   if (data.routes.has(id)) ids.add(id);
   for (const el of document.elementsFromPoint(p[0] + left, p[1] + top)) {
@@ -478,8 +481,7 @@ document.addEventListener("keydown", (e) => {
 
 /** Convert browser client coordinates to map pixels below the header. */
 function local(e: MouseEvent): XY {
-  const { left, top } = map.getBoundingClientRect();
-  return [e.clientX - left, e.clientY - top];
+  return [e.clientX - viewportBounds.left, e.clientY - viewportBounds.top];
 }
 const touching = new Map<number, XY>();
 
@@ -501,14 +503,16 @@ function target(e: MouseEvent) {
 }
 map.addEventListener("pointerdown", (e) => {
   if (e.button !== 0 || !data) return;
+  const point = local(e);
   if (!touching.size) {
+    viewer.beginDrag();
     moved = false;
-    down = local(e);
+    down = point;
     // Pointer capture retargets later events to the map. Preserve the
     // original station or stripe until release decides between tap and drag.
     hit = target(e);
   } else moved = true;
-  touching.set(e.pointerId, local(e));
+  touching.set(e.pointerId, point);
   map.setPointerCapture(e.pointerId);
   map.classList.add("dragging");
   $("tooltip").hidden = true;
@@ -555,6 +559,7 @@ map.addEventListener("pointermove", (e) => {
 function release(e: PointerEvent) {
   if (!touching.delete(e.pointerId)) return;
   if (!touching.size) {
+    viewer.endDrag();
     map.classList.remove("dragging");
     if (!moved && e.type === "pointerup") {
       if (hit?.st) station(+hit.st);
@@ -584,6 +589,7 @@ map.addEventListener(
   { passive: false }
 );
 new ResizeObserver(() => {
+  viewportBounds = map.getBoundingClientRect();
   cam.width = map.clientWidth;
   cam.height = map.clientHeight;
   if (atlas) refreshOverview();

@@ -137,13 +137,26 @@ test("two touch points zoom around the midpoint and release capture", async ({ p
   const session = await context.newCDPSession(page);
   await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
   const before = scale(page);
+  const sheet = page.locator("#map > svg");
+  const original = await sheet.getAttribute("viewBox");
+  const start = Date.now();
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(start + 1000);
   const touch = async (type: "touchStart" | "touchMove" | "touchEnd", points: number[]) =>
     session.send("Input.dispatchTouchEvent", { type, touchPoints: points.map((x, id) => ({ x, y: 380, id })) });
   await touch("touchStart", [600, 800]);
   await touch("touchMove", [500, 900]);
+  // Slow touch delivery and a deliberate pause look alike. Neither ends
+  // the pinch while the browser still has the fingers down.
+  await page.clock.runFor(350);
+  expect(await sheet.getAttribute("viewBox")).toBe(original);
+  expect(await sheet.evaluate((svg) => svg.style.transform)).toContain("scale(");
   await touch("touchEnd", []);
+  await page.clock.runFor(250);
+  await expect(sheet).not.toHaveAttribute("viewBox", original!);
+  expect(await sheet.evaluate((svg) => svg.style.transform)).toBe("");
   await expect.poll(() => scale(page)).toBeGreaterThan(before);
-  await expect(page.locator("#map")).not.toHaveClass(/dragging/);
+  await expect(page.locator("#viewport")).not.toHaveClass(/dragging/);
   await expect(page.locator("#detail")).toBeHidden();
 });
 

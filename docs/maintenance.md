@@ -342,8 +342,10 @@ revoke access without a replacement, disable the `workers.dev` route for `railma
 Run `node tests/interaction.bench.mjs` after a production build. An optional first argument points to another built
 checkout. Compare runs on the same idle machine. The script opens both New York projections near Penn Station, reports
 the number of mounted map elements, and samples 48 frames each of dragging and wheel zoom plus ten station changes.
-Station samples end on the animation frame after the selected card title changes. Input is dispatched in the page, so
-these numbers exclude physical input and display latency.
+During a continuous drag or wheel zoom, `viewBoxWrites` should stay at zero even when a frame exceeds 130 ms. The
+counter stops before the final redraw at native resolution. Separate station selections may trigger redraws. Station
+samples end on the animation frame after the selected card title changes. Input is dispatched in the page, so these
+numbers exclude physical input and display latency.
 
 The Chromium session advertises a 2 GiB memory tier, requests a 96 MiB V8 old-space limit and a 64 MiB GPU budget,
 throttles the CPU threefold and sends a moderate memory pressure notification. These settings exercise the constrained

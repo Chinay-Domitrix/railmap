@@ -352,7 +352,9 @@ function restore(svg: SVGSVGElement) {
 /** One full-size surface per prepared projection. Keep surfaces mounted
  * behind the opaque active map so a switch needs no SVG layout or paint. */
 export class Viewer {
+  private dragging = false;
   private settleTimer = 0;
+  private settleFrame = 0;
   private settle?: () => void;
   private failure?: unknown;
   private pending?: { id: string; abort: AbortController; done: Promise<void> };
@@ -452,6 +454,43 @@ export class Viewer {
     // as the new projection or as a line whose overlay did not arrive.
     if (exporting && this.failure) throw this.failure;
   }
+
+  private cancelRedraw() {
+    clearTimeout(this.settleTimer);
+    cancelAnimationFrame(this.settleFrame);
+  }
+
+  /** The first pointer can catch a wheel zoom that is still settling. */
+  beginDrag() {
+    this.dragging = true;
+    this.cancelRedraw();
+  }
+
+  /** A pinch can continue as a drag. Only the last pointer releases the
+   * camera. A failed download must still wait for an explicit retry. */
+  endDrag() {
+    this.dragging = false;
+    if (this.settle && !this.failure) this.scheduleRedraw(this.settle);
+  }
+
+  /**
+   * Start counting idle time after the transformed map has had a frame to
+   * paint. On dense maps the first paint alone can exceed 130 ms. Allow two
+   * such frame intervals for the next wheel event, with a cap so a long stall
+   * cannot leave a stationary map blurry for seconds. Later fast frames bring
+   * the delay back down to 130 ms.
+   */
+  private scheduleRedraw(finish: () => void) {
+    const start = performance.now();
+    this.settleFrame = requestAnimationFrame(() => {
+      const frameMs = performance.now() - start;
+      const idleMs = Math.max(130, Math.min(320, 2 * frameMs));
+      this.settleTimer = window.setTimeout(() => {
+        this.settleFrame = requestAnimationFrame(finish);
+      }, idleMs);
+    });
+  }
+
   /**
    * Move the existing sheet immediately, then load missing artwork as needed.
    * The closest native scale minimizes the ratio between camera and sheet
@@ -460,7 +499,7 @@ export class Viewer {
    * in-flight download. Movement alone must never trigger a new layout.
    */
   update(sheet: Sheet, cam: Camera, view: View, moving = false) {
-    clearTimeout(this.settleTimer);
+    this.cancelRedraw();
     this.settle = undefined;
     // Release the retry button's closure over the previous sheet and view,
     // including when navigation switches straight to a cached map.
@@ -486,7 +525,7 @@ export class Viewer {
         this.pending?.abort.abort();
         this.pending = undefined;
         this.settle = () => this.update(sheet, cam, view);
-        this.settleTimer = window.setTimeout(this.settle, 130);
+        if (!this.dragging) this.scheduleRedraw(this.settle);
         return;
       }
     }

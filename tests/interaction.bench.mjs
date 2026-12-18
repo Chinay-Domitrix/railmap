@@ -27,6 +27,13 @@ async function sample(action) {
     );
   }
   const stations = [132, 4, 363, 269, 263, 157, 114, 152, 363, 132];
+  // A native camera change during a continuous gesture forces SVG layout.
+  // Count only writes inside the sample, excluding the final sharp redraw.
+  let viewBoxWrites = 0;
+  const observer = new MutationObserver((changes) => {
+    viewBoxWrites += changes.length;
+  });
+  observer.observe(document.querySelector("#map > svg"), { attributeFilter: ["viewBox"] });
   if (action === "pan") pointer("pointerdown", 710);
   const times = [];
   let then = await next();
@@ -59,7 +66,8 @@ async function sample(action) {
     then = now;
   }
   if (action === "pan") pointer("pointerup", 710);
-  return times.sort((a, b) => a - b);
+  observer.disconnect();
+  return { times: times.sort((a, b) => a - b), viewBoxWrites };
 }
 
 async function measure(mode) {
@@ -85,9 +93,9 @@ async function measure(mode) {
   console.log(mode, await page.locator("#viewport *").count(), "mounted elements");
   await cdp.send("Memory.simulatePressureNotification", { level: "moderate" });
   for (const action of ["pan", "zoom", "station"]) {
-    const times = await page.evaluate(sample, action);
+    const { times, viewBoxWrites } = await page.evaluate(sample, action);
     const quantile = (p) => Math.round(times[Math.ceil(times.length * p) - 1]);
-    console.log(action, { medianMs: quantile(0.5), p95Ms: quantile(0.95), maxMs: quantile(1) });
+    console.log(action, { medianMs: quantile(0.5), p95Ms: quantile(0.95), maxMs: quantile(1), viewBoxWrites });
     await page.waitForTimeout(750);
   }
   await page.close();

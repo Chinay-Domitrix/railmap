@@ -351,7 +351,7 @@ for (const [kind, body] of [
   });
 }
 
-test("reversing a zoom during the gesture delay cancels the intermediate sheet", async ({ page }) => {
+test("a queued zoom reversal survives a frame slower than the gesture timeout", async ({ page }) => {
   await visit(page, "#s=1030&lon=0.8&lat=0.5");
   const map = page.locator("#map > svg");
   await expect(map).toHaveAttribute("data-sheet", "ny-schematic-1030");
@@ -364,10 +364,19 @@ test("reversing a zoom during the gesture delay cancels the intermediate sheet",
   const start = Date.now();
   await page.clock.install({ time: start });
   await page.clock.pauseAt(start + 1000);
-  await page.keyboard.press("+");
-  await page.clock.runFor(32);
-  await page.keyboard.press("-");
+  const original = await map.getAttribute("viewBox");
+  const wheel = (deltaY: number) => map.dispatchEvent("wheel", { deltaY, clientX: 700, clientY: 400 });
+  await wheel(-180);
+  await page.clock.runFor(16);
+  // Simulate an expensive first paint and a wheel event still queued behind
+  // it. The ordinary 130 ms delay would expire even starting after that paint.
+  await page.clock.fastForward(132);
+  await page.clock.runFor(160);
+  expect(await map.getAttribute("viewBox")).toBe(original);
+  expect(await map.evaluate((svg) => svg.style.transform)).not.toBe("");
+  await wheel(180);
   await page.clock.runFor(250);
+  expect(await map.evaluate((svg) => svg.style.transform)).toBe("");
   await expect(map).toHaveAttribute("data-sheet", "ny-schematic-1030");
   expect(requested).toEqual([]);
 });
