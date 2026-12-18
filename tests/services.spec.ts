@@ -89,10 +89,41 @@ test("ordered sections cover every service, keep branches separate and retain lo
   ]);
 });
 
-for (const zone of ["ny", "dc"]) {
+// Independent of the compiled catalog. A stop shared with a commuter
+// terminus is a continuation only for the listed intercity services.
+const throughServices = {
+  ny: {
+    Trenton: [36923, 88, 58, 64, 69, 85, 90, 94, 40751, 42947],
+    "New Haven": [88, 90, 40751],
+    Poughkeepsie: [36921, 68, 81, 95, 36949]
+  },
+  dc: {
+    Perryville: [88, 40751, 90, 36923, 58, 42947, 85, 69],
+    Spotsylvania: [88, 42994, 42947, 85, 69, 77],
+    Culpeper: [88, 36923, 58],
+    Martinsburg: [42994]
+  }
+};
+
+for (const zone of ["ny", "dc"] as const) {
   const art: Art = read(`public/zones/${zone}-diagram.json`);
   const rail: Rail = read(`public/zones/${zone}-rail.json`);
   const catalog: Catalog = read(`dist/zones/${zone}-index.json`);
+  test(zone + " only trains leaving the region have continuations, once per boundary", () => {
+    const expected = Object.entries(throughServices[zone]).flatMap(([name, services]) =>
+      services.map((id: number) => `amtrak-${id} ${name}`)
+    );
+    const actual = rail.routes.flatMap((route) =>
+      (route.continuations ?? []).map(({ boundary, stop }) => {
+        const calls = route.stopSequences.flat();
+        expect(calls, route.id).toContain(stop);
+        expect(calls.includes(boundary), route.id).toBe(stop === boundary);
+        return `${route.id} ${rail.stations[boundary].name}`;
+      })
+    );
+    expect(actual.sort()).toEqual(expected.sort());
+  });
+
   test(zone + " no service leaves a bare tail beyond its last stop", () => {
     for (const route of rail.routes) {
       for (const mode of ["schematic", "geographic"] as const) {
@@ -150,7 +181,7 @@ for (const zone of ["ny", "dc"]) {
         const ends = [...terminalIds(route.stopSequences)];
         const ids = [...new Set(route.stopSequences.flat())];
         const issues = await page.evaluate(
-          ({ levels, ids, ends, sprite }) => {
+          ({ levels, ids, ends, sprite, exits }) => {
             const root = document.querySelector("svg")!;
             const doc = new DOMParser().parseFromString(sprite, "image/svg+xml");
             if (doc.querySelector("parsererror")) return ["Invalid SVG sprite"];
@@ -160,6 +191,23 @@ for (const zone of ["ny", "dc"]) {
               if (!symbol) return ["Missing symbol for " + level];
               root.replaceChildren(...symbol.childNodes);
               const track = root.querySelector<SVGPathElement>('path[stroke-width="5"]')!;
+              const arrows = root.querySelectorAll<SVGPathElement>('path[d^="M-7 -7"]');
+              if (arrows.length !== exits.length) issues.push(`${level} expected ${exits.length} arrows`);
+              for (const [i, arrow] of arrows.entries()) {
+                const matrix = arrow.transform.baseVal.consolidate()!.matrix;
+                const tip = new DOMPoint().matrixTransform(matrix);
+                if (!track.isPointInStroke(tip)) issues.push(`${level} detached arrow ${i}`);
+                const { boundary, stop } = exits[i];
+                const marker = root.querySelector<SVGGElement>(`g[data-st="${stop}"]`)!;
+                if (ids.length > 1 && marker.querySelector('circle[r="7"]'))
+                  issues.push(`${level} terminal ring at through stop ${stop}`);
+                if (boundary !== stop) continue;
+                // The tip must sit beyond the marker along the outgoing
+                // tangent. Painting a chevron underneath the stop is invisible.
+                const origin = new DOMPoint().matrixTransform(marker.transform.baseVal.consolidate()!.matrix);
+                const base = origin.matrixTransform(matrix.inverse());
+                if (base.x > -14 || Math.abs(base.y) > 0.1) issues.push(`${level} arrow obscured at ${stop}`);
+              }
               const markers = [...root.querySelectorAll<SVGGElement>("g[data-st]")];
               const labels = new Set(
                 [...root.querySelectorAll<SVGTextElement>("text[data-st]")].map((n) => Number(n.dataset.st))
@@ -177,7 +225,7 @@ for (const zone of ["ny", "dc"]) {
             }
             return issues;
           },
-          { levels, ids, ends, sprite }
+          { levels, ids, ends, sprite, exits: route.continuations ?? [] }
         );
         errors.push(...issues.map((issue) => route.id + " " + issue));
       }

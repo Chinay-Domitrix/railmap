@@ -200,13 +200,15 @@ class FeedTests(unittest.TestCase):
                 "TRE": ("Trenton", -74.75, 40.22),
                 "POU": ("Poughkeepsie", -73.94, 41.70),
                 "NHV": ("New Haven", -72.93, 41.3),
+                "BOS": ("Boston", -71.06, 42.35),
                 "OUT": ("Outside", -75.23, 40.05),
                 "NRO": ("New Rochelle", -73.77, 40.91),
                 "EWR": ("Airport", -74.190717, 40.709),
                 "platform": ("Airport rail platform", -74.190717, 40.704415),
             },
             [
-                ("40751", 2, "OUT MET NYP", "OUT TRE MET NYP"),
+                ("40751", 2, "OUT MET NYP NHV BOS", "OUT TRE MET NYP NHV BOS"),
+                ("40751", 2, "NYP NHV BOS", "NYP NHV BOS"),
                 ("88", 2, "TRE EWR NYP", "TRE MET platform NYP"),
                 ("99", 2, "POU NHV", "POU NHV"),
                 ("bus", 3, "TRE MET", "TRE MET"),
@@ -245,8 +247,14 @@ class FeedTests(unittest.TestCase):
         routes = {route["id"]: route for route in data["routes"]}
         names = [station["name"] for station in data["stations"]]
         acela = routes["amtrak-40751"]
-        self.assertEqual(names[acela["continuations"][0]["boundary"]], "Trenton")
-        self.assertEqual([names[i] for i in acela["stopSequences"][0]], ["Penn Station", "Metropark"])
+        self.assertCountEqual(
+            [(names[edge["boundary"]], names[edge["stop"]]) for edge in acela["continuations"]],
+            [("Trenton", "Metropark"), ("New Haven", "New Haven")],
+        )
+        self.assertEqual([names[i] for i in acela["stopSequences"][0]], ["New Haven", "Penn Station", "Metropark"])
+        # The other train in this fixture really starts at Trenton.
+        self.assertNotIn("continuations", routes["amtrak-88"])
+        self.assertNotIn("Boston", names)
         self.assertEqual(acela["paths"][0][0], [-74.75, 40.22])
         self.assertEqual(routes["njt-4"]["network"], "light")
         self.assertEqual(routes["subway-SI"]["network"], "sir")

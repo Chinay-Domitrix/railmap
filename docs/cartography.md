@@ -58,8 +58,14 @@ The repeated index connects the branch to the main line. The route has five uniq
 
 [Geographic alignment](../scripts/alignment.py) inserts station coordinates into the simplified route paths. The diagram
 generator checks each service separately. Every station it serves must lie on its path, and every open end must meet a
-served station or an entry in `route.continuations`. Each entry pairs a `boundary` station the train passes without
-stopping with its last in-zone `stop`. The selected line has an arrow at each such boundary.
+served station or an entry in `route.continuations`. Each entry pairs a `boundary` station with the last in-zone
+passenger `stop`. When they are the same, the selected line extends a short distance past the station marker to an
+arrow. When the train skips the boundary station, the arrow sits at the end of the track and the station stays out of
+the stop list. Real termini keep their terminal rings.
+
+For New York, check the complete Amtrak trip before clipping it to the region. An intermediate call at Trenton,
+Poughkeepsie or New Haven indicates through service. Record skipped boundaries separately because they have no entry in
+the timetable. A commuter train terminating at the same platform does not inherit the intercity arrow.
 
 ## Washington corridor plan
 
@@ -75,8 +81,8 @@ The [Washington compiler](../scripts/washington.py) reads three files in [data/d
 3. Each [service](../data/dc/services.json) lists its main run followed by any branches. Each run is a space-separated
    list of corridors. A leading minus reverses travel on that corridor. The last station on one corridor must match the
    first on the next. Use `calls` for express stop lists and `exits` for pairs of boundary and last-served station
-   codes. For example, Acela uses the Penn Line corridor but skips New Carrollton. The two services share a track there
-   without sharing a stop.
+   codes. For example, `["CLP", "CLP"]` marks a call at Culpeper on the way out of the region. Acela's `["PRV", "BAL"]`
+   marks a train that stops in Baltimore and runs through Perryville.
 
 Edit the [schematic shoreline](../public/zones/dc-paper.json) and
 [label priorities and search aliases](../public/zones/dc-labels.json) directly.

@@ -120,7 +120,8 @@
       "calls": ["ABE BAL BWI NCR WAS ALX WDB QAN FBG", "ALX BCV MSS CLP"],
       "exits": [
         ["PRV", "ABE"],
-        ["SPV", "FBG"]
+        ["SPV", "FBG"],
+        ["CLP", "CLP"]
       ]
     },
     {
@@ -142,14 +143,20 @@
       "name": "Crescent",
       "runs": ["-penn longBridge manassas culpeper"],
       "calls": ["BAL BWI WAS ALX MSS CLP"],
-      "exits": [["PRV", "BAL"]]
+      "exits": [
+        ["PRV", "BAL"],
+        ["CLP", "CLP"]
+      ]
     },
     {
       "id": "amtrak-58",
       "name": "Cardinal",
       "runs": ["-penn longBridge manassas culpeper"],
       "calls": ["BAL WAS ALX MSS CLP"],
-      "exits": [["PRV", "BAL"]]
+      "exits": [
+        ["PRV", "BAL"],
+        ["CLP", "CLP"]
+      ]
     },
     {
       "id": "amtrak-42994",
@@ -158,7 +165,10 @@
         "-westVirginia -potomac -montgomery -brunswick longBridge springfieldRail fredericksburg stafford"
       ],
       "calls": ["MRB HFY A14 WAS ALX"],
-      "exits": [["SPV", "ALX"]]
+      "exits": [
+        ["MRB", "MRB"],
+        ["SPV", "ALX"]
+      ]
     },
     {
       "id": "amtrak-42947",

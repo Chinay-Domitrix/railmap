@@ -7,7 +7,17 @@
  * the geometry for a journey. Use the service's own centerline and give its
  * stations a fresh label layout, independent of the rest of the network.
  */
-import { bounds, screen, type Insets, type Camera, type Path, type Route, type XY, type ZoneData } from "./geo";
+import {
+  bounds,
+  screen,
+  type Box,
+  type Insets,
+  type Camera,
+  type Path,
+  type Route,
+  type XY,
+  type ZoneData
+} from "./geo";
 import { LabelLayout, type LabelRequest, type TextWidth } from "./labels";
 import { Occupied, rectangle } from "./layout-grid";
 import { Stroke } from "./stroke";
@@ -66,6 +76,43 @@ export function terminalIds(sequences: number[][]) {
 }
 
 /**
+ * Keep a through station on its surveyed point. If the train calls there,
+ * extend the selected stroke by a fixed number of sheet pixels, leaving the
+ * chevron clear of the marker. A skipped boundary already has an approach.
+ * Resolve the tangent independently for each branch and travel direction.
+ */
+function drawExits(data: ZoneData, route: Route, camera: Camera, tracks: Occupied, color: string) {
+  const boxes: Box[] = [];
+  let stems = "";
+  let arrows = "";
+  for (const { boundary, stop } of route.continuations ?? []) {
+    const station = data.rail.stations[boundary].xy;
+    const ends = route.paths.flatMap((path) => [
+      [path[0], path[1]],
+      [path.at(-1)!, path.at(-2)!]
+    ]);
+    const [end, prev] = ends.sort(([a], [b]) => distance(a, station) - distance(b, station))[0];
+    const angle = Math.atan2(end[1] - prev[1], end[0] - prev[0]);
+    const start = screen(camera, end);
+    const along = (offset: number): XY => [start[0] + offset * Math.cos(angle), start[1] + offset * Math.sin(angle)];
+    const length = boundary === stop ? 22 : 0;
+    const tip = along(length);
+    if (length) {
+      const stem = new Stroke(start, [tracks], 4);
+      stem.line(tip);
+      stems += stem.path;
+    }
+    // Center the clearance halfway down the head. Its rotated wings and
+    // rounded line caps must fit both the label grid and the route camera.
+    const box = rectangle(...along(length - 3.5), 11, 11);
+    tracks.add(box);
+    boxes.push(box);
+    arrows += `<path d="M-7 -7L0 0L-7 7" stroke="${color}" stroke-width="5" transform="translate(${tip.map(round).join(" ")}) rotate(${round((angle * 180) / Math.PI)})"/>`;
+  }
+  return { stems, arrows, boxes };
+}
+
+/**
  * Compile one route at one native scale. Route paths supply geometry,
  * stopSequences supplies marker membership, and each continuation marks a through
  * train leaving the zone. A terminal always gets first claim on space.
@@ -77,34 +124,20 @@ export function drawService(data: ZoneData, route: Route, camera: Camera, measur
   const color = route.color || data.networks.get(route.network)!.color;
   const { width, height, scale } = camera;
   const tracks = new Occupied();
-  const terminals = terminalIds(route.stopSequences);
-  let arrow = "";
-  for (const exit of route.continuations ?? []) {
-    terminals.delete(exit.stop);
-    const boundary = data.rail.stations[exit.boundary].xy;
-    // Find the outward tangent even when the feed stored the path in reverse.
-    // Pair each endpoint with its nearest interior vertex. Whichever end
-    // is closest to the declared boundary supplies the outgoing tangent.
-    const ends = route.paths.flatMap((p) => [
-      [p[0], p[1]],
-      [p.at(-1)!, p.at(-2)!]
-    ]);
-    const [end, prev] = ends.sort(([a], [b]) => distance(a, boundary) - distance(b, boundary))[0];
-    const [x, y] = screen(camera, end);
-    const angle = (Math.atan2(end[1] - prev[1], end[0] - prev[0]) * 180) / Math.PI;
-    arrow += `<path d="M-7 -7L0 0L-7 7" stroke="${color}" stroke-width="5" transform="translate(${x} ${y}) rotate(${angle})"/>`;
-  }
+  const exits = drawExits(data, route, camera, tracks, color);
+  const endpoints = terminalIds(route.stopSequences);
+  const through = new Set(route.continuations?.map((exit) => exit.stop));
   // A junction appears in more than one branch list. Draw it once.
   const ids = [...new Set(route.stopSequences.flat())];
   const stops = ids
     .map((id) => {
       const station = data.rail.stations[id];
       const point = screen(camera, station.xy);
-      return { id, point, name: station.name, terminal: terminals.has(id) };
+      return { id, point, name: station.name, endpoint: endpoints.has(id) };
     })
-    .sort((a, b) => Number(b.terminal) - Number(a.terminal));
+    .sort((a, b) => Number(b.endpoint) - Number(a.endpoint));
   const platforms = stops.map((s) => s.point);
-  const path = route.paths
+  const alignment = route.paths
     .map((points) =>
       trace(
         points.map((p) => screen(camera, p)),
@@ -114,17 +147,21 @@ export function drawService(data: ZoneData, route: Route, camera: Camera, measur
       )
     )
     .join("");
+  const path = alignment + exits.stems;
   const markers: string[] = [];
   const pending = [];
   const circles: { point: XY; radius: number }[] = [];
   const factor = Math.max(0.55, Math.min(1, Math.sqrt(scale / (data.schematic ? 1800 : 3600))));
-  for (const { id, point, name, terminal } of stops) {
+  for (const { id, point, name, endpoint } of stops) {
     const [x, y] = point.map(round);
+    // Keep the outermost call legible even when it is a through stop.
+    // A single mapped stop can also be the origin, as at Lorton.
+    const terminal = endpoint && (ids.length === 1 || !through.has(id));
     const radius = round(terminal ? 5.8 : 3.6 * factor);
 
     // Circular clearance matters on a diagonal. Two corner-touching
     // rectangles can hide a perfectly legible stop next to the terminus.
-    if (!terminal && circles.some((c) => distance(point, c.point) < c.radius + radius + 1.8)) continue;
+    if (!endpoint && circles.some((c) => distance(point, c.point) < c.radius + radius + 1.8)) continue;
     circles.push({ point, radius });
 
     const attributes = `data-st="${id}" data-net="${route.network}"`;
@@ -142,10 +179,10 @@ export function drawService(data: ZoneData, route: Route, camera: Camera, measur
       y,
       rx: radius + 1,
       ry: radius + 1,
-      major: terminal,
-      size: terminal ? 14 : round(10 + 2 * factor),
-      preferred: !terminal && crowded ? ["up", "down"] : [],
-      maxLeader: terminal ? 56 : 20
+      major: endpoint,
+      size: endpoint ? 14 : round(10 + 2 * factor),
+      preferred: !endpoint && crowded ? ["up", "down"] : [],
+      maxLeader: endpoint ? 56 : 20
     });
   }
   // Names on opposite sides of a bend can compete for the same space.
@@ -192,13 +229,13 @@ export function drawService(data: ZoneData, route: Route, camera: Camera, measur
   // Include the full route even where the collision pass omitted a name.
   const [left, top, right, bottom] = bounds(route.paths.flat().map((p) => screen(camera, p)));
   const margins: Insets = [9, 9, 9, 9];
-  for (const [x, y, u, v] of layout.nameBoxes) {
+  for (const [x, y, u, v] of [...layout.nameBoxes, ...exits.boxes]) {
     margins[0] = Math.max(margins[0], Math.ceil(left - x));
     margins[1] = Math.max(margins[1], Math.ceil(top - y));
     margins[2] = Math.max(margins[2], Math.ceil(u - right));
     margins[3] = Math.max(margins[3], Math.ceil(v - bottom));
   }
-  const markup = `<g fill="none" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"><path d="${path}" stroke="white" stroke-width="8"/><path d="${path}" stroke="${color}" stroke-width="5"/>${arrow}</g>
+  const markup = `<g fill="none" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"><path d="${path}" stroke="white" stroke-width="8"/><path d="${path}" stroke="${color}" stroke-width="5"/>${exits.arrows}</g>
   <g data-caption="">${layout.leaders.join("")}</g>
   <g>${markers.join("")}</g>
   <g data-caption="" dominant-baseline="central" fill="#152338" stroke="white" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${layout.names.join("")}</g>`;

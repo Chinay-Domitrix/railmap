@@ -62,6 +62,10 @@ stations = {}
 # trip can share a shape while serving different sets of stations.
 shapes = defaultdict(list)
 patterns: dict[str, Counter[tuple[str, tuple[str, ...]]]] = defaultdict(Counter)
+# An intercity train can call at the edge of the atlas and carry on. Keep
+# boundary codes separate from the last passenger stop until IDs are stable.
+amtrak_limits = {"POU", "NHV", "TRE"}
+through_stops: dict[str, set[str]] = defaultdict(set)
 aliases = {
     "New York Penn Station": "Penn Station",
     "Newark Penn Station": "Newark Penn",
@@ -169,7 +173,7 @@ def clip_amtrak(line, anchors, stops):
     never adds stops to a trip. Return None for a point or a missing span.
     """
     cuts = []
-    for code in anchors | {"POU", "NHV", "TRE"}:
+    for code in anchors | amtrak_limits:
         stop = stops[code]
         point = g.Point(float(stop["stop_lon"]), float(stop["stop_lat"]))
         if line.distance(point) < 0.008:
@@ -234,6 +238,7 @@ def read_feed(key):
     members = defaultdict(set)
     served = defaultdict(set)
     calls = defaultdict(list)
+    full_trip = defaultdict(list)
     for r in read("stop_times"):
         tid = r["trip_id"]
         if tid not in trips:
@@ -241,6 +246,7 @@ def read_feed(key):
         uid, _, _ = trips[tid]
         stop = r["stop_id"]
         if key == "amtrak":
+            full_trip[tid].append((int(r["stop_sequence"]), stop))
             if stop not in amtrak_names:
                 continue
             served[tid].add(stop)
@@ -253,6 +259,11 @@ def read_feed(key):
     for tid, (uid, sid, direction) in trips.items():
         if key == "amtrak" and ("NYP" not in served[tid] or len(served[tid]) < 2):
             continue
+        # Only an interior call in the untrimmed timetable proves the train
+        # goes farther. Reversed trips and short turns share the same route.
+        if key == "amtrak":
+            interior = {code for _, code in sorted(full_trip[tid])[1:-1]}
+            through_stops[uid].update(interior & amtrak_limits)
         sequence = tuple(code for _, code in sorted(calls[tid]))
         patterns[uid][direction, sequence] += 1
         if sid:
@@ -430,15 +441,14 @@ def sections(uid: str) -> list[list[int]]:
     return ordered
 
 
-# The Acela alignment runs to the edge of the zone without a Trenton
-# stop. Keep the through track and distinguish it from a dangling stub.
-routes["amtrak-40751"]["continuations"] = [
-    {
-        "boundary": names.index("Trenton"),
-        "stop": names.index("Metropark"),
-    }
-]
-routes["amtrak-40751"]["note"] = "Acela continues south beyond the map. It passes through Trenton without stopping."
+# Acela's southern edge is track only. Its other edge, like the other
+# intercity services, is a scheduled stop discovered before clipping.
+routes["amtrak-40751"]["continuations"] = [{"boundary": names.index("Trenton"), "stop": names.index("Metropark")}]
+routes["amtrak-40751"]["note"] = "Acela stops at New Haven and passes through Trenton without stopping."
+for uid, codes in through_stops.items():
+    for code in sorted(codes):
+        station = lookup["amtrak-" + code]
+        routes[uid].setdefault("continuations", []).append({"boundary": station, "stop": station})
 
 data = {
     "date": date.today().isoformat(),

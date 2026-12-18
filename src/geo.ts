@@ -61,7 +61,7 @@ export type Route = {
   paths: Path[];
   /** Ordered station IDs per trunk or branch. Junctions can occur in two sections. */
   stopSequences: number[][];
-  /** A train passes this zone boundary without calling at the boundary station. */
+  /** Where the route leaves the zone. A call at the boundary uses the same ID for both fields. */
   continuations?: { boundary: number; stop: number }[];
   /** Pixel overhang of the focused labels beyond route bounds at each sheet level. */
   margins?: Record<number, Insets>;
