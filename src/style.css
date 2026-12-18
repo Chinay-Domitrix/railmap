@@ -3,6 +3,8 @@
  * See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
  */
 
+@import "./dark-map.css";
+
 @font-face {
   font-family: Inter;
   src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
@@ -14,14 +16,38 @@
     14px Inter,
     Arial,
     sans-serif;
-  color: #142238;
+  color: var(--ink);
   --ink: #142238;
   --grey: #657182;
   --line: #e0e5ea;
+  color-scheme: light;
+  --surface: #fff;
+  --field: #f6f7f9;
+  --hover: #eff3f6;
+  --active: #e8edf2;
+  --paper-edge: #e9eef1;
+  --card-edge: #17283921;
+  --accent: #142238;
+  --on-accent: #fff;
   --header: 72px;
   --pad: 22px;
   --panel: 264px;
   --shadow: 0 2px 5px #1c36430b, 0 6px 20px #162a4010;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e6eef8;
+  --grey: #a6b7cb;
+  --line: #324256;
+  --surface: #172331;
+  --field: #101b29;
+  --hover: #24364a;
+  --active: #314761;
+  --paper-edge: #0b121d;
+  --card-edge: #38495c;
+  --accent: #a4d0ff;
+  --on-accent: #0c2037;
+  --shadow: 0 2px 6px #0003, 0 6px 22px #0004;
 }
 * {
   box-sizing: border-box;
@@ -37,7 +63,7 @@ legend {
 }
 body {
   overflow: hidden;
-  background: #f9f9f5;
+  background: var(--paper-edge);
 }
 button,
 input,
@@ -61,14 +87,14 @@ button {
     color 0.12s;
 }
 button:hover {
-  background: #eff3f6;
+  background: var(--hover);
 }
 button:disabled {
   opacity: 0.5;
   cursor: default;
 }
 button:active {
-  background: #e8edf2;
+  background: var(--active);
 }
 button:focus-visible,
 a:focus-visible,
@@ -92,8 +118,8 @@ svg.lucide {
   flex-shrink: 0;
 }
 .primary {
-  color: #fff;
-  background: var(--ink);
+  color: var(--on-accent);
+  background: var(--accent);
   height: 40px;
   padding: 0 17px;
   font-size: 14px;
@@ -118,8 +144,8 @@ header {
   position: relative;
   z-index: 5;
   height: var(--header);
-  background: #fff;
-  border-bottom: 1px solid #dce2e7;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
 }
 #home {
   position: relative;
@@ -162,7 +188,7 @@ header {
 }
 #zone svg {
   width: 16px;
-  color: #596576;
+  color: var(--grey);
 }
 #zone svg:last-child {
   width: 15px;
@@ -172,14 +198,14 @@ header {
   align-items: center;
   height: 42px;
   gap: 10px;
-  background: #f6f7f9;
-  border: 1px solid #e1e5ea;
+  background: var(--field);
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 0 12px 0 14px;
-  color: #667284;
+  color: var(--grey);
 }
 .input:focus-within {
-  background: white;
+  background: var(--surface);
   box-shadow: 0 0 0 3px #286cbc16;
   border-color: #7798bc;
 }
@@ -196,7 +222,7 @@ header {
   letter-spacing: -0.12px;
 }
 .input input::placeholder {
-  color: #707b8c;
+  color: var(--grey);
   opacity: 1;
 }
 .input input::-webkit-search-cancel-button {
@@ -208,10 +234,10 @@ kbd {
   font:
     13px Inter,
     sans-serif;
-  border: 1px solid #dce1e7;
+  border: 1px solid var(--line);
   line-height: 1.4;
-  background: white;
-  color: #677382;
+  background: var(--surface);
+  color: var(--grey);
   border-radius: 5px;
   width: 21px;
   height: 22px;
@@ -253,7 +279,7 @@ main {
   touch-action: none;
   cursor: grab;
   /* Match the margin of both SVG projections and current-view exports. */
-  background: #e9eef1;
+  background: var(--paper-edge);
 }
 #viewport.dragging,
 #viewport.dragging * {
@@ -265,7 +291,7 @@ main {
   position: absolute;
   inset: 0;
   contain: strict;
-  background: #e9eef1;
+  background: var(--paper-edge);
   will-change: opacity;
 }
 #viewport > [aria-hidden] {
@@ -299,7 +325,7 @@ main {
   will-change: opacity;
 }
 #preview:has(img.loaded) {
-  background: #e9eef1;
+  background: var(--paper-edge);
 }
 #preview:not(:empty) {
   pointer-events: auto;
@@ -319,14 +345,14 @@ main {
   left: 50%;
   transform: translate(-50%, -50%);
   font-weight: 550;
-  background: white;
+  background: var(--surface);
   padding: 16px;
   border-radius: 12px;
 }
 .card {
-  background: #fff;
+  background: var(--surface);
   box-shadow: var(--shadow);
-  border: 1px solid #17283921;
+  border: 1px solid var(--card-edge);
   border-radius: 14px;
   background-clip: padding-box;
 }
@@ -360,7 +386,7 @@ main {
 #layers svg:last-child {
   margin-left: auto;
   width: 16px;
-  color: #58677a;
+  color: var(--grey);
 }
 #layers[aria-expanded="false"] svg:last-child {
   transform: rotate(180deg);
@@ -380,7 +406,7 @@ main {
   gap: 11px;
 }
 .network:hover {
-  background: #f3f6f9;
+  background: var(--hover);
 }
 .network button:first-child {
   justify-content: start;
@@ -399,7 +425,7 @@ main {
   width: 29px;
   flex-shrink: 0;
   height: 4px;
-  background: var(--color);
+  background: var(--sample, var(--color));
   border-radius: 8px;
   display: grid;
   place-items: center;
@@ -407,21 +433,21 @@ main {
 }
 .track:after {
   position: absolute;
-  background: white;
-  border: 2.25px solid var(--color);
+  background: var(--surface);
+  border: 2.25px solid var(--sample, var(--color));
   border-radius: 50%;
   width: 6px;
   height: 6px;
   content: "";
 }
 .network .icon {
-  color: #687685;
+  color: var(--grey);
   width: 33px;
   height: 32px;
 }
 .network .icon:hover {
   color: var(--ink);
-  background: #e4ebf1;
+  background: var(--active);
 }
 .network .icon svg {
   width: 16px;
@@ -463,11 +489,11 @@ main {
   width: 13px;
   height: 13px;
   border-radius: 100%;
-  background: white;
+  background: var(--on-accent);
   box-shadow: 0 1px 3px #12213024;
 }
 #labels[data-checked] {
-  background: var(--ink);
+  background: var(--accent);
   justify-content: end;
 }
 #mapTools {
@@ -511,7 +537,7 @@ main {
   display: grid;
   justify-items: center;
   gap: 3px;
-  filter: drop-shadow(0 0 2px white);
+  filter: drop-shadow(0 0 2px var(--surface));
 }
 #north b {
   font-weight: 750;
@@ -540,7 +566,7 @@ main {
   height: 8px;
   border-radius: 8px;
   border: 1.6px solid var(--ink);
-  background: white;
+  background: var(--surface);
   display: inline-block;
   flex-shrink: 0;
 }
@@ -565,8 +591,8 @@ main {
   font-weight: 620;
   line-height: 18px;
   text-shadow:
-    0 0 4px white,
-    0 0 4px white;
+    0 0 4px var(--surface),
+    0 0 4px var(--surface);
 }
 #scale:after {
   content: "";
@@ -578,8 +604,8 @@ main {
   pointer-events: none;
   position: absolute;
   padding: 8px 11px;
-  background: #142238;
-  color: white;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 12px;
   border-radius: 7px;
   box-shadow: var(--shadow);
@@ -617,7 +643,7 @@ main {
 }
 .searchPopup .lineSample {
   display: flex;
-  color: var(--color);
+  color: var(--sample, var(--color));
 }
 .searchPopup [role="option"] {
   scroll-margin-block: 5px;
@@ -645,7 +671,7 @@ main {
   border-top: 1px solid var(--line);
 }
 .searchPopup [role="option"][data-highlighted] {
-  background: #edf3fa;
+  background: var(--hover);
 }
 .searchPopup [role="option"] small,
 .list small {
@@ -674,7 +700,7 @@ main {
 #detail {
   width: 302px;
   max-height: calc(100% - 105px);
-  background: white;
+  background: var(--surface);
 }
 .title {
   position: sticky;
@@ -684,7 +710,7 @@ main {
   gap: 10px;
   border-bottom: 1px solid var(--line);
   padding: 17px 12px 15px 18px;
-  background: white;
+  background: var(--surface);
   z-index: 1;
 }
 .title h2 {
@@ -722,7 +748,7 @@ main {
   left: 14px;
   top: 0;
   bottom: 0;
-  background: var(--color);
+  background: var(--sample, var(--color));
 }
 .stopSequence li:first-child::before {
   top: 50%;
@@ -734,7 +760,7 @@ main {
   position: relative;
   width: 11px;
   height: 11px;
-  border: 2px solid var(--color);
+  border: 2px solid var(--sample, var(--color));
 }
 .stopSequence li:is(:first-child, :last-child) button {
   font-weight: 700;
@@ -755,7 +781,7 @@ main {
 }
 .dot {
   display: inline-block;
-  background: var(--color);
+  background: var(--sample, var(--color));
   width: 10px;
   height: 10px;
   border-radius: 10px;
@@ -779,7 +805,7 @@ main {
   overflow: auto;
   outline: 0;
   color: var(--ink);
-  background: white;
+  background: var(--surface);
   border: none;
   border-radius: 17px;
   padding: 0;
@@ -853,7 +879,7 @@ fieldset {
   cursor: pointer;
 }
 .formats button[data-checked] {
-  background: #eff4f9;
+  background: var(--hover);
   border-color: var(--ink);
   box-shadow: inset 0 0 0 0.5px var(--ink);
 }
@@ -877,9 +903,9 @@ fieldset {
 }
 select {
   padding: 8px;
-  border: 1px solid #cdd6df;
+  border: 1px solid var(--line);
   border-radius: 7px;
-  background: white;
+  background: var(--surface);
 }
 input {
   accent-color: var(--ink);
@@ -1095,9 +1121,6 @@ form .primary {
   }
 }
 @media (max-width: 410px) {
-  #info {
-    display: none;
-  }
   #home {
     font-size: 19px;
     padding-right: 8px;
@@ -1108,10 +1131,6 @@ form .primary {
   }
 }
 @media (max-width: 365px) {
-  #home {
-    font-size: 0;
-    gap: 0;
-  }
   #legend {
     gap: 7px;
     font-size: 9px;
@@ -1158,8 +1177,8 @@ form .primary {
   color: #526074;
 }
 #modes button[data-pressed] {
-  background: var(--ink);
-  color: white;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 #modes svg {
   width: 16px;
@@ -1170,7 +1189,7 @@ form .primary {
     transform: none;
     margin-right: 16px;
     padding: 3px;
-    background: #f6f7f9;
+    background: var(--field);
     border-color: var(--line);
     box-shadow: none;
     border-radius: 10px;
@@ -1260,7 +1279,7 @@ form .primary {
   padding: 7px;
   min-width: 218px;
 }
-.zoneMenu [role="menuitem"] {
+.zoneMenu :is([role="menuitem"], [role="menuitemradio"]) {
   outline: none;
   display: flex;
   align-items: center;
@@ -1271,8 +1290,8 @@ form .primary {
   cursor: pointer;
   border-radius: 7px;
 }
-.zoneMenu [role="menuitem"][data-highlighted] {
-  background: #edf3fa;
+.zoneMenu :is([role="menuitem"], [role="menuitemradio"])[data-highlighted] {
+  background: var(--hover);
 }
 .zoneMenu svg {
   width: 16px;
@@ -1284,9 +1303,9 @@ form .primary {
   border-radius: 4px;
 }
 .check button[data-checked] {
-  background: var(--ink);
+  background: var(--accent);
   border-color: var(--ink);
-  color: white;
+  color: var(--on-accent);
 }
 .check svg {
   width: 13px;
@@ -1304,7 +1323,7 @@ main.schematic #scale {
   display: flex;
   padding: 4px;
   border-radius: 10px;
-  background: #f0f3f7;
+  background: var(--field);
   margin-bottom: 14px;
 }
 .scope button {
@@ -1313,6 +1332,65 @@ main.schematic #scale {
   font-size: 13px;
 }
 .scope button[data-pressed] {
-  background: white;
+  background: var(--surface);
   box-shadow: 0 1px 4px #17283922;
+}
+
+/* The icon reflects the resolved palette, including changes made by the OS. */
+[data-theme="dark"] #appearance svg:first-child,
+:root:not([data-theme="dark"]) #appearance svg:last-child,
+:root:not([data-theme="dark"]) .printNote {
+  display: none;
+}
+.themeMenu {
+  min-width: 168px;
+}
+.themeMenu [role="menuitemradio"] > span {
+  display: flex;
+  margin-left: auto;
+}
+[data-theme="dark"] .primary:hover {
+  background: #c1e0ff;
+}
+[data-theme="dark"] .primary:active {
+  background: #88baf0;
+}
+[data-theme="dark"] :is(.modal p, #modes button:not([data-pressed])) {
+  color: #b7c7db;
+}
+[data-theme="dark"] .modal a {
+  color: #90c9ff;
+}
+[data-theme="dark"] #error {
+  color: #ff989d;
+}
+[data-theme="dark"] #labels:not([data-checked]) {
+  background: #63778c;
+}
+[data-theme="dark"] #north path:first-child {
+  fill: var(--ink);
+}
+[data-theme="dark"] #north path:last-child {
+  fill: var(--field);
+}
+[data-theme="dark"] #home img {
+  outline: 1px solid #657a93;
+  border-radius: 28%;
+}
+[data-theme="dark"] :is(.track, .dot, .lineSample, .stopSequence) {
+  --sample: color-mix(in oklab, var(--color), white 35%);
+}
+[data-theme="dark"] [data-network="amtrak"] .track {
+  --sample: #aebffa;
+}
+@media (max-width: 490px) {
+  #info {
+    display: none;
+  }
+}
+@media (max-width: 405px) {
+  #home {
+    font-size: 0;
+    gap: 0;
+  }
 }

@@ -12,12 +12,13 @@ Railmap shows where subway, light rail, commuter rail, intercity trains, and air
 
 - Choose a region from the map menu. Use the schematic to follow connections or the geographic view to see where trains
   run.
+- Open **Appearance** to choose light or dark mode. By default, the map follows your device settings.
 - Search for a station to find connections or select a line to see its stops and branches.
 - Select a shared stretch of track to see which services use it.
 - Filter by network and copy the URL to share your view, including the selected station or line.
 - Download an SVG, PNG, lossless JPEG XL, or lossy JPEG. **Full network** includes every service and station label. The
   geographic map pairs a regional overview with an enlarged city map. **Current view** keeps the zoom, visible networks,
-  and selection on screen.
+  selection, and color scheme on screen. Full-network posters use a light background.
 
 Railmap shows scheduled service as of each [region's data snapshot](docs/maintenance.md). Check with the operator for
 live departures and service changes.

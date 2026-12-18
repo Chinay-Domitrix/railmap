@@ -27,6 +27,9 @@ import {
   Search,
   X,
   Info,
+  Sun,
+  Moon,
+  Monitor,
   Download,
   Layers,
   ChevronUp,
@@ -175,9 +178,13 @@ function ExportMap({ ctrl }: Props) {
             <Toggle value="custom">Current view</Toggle>
           </ToggleGroup>
           <p>
-            {full
-              ? `${ctx.posterSize.join(" × ")} px · Map key included`
-              : "Save what’s on screen at the current zoom, including visible networks and labels."}
+            {full ? (
+              <>
+                {ctx.posterSize.join(" × ")} px · Map key included<span className="printNote"> · Light background</span>
+              </>
+            ) : (
+              "Save what’s on screen at the current zoom, including visible networks and labels."
+            )}
           </p>
           <fieldset>
             <legend>File format</legend>
@@ -391,6 +398,55 @@ function SearchOption({ data, item }: { data: ZoneData; item: Destination }) {
   );
 }
 
+const appearances = [
+  ["system", "System", Monitor],
+  ["light", "Light", Sun],
+  ["dark", "Dark", Moon]
+] as const;
+
+/** The head script owns the resolved theme, even during hydration. Read the
+ * preference only when the menu opens, without re-rendering the map. */
+function Appearance() {
+  const [choice, setChoice] = useState("system");
+  function select(value: string) {
+    setChoice(value);
+    const root = document.documentElement;
+    root.dataset.appearance = value;
+    root.dispatchEvent(new Event("appearancechange"));
+    try {
+      localStorage.setItem("railmap.appearance", value);
+    } catch {
+      // Private browsing can allow reads but reject writes. Keep this tab usable.
+    }
+  }
+  return (
+    <Menu.Root modal={false} onOpenChange={() => setChoice(document.documentElement.dataset.appearance!)}>
+      <Menu.Trigger className="icon" id="appearance" aria-label="Appearance" title="Appearance">
+        <Sun />
+        <Moon />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner align="end" sideOffset={8} className="zonePositioner">
+          <Menu.Popup className="card zoneMenu themeMenu">
+            <div className="subhead">Appearance</div>
+            <Menu.RadioGroup value={choice} onValueChange={select}>
+              {appearances.map(([value, label, Icon]) => (
+                <Menu.RadioItem key={value} value={value} closeOnClick>
+                  <Icon />
+                  {label}
+                  <Menu.RadioItemIndicator>
+                    <Check />
+                  </Menu.RadioItemIndicator>
+                </Menu.RadioItem>
+              ))}
+            </Menu.RadioGroup>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
 /** Render the zone picker, search and dialogs separately from the controls over the map. */
 export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
   const { data, zones, sources, canSwitch, pendingZone } = ctrl.state;
@@ -496,6 +552,7 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
             </div>
           </Modal>
         </Dialog.Root>
+        <Appearance />
         <ExportMap ctrl={ctrl} />
       </div>
     </>

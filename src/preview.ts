@@ -22,7 +22,8 @@ function requestImage(id: string) {
   image.fetchPriority = "low";
   image.decoding = "async";
   image.onload = () => image.classList.add("loaded");
-  image.src = "/zones/" + id + ".webp";
+  const suffix = document.documentElement.dataset.theme === "dark" ? "-dark" : "";
+  image.src = "/zones/" + id + suffix + ".webp";
   return image;
 }
 

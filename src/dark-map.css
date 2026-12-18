@@ -1,0 +1,92 @@
+/* SPDX-License-Identifier: AGPL-3.0-only
+ * See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
+ *
+ * Shared by the live sheet, build-time WebP previews and standalone view exports.
+ * Keep selectors valid in an XML style element. Mask luminance is geometry,
+ * so white mask shapes and transparent hit paths must retain their source paint.
+ */
+:root[data-theme="dark"] [fill="#e9eef1"] {
+  fill: #0b121d;
+}
+:root[data-theme="dark"] :is([fill="#fff"], [fill="#fafaf7"], [fill="white"]):not(mask *, text) {
+  fill: #1b2938;
+}
+:root[data-theme="dark"] :is([fill="#bee2ee"], [fill="#c5e6f0"]) {
+  fill: #0c3e54;
+}
+:root[data-theme="dark"] [stroke="#bee2ee"] {
+  stroke: #0c3e54;
+}
+:root[data-theme="dark"] :is([stroke="white"], [stroke="#fafaf7"]):not(mask *) {
+  stroke: #1b2938;
+}
+:root[data-theme="dark"] :is([fill="#152338"], [fill="#142238"]) {
+  fill: #edf4fc;
+}
+:root[data-theme="dark"] :is([stroke="#152338"], [stroke="#142238"]) {
+  stroke: #edf4fc;
+}
+:root[data-theme="dark"] :is([fill="#97a1a8"], [fill="#8595a1"], [fill="#506072"]) {
+  fill: #9aafc1;
+}
+:root[data-theme="dark"] :is([fill="#508198"], [fill="#518498"]) {
+  fill: #83c7d9;
+}
+:root[data-theme="dark"] [stroke="#627283"] {
+  stroke: #9eb1c6;
+}
+:root[data-theme="dark"] [stroke="#2268d8"] {
+  stroke: #79bcff;
+}
+
+/* Lift dark inks without inverting service hues or applying image filters
+ * to the map. Keep the navy intercity stripe distinct from local blues. */
+:root[data-theme="dark"] [stroke="#192f55"] {
+  stroke: #aebffa;
+}
+:root[data-theme="dark"] :is([stroke="#465b82"], [stroke="#505c73"], [stroke="#637993"]) {
+  stroke: #93a9cb;
+}
+:root[data-theme="dark"] :is([stroke="#0062CF"], [stroke="#2065ce"]) {
+  stroke: #579cff;
+}
+:root[data-theme="dark"] :is([stroke="#1666b1"], [stroke="#0076c0"]) {
+  stroke: #45a9ef;
+}
+:root[data-theme="dark"] :is([stroke="#007fa6"], [stroke="#167994"], [stroke="#077e8b"], [stroke="#0a878b"]) {
+  stroke: #36bdce;
+}
+:root[data-theme="dark"] :is([stroke="#008864"], [stroke="#008960"], [stroke="#008d69"], [stroke="#0a8962"]) {
+  stroke: #22c798;
+}
+:root[data-theme="dark"] :is([stroke="#009447"], [stroke="#00964a"], [stroke="#009952"]) {
+  stroke: #30c876;
+}
+:root[data-theme="dark"] [stroke="#43865c"] {
+  stroke: #82c589;
+}
+:root[data-theme="dark"] :is([stroke="#d92745"], [stroke="#D82233"], [stroke="#d3294a"]) {
+  stroke: #ff5367;
+}
+:root[data-theme="dark"] :is([stroke="#c52236"], [stroke="#c52d4d"]) {
+  stroke: #f86585;
+}
+:root[data-theme="dark"] :is([stroke="#992e72"], [stroke="#a52d6e"], [stroke="#9b438e"]) {
+  stroke: #df73ba;
+}
+:root[data-theme="dark"] :is([stroke="#7a46a0"], [stroke="#894699"], [stroke="#9A38A1"]) {
+  stroke: #c181ee;
+}
+:root[data-theme="dark"] :is([stroke="#85532a"], [stroke="#895332"], [stroke="#8E5C33"], [stroke="#936237"]) {
+  stroke: #da9e68;
+}
+:root[data-theme="dark"] :is([stroke="#9e4834"], [stroke="#bd4e2e"]) {
+  stroke: #ea845b;
+}
+/* Preserve distinct inks for branches that run beside similar colors. */
+:root[data-theme="dark"] [stroke="#b7305b"] {
+  stroke: #df74ab;
+}
+:root[data-theme="dark"] [stroke="#2867a7"] {
+  stroke: #75a3f4;
+}

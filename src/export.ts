@@ -7,6 +7,7 @@
  * path rasterizes in the browser. Full-network files are compiled separately.
  */
 import fontURL from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
+import night from "./dark-map.css?raw";
 import { footer } from "./key";
 import { esc, type Camera, type View, type ZoneData } from "./geo";
 
@@ -41,8 +42,10 @@ async function vector(ctx: Snapshot, key: boolean) {
   for (const node of [root, ...root.querySelectorAll("[data-net]")]) {
     for (const attr of node.getAttributeNames()) if (attr.startsWith("data-")) node.removeAttribute(attr);
   }
-  const style = `<style>@font-face{font-family:Inter;font-style:normal;font-weight:100 900;src:url(${await font()}) format('woff2')}</style>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Inter,Arial,sans-serif"><title>${esc(data.zone.name)} passenger rail</title><desc>Railmap · ${esc(data.rail.date)} · Simplified passenger service corridors${data.zone.id === "ny" ? " · Newark AirTrain © OpenStreetMap contributors, openstreetmap.org/copyright" : ""}</desc>${style}<rect width="100%" height="100%" fill="#e9eef1"/>${root.outerHTML}${extra.content}</svg>`;
+  // Freeze the selected palette even when the file opens on another device.
+  const dark = document.documentElement.dataset.theme === "dark";
+  const style = `<style>${dark ? night : ""}@font-face{font-family:Inter;font-style:normal;font-weight:100 900;src:url(${await font()}) format('woff2')}</style>`;
+  const svg = `<svg data-theme="${dark ? "dark" : "light"}" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Inter,Arial,sans-serif"><title>${esc(data.zone.name)} passenger rail</title><desc>Railmap · ${esc(data.rail.date)} · Simplified passenger service corridors${data.zone.id === "ny" ? " · Newark AirTrain © OpenStreetMap contributors, openstreetmap.org/copyright" : ""}</desc>${style}<rect width="100%" height="100%" fill="#e9eef1"/>${root.outerHTML}${extra.content}</svg>`;
   return { blob: new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), width, height };
 }
 

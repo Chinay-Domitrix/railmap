@@ -6,12 +6,33 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="theme-color" content="#ffffff" />
     <script>
       // The server never sees the URL fragment. Check it before the browser
       // can paint the embedded map or its selected controls.
       {
         const link = new URLSearchParams(location.hash.slice(1));
         const root = document.documentElement;
+        // The embedded sheet can paint before React loads. Resolve the user's
+        // preference here so the browser chrome, header and map agree at once.
+        const system = matchMedia("(prefers-color-scheme: dark)");
+        const chrome = document.querySelector('meta[name="theme-color"]');
+        const apply = () => {
+          const choice = root.dataset.appearance;
+          const dark = choice === "dark" || (choice === "system" && system.matches);
+          root.dataset.theme = dark ? "dark" : "light";
+          chrome.content = dark ? "#172331" : "#ffffff";
+        };
+        root.dataset.appearance = "system";
+        try {
+          const saved = localStorage.getItem("railmap.appearance");
+          if (saved === "dark" || saved === "light") root.dataset.appearance = saved;
+        } catch {
+          // Storage may be blocked even when the system preference is available.
+        }
+        apply();
+        system.addEventListener("change", apply);
+        root.addEventListener("appearancechange", apply);
         const { previewZone, previewView } = root.dataset;
         if ((link.get("z") || previewZone) !== previewZone || (link.get("view") || previewView) !== previewView) {
           root.classList.add("restoring");
@@ -24,7 +45,6 @@
       }
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#ffffff" />
     <meta
       name="description"
       content="Explore passenger rail in New York and Washington, DC. Find stations, follow lines and download maps."

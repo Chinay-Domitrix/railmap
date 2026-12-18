@@ -8,6 +8,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 import { project, screen } from "../src/geo.ts";
 
+const night = await readFile(new URL("../src/dark-map.css", import.meta.url), "utf8");
 const folder = "dist/zones/";
 const read = async (name) => JSON.parse(await readFile(folder + name, "utf8"));
 const font = await readFile("node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2");
@@ -41,20 +42,29 @@ async function savePreview(page, id, svg, meta, level, bounds) {
       ">",
       `><style>@font-face{font-family:Inter;src:url(data:font/woff2;base64,${font.toString("base64")}) format("woff2");font-weight:100 900}</style>`
     );
-  const webp = await page.evaluate(async (base64) => {
-    const image = new Image();
-    image.src = "data:image/svg+xml;base64," + base64;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const context = canvas.getContext("2d");
-    context.fillStyle = "#e9eef1";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(image, 0, 0);
-    return canvas.toDataURL("image/webp", 0.85).split(",")[1];
-  }, Buffer.from(source).toString("base64"));
-  await writeFile(folder + id + ".webp", Buffer.from(webp, "base64"));
+  // Rasterize both palettes here. A switch downloads just the active one.
+  for (const dark of [false, true]) {
+    const drawing = dark
+      ? source.replace("<svg ", '<svg data-theme="dark" ').replace("<style>", "<style>" + night)
+      : source;
+    const webp = await page.evaluate(
+      async ({ base64, background }) => {
+        const image = new Image();
+        image.src = "data:image/svg+xml;base64," + base64;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext("2d");
+        context.fillStyle = background;
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0);
+        return canvas.toDataURL("image/webp", 0.85).split(",")[1];
+      },
+      { base64: Buffer.from(drawing).toString("base64"), background: dark ? "#0b121d" : "#e9eef1" }
+    );
+    await writeFile(folder + id + (dark ? "-dark" : "") + ".webp", Buffer.from(webp, "base64"));
+  }
 }
 
 const browser = await chromium.launch();
