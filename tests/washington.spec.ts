@@ -44,9 +44,10 @@ test("Washington station records agree with the local, express and branch patter
 
 test("switch regions, search by airport code and retain the selection in both DC views", async ({ page }) => {
   await page.goto("/map/ny/");
+  const map = page.locator("#map[data-ready] > svg");
+  await expect(map).toHaveAttribute("data-sheet", /^ny-schematic-/);
   await page.locator("#zone").click();
   await page.getByRole("menuitem", { name: "DMV & Baltimore" }).click();
-  const map = page.locator("#map > svg");
   await expect(map).toHaveAttribute("data-sheet", /^dc-schematic-/);
   await expect(page).toHaveURL(mapURL("dc", "schematic"));
   await expect(page).toHaveTitle("Railmap — DMV & Baltimore");
