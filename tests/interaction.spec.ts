@@ -137,16 +137,27 @@ test("one finger can hold the second tap before dragging up to zoom out", async 
   await openMap(page, "#view=geographic&lon=-73.977056&lat=40.752998&s=4400");
   const session = await context.newCDPSession(page);
   await session.send("Emulation.setTouchEmulationEnabled", { enabled: true });
-  const finger = async (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
-    session.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 192, y }] });
-  await finger("touchStart", 420);
-  await finger("touchEnd");
-  await finger("touchStart", 420);
+  // Control both the native event timestamps and the viewer's timers.
+  // A busy runner can otherwise stretch the first tap into a long press.
+  const start = Date.now();
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(start + 1000);
+  const finger = async (type: "touchStart" | "touchMove" | "touchEnd", ms: number, y?: number) => {
+    await page.clock.runFor(ms);
+    await session.send("Input.dispatchTouchEvent", {
+      type,
+      timestamp: (await page.evaluate(() => Date.now())) / 1000,
+      touchPoints: y === undefined ? [] : [{ x: 192, y }]
+    });
+  };
+  await finger("touchStart", 10, 420);
+  await finger("touchEnd", 60);
+  await finger("touchStart", 80, 420);
   // Holding the second contact beyond the tap window must not open a card.
-  await page.waitForTimeout(350);
-  await finger("touchMove", 280);
-  await expect.poll(() => scale(page)).toBe(2200);
-  await finger("touchEnd");
+  await finger("touchMove", 350, 280);
+  await finger("touchEnd", 40);
+  await page.clock.runFor(250);
+  expect(scale(page)).toBe(2200);
   await expect(page.locator("#viewport")).not.toHaveClass(/dragging/);
   await expect(page.locator("#detail")).toBeHidden();
 });
