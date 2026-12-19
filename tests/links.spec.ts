@@ -208,17 +208,20 @@ test("Back retraces a station and line to the Hamilton–Trenton corridor", asyn
   await expect(sheet.locator("#selection, #pin")).toHaveCount(0);
 });
 
-test("a forged zone link cannot request a different catalog", async ({ page }) => {
-  const catalogs: string[] = [];
-  await page.route("**/*.json", async (route) => {
-    catalogs.push(new URL(route.request().url()).pathname.replace(/^\/atlas\/[a-f0-9]{24}/, ""));
-    await route.fulfill({ status: 503, body: "Unavailable" });
+// Root bookmarks pass through the directory. Direct links reach the viewer first.
+for (const path of ["/", "/map/dc/"]) {
+  test(`a forged zone on ${path} cannot request a different catalog`, async ({ page }) => {
+    const catalogs: string[] = [];
+    await page.route("**/*.json", async (route) => {
+      catalogs.push(new URL(route.request().url()).pathname.replace(/^\/atlas\/[a-f0-9]{24}/, ""));
+      await route.fulfill({ status: 503, body: "Unavailable" });
+    });
+    await page.goto(path + "#z=../../unknown");
+    await expect(page.locator("#loading")).toContainText("File unavailable (HTTP 503)");
+    await expect(page.locator("#loading")).toContainText("Reload to retry.");
+    expect(catalogs).toEqual(["/zones/ny-index.json"]);
   });
-  await page.goto("/#z=../../unknown");
-  await expect(page.locator("#loading")).toContainText("File unavailable (HTTP 503)");
-  await expect(page.locator("#loading")).toContainText("Reload to retry.");
-  expect(catalogs).toEqual(["/zones/ny-index.json"]);
-});
+}
 
 test("a proxy denial identifies the requested file without exposing the block page", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
