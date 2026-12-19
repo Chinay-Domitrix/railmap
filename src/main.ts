@@ -107,7 +107,12 @@ function render(now = performance.now()) {
   if (!atlas) return;
   if (zoomAnimation) advanceZoom(zoomAnimation, now);
   constrain();
-  viewer.update(atlas, cam, view, moving);
+  // Paint the card before asking WebKit to repaint the SVG for a pin or
+  // service overlay. A quick second tap can skip that repaint entirely.
+  if (pendingTap?.cardFirst) {
+    pendingTap.cardFirst = false;
+    draw();
+  } else viewer.update(atlas, cam, view, moving);
   moving = false;
   document.querySelector("main")!.classList.toggle("detailed", cam.scale > (data.schematic ? 1450 : 2600));
   document.querySelector("main")!.classList.toggle("schematic", !!data.schematic);
@@ -354,7 +359,7 @@ function zoom(k: number, point: XY = [cam.width / 2, cam.height / 2]) {
   draw();
 }
 
-type ZoomAnimation = { point: XY; start: number; from: number; to: number };
+type ZoomAnimation = { point: XY; last: number; elapsed: number; from: number; to: number };
 let zoomAnimation: ZoomAnimation | undefined;
 
 function doubleTap(point: XY) {
@@ -364,7 +369,7 @@ function doubleTap(point: XY) {
   const to = Math.min(cam.scale * 2, maxZoom());
   if (to === cam.scale) return;
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return zoom(2, point);
-  zoomAnimation = { point, from: cam.scale, to, start: performance.now() };
+  zoomAnimation = { point, from: cam.scale, to, last: performance.now(), elapsed: 0 };
   draw();
 }
 
@@ -373,12 +378,16 @@ function consumeZoomClick(event: MouseEvent) {
   event.stopPropagation();
 }
 
-/** Reuse the gesture render loop so only the final scale needs new artwork.
- * Elapsed time keeps the ease-out duration independent of the refresh rate. */
-function advanceZoom({ point, from, to, start }: ZoomAnimation, now: number) {
-  const progress = Math.max(0, Math.min(1, (now - start) / 220));
-  scaleAt(to - (to - from) * (1 - progress) ** 3, point);
-  if (progress < 1) draw();
+/** Use elapsed time on high-refresh screens, but never let a slow paint
+ * consume more than 32 ms of the zoom. The cubic eases in and out so the
+ * first frame after lifting a finger and the final frame both move gently. */
+function advanceZoom(animation: ZoomAnimation, now: number) {
+  const { point, from, to } = animation;
+  animation.elapsed += Math.min(32, Math.max(0, now - animation.last));
+  animation.last = now;
+  const t = Math.min(1, animation.elapsed / 220);
+  scaleAt(from + (to - from) * t * t * (3 - 2 * t), point);
+  if (t < 1) draw();
   else zoomAnimation = undefined;
 }
 
@@ -533,7 +542,7 @@ const touching = new Map<number, XY>();
 const tapWindowMs = 270;
 const tapRadius = 28;
 const pixelsPerDoubling = 140;
-let pendingTap: { point: XY; timer: number; undo?: () => void } | undefined;
+let pendingTap: { point: XY; timer: number; cardFirst: boolean; undo?: () => void } | undefined;
 let secondTap = false;
 let touchInput = false;
 let pressedAt = 0;
@@ -616,6 +625,7 @@ function finishTap(e: PointerEvent) {
   pendingTap = {
     point,
     undo,
+    cardFirst: !!undo,
     timer: window.setTimeout(() => {
       cancelTap();
       if (!undo) selectAt(point);
