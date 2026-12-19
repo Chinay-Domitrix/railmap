@@ -132,6 +132,25 @@ test("pan, drag, and double-click update the camera without selecting a station"
   await expect.poll(() => scale(page)).toBe(initial);
 });
 
+test("one finger can hold the second tap before dragging up to zoom out", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openMap(page, "#view=geographic&lon=-73.977056&lat=40.752998&s=4400");
+  const session = await context.newCDPSession(page);
+  await session.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const finger = async (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+    session.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 192, y }] });
+  await finger("touchStart", 420);
+  await finger("touchEnd");
+  await finger("touchStart", 420);
+  // Holding the second contact beyond the tap window must not open a card.
+  await page.waitForTimeout(350);
+  await finger("touchMove", 280);
+  await expect.poll(() => scale(page)).toBe(2200);
+  await finger("touchEnd");
+  await expect(page.locator("#viewport")).not.toHaveClass(/dragging/);
+  await expect(page.locator("#detail")).toBeHidden();
+});
+
 test("two touch points zoom around the midpoint and release capture", async ({ page, context }) => {
   await openMap(page);
   const session = await context.newCDPSession(page);

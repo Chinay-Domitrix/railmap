@@ -578,8 +578,12 @@ export function Header({ ctrl, onReady }: Props & { onReady?: () => void }) {
                 Snapshot from {data.rail.date}.
               </p>
               <p>
-                Drag to pan. Scroll, pinch or double-click to zoom. Select a station for connections or choose a line to
-                trace it. The eye beside each network toggles its visibility.
+                Drag to pan. Pinch or scroll to zoom. Double-tap or double-click to zoom in. For one-handed zoom, hold
+                the second tap and drag down to zoom in or up to zoom out.
+              </p>
+              <p>
+                Select a station for connections or choose a line to trace it. The eye beside each network toggles its
+                visibility.
               </p>
               <h3>Map data</h3>
               <div dangerouslySetInnerHTML={{ __html: sources }} />

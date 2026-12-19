@@ -9,7 +9,7 @@ const remote = process.env.RAILMAP_URL;
 const baseURL = remote || "http://127.0.0.1:4191";
 export default defineConfig({
   testDir: ".",
-  testMatch: "gestures.engines.ts",
+  testMatch: ["gestures.engines.ts", "touch.spec.ts"],
   outputDir: "../.local/engines",
   timeout: 45000,
   workers: 1,
