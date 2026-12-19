@@ -112,7 +112,7 @@ test("Back uses the current schedule and skips a service once it stops running",
 });
 
 test("a bookmarked station explains missing service", async ({ page }) => {
-  await page.goto("/map/dc/#z=dc&hour=146&station=147");
+  await page.goto("/map/dc/#hour=146&station=147");
   await expect(page.locator("#detail")).toContainText("No scheduled stops this hour");
 });
 
@@ -166,7 +166,7 @@ test("a service that crosses an hour boundary shows only the scheduled calls", a
 });
 
 test("a shared stripe with an idle first service opens the operating trains", async ({ page }) => {
-  await page.goto("/map/ny/#z=ny&view=schematic&lon=0.68&lat=0.57&s=2700&hour=8");
+  await page.goto("/map/ny/#view=schematic&lon=0.68&lat=0.57&s=2700&hour=8");
   // The document includes an interactive-looking preview. Wait for the
   // bookmarked level and pointer handlers before dispatching to a stripe.
   await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", "ny-schematic-2700");

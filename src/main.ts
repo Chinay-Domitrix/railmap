@@ -146,14 +146,13 @@ function render() {
 let saveTimer = 0;
 
 /**
- * Replace the current history entry to avoid one entry per pan. The lon and
- * lat keys hold geographic degrees in geographic mode and diagram world X/Y
- * in schematic mode. changeZone must decode them after choosing the projection.
+ * Replace the current history entry to avoid one entry per pan. The path
+ * identifies the region. In the fragment, lon and lat hold degrees for a
+ * geographic view or diagram coordinates for a schematic view.
  */
 function savePosition() {
   const [lon, lat] = data.schematic ? cam.center : unproject(cam.center);
   const q = new URLSearchParams({
-    z: data.zone.id,
     lon: lon.toFixed(5),
     lat: lat.toFixed(5),
     // A saved minimum must reopen at the limit after integer rounding.
@@ -919,6 +918,7 @@ export type Controls = typeof controls;
 /** Resolve the initial hash before mounting controls so saved views render the correct panel. */
 async function start() {
   const p = new URLSearchParams(location.hash.slice(1));
+  // Older bookmarks could switch regions without updating the path.
   const requested = p.get("z") ?? document.documentElement.dataset.previewZone;
   const zone = zones.find((z) => z.id === requested) ?? zones[0];
   if (!viewer.active.querySelector("svg")) $("loading").hidden = false;

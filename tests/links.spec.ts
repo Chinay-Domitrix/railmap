@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
 
-import { test, expect, type Page } from "./fixtures";
+import { test, expect, mapURL, type Page } from "./fixtures";
 
 async function holdRequest(page: Page, pattern: string) {
   let resume!: () => void;
@@ -34,6 +34,24 @@ test("the first paint and map preview need only the document", async ({ page }) 
   await expect(page.locator("#map[data-ready]")).toBeVisible();
 });
 
+test("legacy map bookmarks keep the saved region, view and selection after a reload", async ({ page }) => {
+  await page.goto("/");
+  await page.goto("/map/ny/?from=bookmark#z=dc&view=geographic&labels=0&line=metro-silver");
+  await expect(page).toHaveURL(mapURL("dc", "geographic"));
+  await expect(page.locator("#detail h2")).toHaveText("Silver Line");
+  const saved = new URL(page.url());
+  expect(saved.search).toBe("?from=bookmark");
+  const params = new URLSearchParams(saved.hash.slice(1));
+  expect(params.get("labels")).toBe("0");
+  expect(params.get("line")).toBe("metro-silver");
+  await page.reload();
+  await expect(page.locator('#map[data-ready] > svg[data-sheet^="dc-geographic-"]')).toBeVisible();
+  await expect(page.locator("#detail h2")).toHaveText("Silver Line");
+  await expect(page).toHaveURL(mapURL("dc", "geographic"));
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+});
+
 // Pause each stage of a real reload. Checking only the settled DOM misses
 // a stale preview both before the module runs and while the SVG is in flight.
 for (const [zone, view] of [
@@ -43,7 +61,7 @@ for (const [zone, view] of [
 ]) {
   test(`reloading ${zone} ${view} only paints the requested map`, async ({ page }) => {
     const sheet = page.locator(`#map > svg[data-sheet^="${zone}-${view}-"]`);
-    await page.goto(`/map/${zone}/#z=${zone}&view=${view}`);
+    await page.goto(`/map/${zone}/#view=${view}`);
     await expect(sheet).toBeVisible();
     await expect(page.locator("#map[data-ready]")).toBeVisible();
 
@@ -107,6 +125,7 @@ test("zoom caps apply to shared links, keyboard, wheel, and both projections", a
   const zoom = () => Number(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("s"));
   await page.goto("/map/ny/#z=ny&view=schematic&lon=0.61&lat=0.57&s=43000");
   await expect(page.locator("#map[data-ready]")).toBeVisible();
+  await expect(page).toHaveURL(mapURL("ny", "schematic"));
   await expect.poll(zoom).toBe(4400);
   await expect(page.locator("#in")).toBeDisabled();
   await page.keyboard.press("+");
@@ -124,7 +143,7 @@ test("zoom caps apply to shared links, keyboard, wheel, and both projections", a
 });
 
 test("selecting an outside stripe lists the entire visible Hudson corridor", async ({ page }) => {
-  await page.goto("/map/ny/#z=ny&view=schematic&lon=0.68&lat=0.57&s=2700");
+  await page.goto("/map/ny/#view=schematic&lon=0.68&lat=0.57&s=2700");
   const sheet = page.locator('#map svg[data-sheet="ny-schematic-2700"]');
   await expect(sheet).toBeVisible();
   const stripe = sheet.locator('#targets [data-services~="njt-2"][data-corridor~="amtrak-40751"]');
@@ -147,7 +166,7 @@ test("selecting an outside stripe lists the entire visible Hudson corridor", asy
 
 test("Back retraces a station and line to the Hamilton–Trenton corridor", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 610 });
-  await page.goto("/map/ny/#z=ny&view=schematic&lon=0.1&lat=0.985&s=2700");
+  await page.goto("/map/ny/#view=schematic&lon=0.1&lat=0.985&s=2700");
   const sheet = page.locator("#map[data-ready] > svg");
   await expect(sheet).toHaveAttribute("data-sheet", "ny-schematic-2700");
   // The stripe continues well past Hamilton. Click halfway between the two
@@ -249,7 +268,7 @@ test("a valid catalog still loads when an intermediary strips the content type",
 
 test("a blocked entry module leaves a reload action on the static preview", async ({ page }) => {
   await page.route("**/assets/index-*.js", (route) => route.abort("blockedbyclient"), { times: 1 });
-  await page.goto("/map/dc/#z=dc&view=geographic");
+  await page.goto("/map/dc/#view=geographic");
   const notice = page.getByRole("status");
   await expect(notice).toContainText("Could not start Railmap");
   await expect(notice.locator("code")).toHaveText(/\/assets\/index-[\w-]+\.js$/);

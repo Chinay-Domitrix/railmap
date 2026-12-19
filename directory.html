@@ -21,8 +21,12 @@
         if (!["z", "view", "station", "line", "s", "networks", "labels", "hour"].some((key) => params.has(key))) return;
         const regions = ["__regions__"];
         const id = regions.includes(params.get("z")) ? params.get("z") : regions[0];
+        const destination = new URL(location.href);
+        destination.pathname = "/map/" + id + "/";
+        params.delete("z");
+        destination.hash = params.toString();
         document.documentElement.hidden = true;
-        location.replace("/map/" + id + "/" + location.search + location.hash);
+        location.replace(destination);
       }
       openBookmark();
       addEventListener("hashchange", openBookmark);
