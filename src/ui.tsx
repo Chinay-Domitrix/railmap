@@ -1030,10 +1030,10 @@ export function mountControls(ctrl: Controls, onReady: () => void) {
       shown = state.data;
     }
     if (!panelChanged) return;
-    // The viewer calls this from its animation frame. Commit a station card
-    // in that frame, before the compositor starts drawing the destination.
+    // Commit the tapped station, line or corridor in the first map frame.
+    // A touch can start a zoom before a deferred panel update completes.
     const renderPanel = () => root.render(<App ctrl={ctrl} />);
-    if (state.panel?.type === "station") flushSync(renderPanel);
+    if (state.panel) flushSync(renderPanel);
     else startTransition(renderPanel);
   };
 }

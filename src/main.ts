@@ -101,10 +101,11 @@ function constrain() {
  * omits the exact camera center and scale so a pan normally adjusts only the
  * sheet transform. Write the final URL after rapid movements settle.
  */
-function render() {
+function render(now = performance.now()) {
   cancelAnimationFrame(frame);
   frame = 0;
   if (!atlas) return;
+  if (zoomAnimation) advanceZoom(zoomAnimation, now);
   constrain();
   viewer.update(atlas, cam, view, moving);
   moving = false;
@@ -175,6 +176,7 @@ function draw() {
 
 /** Move in world coordinates. Clamp immediately so the next pointer event sees the actual scale. */
 function position(center: XY, scale: number, gesture = false) {
+  zoomAnimation = undefined;
   moving = gesture;
   cam.center = center;
   cam.scale = scale;
@@ -332,13 +334,48 @@ function frameArtwork(extent: (level: number) => Box, [left, top, right, bottom]
   }
 }
 
-/** Scale about a screen point. Correct for the world displacement after the zoom limit is applied. */
-function zoom(k: number, p: XY = [cam.width / 2, cam.height / 2]) {
-  const fixed = world(cam, p);
-  cam.scale *= k;
+/** Keep the same map point under the finger even when the scale hits a limit. */
+function scaleAt(scale: number, point: XY) {
+  const fixed = world(cam, point);
+  cam.scale = scale;
   constrain();
-  const after = world(cam, p);
-  position([cam.center[0] + fixed[0] - after[0], cam.center[1] + fixed[1] - after[1]], cam.scale, true);
+  const after = world(cam, point);
+  cam.center = [cam.center[0] + fixed[0] - after[0], cam.center[1] + fixed[1] - after[1]];
+  moving = true;
+}
+
+function zoom(k: number, point: XY = [cam.width / 2, cam.height / 2]) {
+  scaleAt(cam.scale * k, point);
+  constrain();
+  draw();
+}
+
+type ZoomAnimation = { point: XY; start: number; from: number; to: number };
+let zoomAnimation: ZoomAnimation | undefined;
+
+function doubleTap(point: XY) {
+  // A browser may synthesize a click after pointerup, targeting a button
+  // under the finger in the outgoing card. Consume only this gesture's click.
+  document.addEventListener("click", consumeZoomClick, { capture: true, once: true });
+  const to = Math.min(cam.scale * 2, maxZoom());
+  if (to === cam.scale) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return zoom(2, point);
+  zoomAnimation = { point, from: cam.scale, to, start: performance.now() };
+  draw();
+}
+
+function consumeZoomClick(event: MouseEvent) {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+/** Reuse the gesture render loop so only the final scale needs new artwork.
+ * Elapsed time keeps the ease-out duration independent of the refresh rate. */
+function advanceZoom({ point, from, to, start }: ZoomAnimation, now: number) {
+  const progress = Math.max(0, Math.min(1, (now - start) / 220));
+  scaleAt(to - (to - from) * (1 - progress) ** 3, point);
+  if (progress < 1) draw();
+  else zoomAnimation = undefined;
 }
 
 function toggleLayers(show: boolean) {
@@ -401,16 +438,20 @@ function stationFrame(sheet: Sheet, [x, y]: XY): Framing {
   };
 }
 
+/** Opening a card and moving the camera are separate decisions on touchscreens. */
+function focusDetail() {
+  if (view.selected !== undefined) {
+    for (const r of data.rail.stations[view.selected].routes) view.visible.add(data.routes.get(r)!.network);
+  }
+  const frame = selectionFrame(atlas);
+  position(frame.center, frame.scale, view.selected !== undefined);
+}
+
 /** Focus by station index. Pass false to restore a saved camera. */
 function station(i: number, focus = true) {
-  const s = data.rail.stations[i];
-  if (!s) return;
+  if (!data.rail.stations[i]) return;
   openDetail({ type: "station", i });
-  if (focus) {
-    for (const r of s.routes) view.visible.add(data.routes.get(r)!.network);
-    const frame = stationFrame(atlas, s.xy);
-    position(frame.center, frame.scale, true);
-  }
+  if (focus) focusDetail();
 }
 
 /** Show the route and its operator. Skip automatic framing when restoring an explicit camera. */
@@ -419,10 +460,7 @@ function line(id: string, focus = true) {
   if (!r) return;
   openDetail({ type: "line", id });
   view.visible.add(r.network);
-  if (focus) {
-    const frame = serviceFrame(atlas, r);
-    position(frame.center, frame.scale);
-  }
+  if (focus) focusDetail();
 }
 
 /**
@@ -430,7 +468,7 @@ function line(id: string, focus = true) {
  * A stripe may stand for several services and a corridor for several stripes.
  * Open a chooser when the topmost painted path alone is ambiguous.
  */
-function inspectTrack(id: string, p: XY) {
+function inspectTrack(id: string, p: XY, focus: boolean) {
   const { left, top } = viewportBounds;
   const ids = new Set<string>();
   if (data.routes.has(id)) ids.add(id);
@@ -442,7 +480,7 @@ function inspectTrack(id: string, p: XY) {
         if (data.routes.has(r) && view.visible.has(data.routes.get(r)!.network)) ids.add(r);
   }
   if (ids.size === 1) {
-    line([...ids][0]);
+    line([...ids][0], focus);
     return;
   }
   closeDetail();
@@ -491,20 +529,33 @@ const touching = new Map<number, XY>();
 const tapWindowMs = 270;
 const tapRadius = 28;
 const pixelsPerDoubling = 140;
-let pendingTap: { point: XY; timer: number } | undefined;
+let pendingTap: { point: XY; timer: number; undo?: () => void } | undefined;
 let secondTap = false;
 let touchInput = false;
 let pressedAt = 0;
 
-/** A tap on a control or a change of view supersedes a pending selection. */
-function cancelTap() {
+// A new bottom sheet can cover the first tap. Keep just that fingertip-sized
+// area available to the map until a second touch can no longer start a zoom.
+const tapArea = document.createElement("div");
+tapArea.className = "tap-area";
+tapArea.style.width = tapArea.style.height = 2 * tapRadius + "px";
+tapArea.hidden = true;
+map.after(tapArea);
+
+/** New input takes over at the last painted scale and cancels any pending refit. */
+function cancelTap(event?: Event) {
+  zoomAnimation = undefined;
+  document.removeEventListener("click", consumeZoomClick, true);
   clearTimeout(pendingTap?.timer);
   pendingTap = undefined;
+  // WebKit can retarget pointerup to the underlying button if the original
+  // touch target disappears during pointerdown. Keep it until release.
+  if (event?.target !== tapArea && !touching.size) tapArea.hidden = true;
 }
 document.addEventListener(
   "pointerdown",
   (event) => {
-    if (!map.contains(event.target as Node)) cancelTap();
+    if (event.target !== tapArea && !map.contains(event.target as Node)) cancelTap();
   },
   true
 );
@@ -528,36 +579,55 @@ function target(e: MouseEvent) {
   return (e.target as Element).closest<SVGElement>("[data-st],[data-route]")?.dataset;
 }
 
-function selectAt(point: XY, target?: DOMStringMap) {
-  if (target?.st) station(+target.st);
-  else if (target?.route) inspectTrack(target.route, point);
+function selectAt(point: XY, target?: DOMStringMap, focus = true) {
+  if (target?.st) station(+target.st, focus);
+  else if (target?.route) inspectTrack(target.route, point, focus);
   else if (panel) closeDetail();
   else if (mobile()) toggleLayers(false);
 }
 
-/** Wait for a second touch before opening a card, which would move the
- * camera away from the tapped point. Mouse clicks and holds are unambiguous. */
+/** Show the card on release. A second tap must also undo any change to the
+ * Back stack, including a corridor chooser that replaced the previous trail. */
+function selectForTouch(point: XY, target: DOMStringMap) {
+  const previous = panel;
+  const trail = detailHistory.slice();
+  const visible = new Set(view.visible);
+  selectAt(point, target, false);
+  tapArea.style.left = point[0] - tapRadius + "px";
+  tapArea.style.top = point[1] - tapRadius + "px";
+  tapArea.hidden = false;
+  return () => {
+    detailHistory = trail;
+    view.visible = visible;
+    displayDetail(previous);
+  };
+}
+
+/** Only automatic framing and empty-map dismissal wait for a second tap. */
 function finishTap(e: PointerEvent) {
-  if (secondTap) return zoom(2, down);
+  if (secondTap) return doubleTap(down);
   if (!touchInput || e.timeStamp - pressedAt > tapWindowMs) return selectAt(down, hit);
   const point = down;
-  const tapped = hit;
+  const undo = hit && selectForTouch(point, hit);
   pendingTap = {
     point,
+    undo,
     timer: window.setTimeout(() => {
-      pendingTap = undefined;
-      selectAt(point, tapped);
+      cancelTap();
+      if (!undo) selectAt(point);
+      else if (view.selected !== undefined || view.highlight) focusDetail();
     }, tapWindowMs)
   };
 }
 
-map.addEventListener("pointerdown", (e) => {
+function beginGesture(e: PointerEvent) {
   if (e.button !== 0 || !data) return;
   const point = local(e);
-  const first = pendingTap?.point;
-  cancelTap();
+  const first = pendingTap;
+  cancelTap(e);
   touchInput = e.pointerType === "touch";
-  secondTap = touchInput && !!first && Math.hypot(first[0] - point[0], first[1] - point[1]) <= tapRadius;
+  secondTap = touchInput && !!first && Math.hypot(first.point[0] - point[0], first.point[1] - point[1]) <= tapRadius;
+  if (secondTap) first!.undo?.();
   if (!touching.size) {
     viewer.beginDrag();
     pressedAt = e.timeStamp;
@@ -568,11 +638,12 @@ map.addEventListener("pointerdown", (e) => {
     hit = target(e);
   } else moved = true;
   touching.set(e.pointerId, point);
-  map.setPointerCapture(e.pointerId);
+  (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   map.classList.add("dragging");
   $("tooltip").hidden = true;
-});
-map.addEventListener("pointermove", (e) => {
+}
+
+function moveGesture(e: PointerEvent) {
   const p = local(e);
   if (!touching.has(e.pointerId)) {
     if (e.pointerType !== "mouse" || !data) return;
@@ -617,13 +688,14 @@ map.addEventListener("pointermove", (e) => {
     cam.scale,
     true
   );
-});
+}
 
 /** Only a final pointerup may select a target. Cancellation and lost capture just end the gesture. */
 function release(e: PointerEvent) {
   if (!touching.delete(e.pointerId)) return;
   if (!touching.size) {
     map.classList.remove("dragging");
+    tapArea.hidden = true;
     if (!moved && e.type === "pointerup") finishTap(e);
     // Queue the new camera before settling the preceding gesture. Its render
     // cancels the old frame, so rapid station taps never assemble a window
@@ -631,9 +703,13 @@ function release(e: PointerEvent) {
     viewer.endDrag(moved);
   }
 }
-map.addEventListener("pointerup", release);
-map.addEventListener("pointercancel", release);
-map.addEventListener("lostpointercapture", release);
+for (const surface of [map, tapArea]) {
+  surface.addEventListener("pointerdown", beginGesture);
+  surface.addEventListener("pointermove", moveGesture);
+  surface.addEventListener("pointerup", release);
+  surface.addEventListener("pointercancel", release);
+  surface.addEventListener("lostpointercapture", release);
+}
 map.addEventListener("pointerleave", () => {
   $("tooltip").hidden = true;
 });
