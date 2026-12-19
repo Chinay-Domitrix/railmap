@@ -3,6 +3,7 @@
 
 // Measure actual Inter glyphs and rotated labels once, off-screen at build
 // time. The client only needs four numbers per level to fit an entire sheet.
+import { Atlas } from "./atlas.mjs";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
@@ -62,6 +63,30 @@ async function saveCard(page, zone, mode, svg, meta, level, view) {
   await rasterize(page, `${zone.id}-${mode}-card`, source);
 }
 
+/**
+ * The muted paper around the network has no labels, hit targets or sharp
+ * edges. Paint its blur once at build time. Keep the complete vector effects
+ * in the source SVG for previews, print and current-view downloads.
+ */
+async function saveMargin(page, id, svg) {
+  const margin = await page.evaluate((markup) => {
+    const sheet = new DOMParser().parseFromString(markup, "image/svg+xml").documentElement;
+    const backdrop = sheet.querySelector("g[mask], rect[filter]");
+    if (!backdrop) return;
+    // At close zoom the mask also paints an opaque interior. The viewer
+    // draws that coastline separately at native resolution.
+    sheet.querySelector("mask > g")?.remove();
+    sheet.replaceChildren(sheet.querySelector("defs"), backdrop);
+    const { width, height } = sheet.viewBox.baseVal;
+    const factor = Math.min(1, 1024 / Math.max(width, height));
+    sheet.setAttribute("width", Math.ceil(width * factor));
+    sheet.setAttribute("height", Math.ceil(height * factor));
+    sheet.setAttribute("preserveAspectRatio", "none");
+    return sheet.outerHTML.replace(">", "><style></style>");
+  }, svg);
+  if (margin) await rasterize(page, id + "-margin", margin);
+}
+
 async function rasterize(page, id, source) {
   // Rasterize both palettes here. A switch downloads just the active one.
   for (const dark of [false, true]) {
@@ -97,6 +122,7 @@ try {
   await page.evaluate(() => document.fonts.load("600 13px Inter").then(() => true));
   for (const zone of await read("index.json")) {
     const name = zone.id + "-index.json";
+    const atlas = new Atlas(zone.id);
     const entry = (landings[zone.id] = {});
     const index = await read(name);
     index.drawings = {};
@@ -143,6 +169,8 @@ try {
         // Keep the fingerprints in the on-demand catalog. An exact match lets
         // the native sanitizer consume the compiled body without an XML round trip.
         index.drawings[id] = createHash("sha256").update(svg).digest("base64");
+        await atlas.drawing(page, mode, level, svg, meta);
+        await saveMargin(page, id, svg);
         await savePreview(page, id, svg, meta, level, bounds);
         if (level === cardLevel) await saveCard(page, zone, mode, svg, meta, level, view);
         // Preserve text transforms and station symbols, discarding the
@@ -182,7 +210,12 @@ try {
           Math.max(world[3], ...ys)
         ];
       }
+      entry[mode].tiled = Object.keys(meta.tiles ?? {}).map(Number);
     }
+    await atlas.publish(index, entry);
+    // Reference sheets remain usable by older /zones/ clients and by the
+    // standalone viewer. Only the immutable index has spatial fragments.
+    for (const meta of [index.geographic, index.schematic]) if (meta) delete meta.tiles;
     await writeFile(folder + name, JSON.stringify(index));
   }
   // Store only camera hints in the HTML. The catalog remains
@@ -194,7 +227,9 @@ try {
     const html = await readFile(file, "utf8");
     await writeFile(
       file,
-      html.replace(/(<script id="landings"[^>]*>)[^<]*/, (_, start) => start + hints)
+      html
+        .replace("<html ", '<html data-revision="' + landings[id].revision + '" ')
+        .replace(/(<script id="landings"[^>]*>)[^<]*/, (_, start) => start + hints)
     );
   }
 } finally {

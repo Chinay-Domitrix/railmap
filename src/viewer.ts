@@ -18,13 +18,15 @@ import {
   type ZoneData
 } from "./geo";
 import { scheduled, type Timetable } from "./timetable";
+import { Fragments, visibleWindow, type Grid, type WindowPlan } from "./fragments";
+import { zoneAsset } from "./preview";
 import { parseMapSvg } from "./map-svg";
 import { decodeAsset, readAsset, showLoadError } from "./assets";
 
-// Chromium exposes an approximate RAM tier, not current free space. On
-// smaller devices keep only the active level and avoid speculative artwork.
-// Other browsers still benefit from the bounded cache and gesture path.
-export const lowMemory = "deviceMemory" in navigator && Number(navigator.deviceMemory) <= 4;
+// Use a single surface on small devices. Painting a second projection behind
+// the first can block the first drag on touch browsers without a RAM hint.
+export const lowMemory =
+  ("deviceMemory" in navigator && Number(navigator.deviceMemory) <= 4) || matchMedia("(pointer: coarse)").matches;
 
 /**
  * One projection of the compiled atlas. levels is ascending in pixels per
@@ -32,6 +34,7 @@ export const lowMemory = "deviceMemory" in navigator && Number(navigator.deviceM
  * restricts the camera center. extent includes extra sheet space for labels.
  */
 type Projection = {
+  tiles?: Record<number, Grid>;
   posterSize: XY;
   levels: number[];
   fitting: Record<number, Box>;
@@ -52,6 +55,9 @@ export type Catalog = {
   schematic?: Projection;
   geographic: Projection;
 };
+
+type Drawing = { id: string; key: string; plan?: WindowPlan };
+const fragments = new Fragments(lowMemory ? 1_500_000 : 5_000_000);
 
 /** Use the same geometric midpoint before and after a zone catalog arrives. */
 export function nearestLevel(levels: number[], scale: number) {
@@ -101,14 +107,19 @@ export class Sheet {
   }
 
   /** Match the geometric midpoints used by the camera's fit calculation. */
-  drawingId(scale: number) {
-    return this.prefix + nearestLevel(this.projection.levels, scale);
+  drawing(cam: Camera, mounted?: Drawing): Drawing {
+    const level = nearestLevel(this.projection.levels, cam.scale);
+    const id = this.prefix + level;
+    const grid = this.projection.tiles?.[level];
+    const current = mounted?.id === id ? mounted.plan : undefined;
+    const plan = grid && visibleWindow(id, grid, this.dimensions(level), cam, current);
+    return { id, key: plan?.key ?? id, plan };
   }
 
   /** Commit only a result that still matches the requested camera and selection. */
   remember(svg: SVGSVGElement, service = this.service) {
     this.service = service;
-    const id = svg.dataset.sheet!;
+    const id = svg.dataset.window ?? svg.dataset.sheet!;
     this.drawings.delete(id);
     this.drawings.set(id, svg);
     if (this.drawings.size > (lowMemory ? 1 : 2)) this.drawings.delete(this.drawings.keys().next().value!);
@@ -126,11 +137,11 @@ export class Sheet {
 
   /** Share speculative downloads with a click arriving mid-request. Only a
    * foreground-only fetch is tied to the gesture that started it. */
-  private load(id: string, read: typeof this.readDrawing, signal?: AbortSignal) {
+  private load(id: string, read: (options: RequestInit) => Promise<SVGSVGElement>, signal?: AbortSignal) {
     const pending = this.preparing.get(id);
     if (pending) return pending;
     const options: RequestInit = signal ? { signal } : { priority: "low" };
-    const ready = read(id, options);
+    const ready = read(options);
     if (signal) return ready;
     this.preparing.set(id, ready);
     return ready.finally(() => this.preparing.delete(id));
@@ -143,10 +154,12 @@ export class Sheet {
     return this.prefix + "line-" + (route.artwork ?? route.id);
   }
 
-  async artwork(id: string, serviceId: string, signal?: AbortSignal) {
+  async artwork(drawing: Drawing, serviceId: string, signal?: AbortSignal) {
     const [svg, detail] = await Promise.all([
-      this.cached(id) ?? this.load(id, this.readDrawing, signal),
-      serviceId && this.service?.id !== serviceId ? this.load(serviceId, this.readService, signal) : undefined
+      this.cached(drawing.key) ?? this.load(drawing.key, (options) => this.readDrawing(drawing, options), signal),
+      serviceId && this.service?.id !== serviceId
+        ? this.load(serviceId, (options) => this.readService(serviceId, options), signal)
+        : undefined
     ]);
     return {
       svg,
@@ -156,16 +169,23 @@ export class Sheet {
 
   /** A press may start the transfer before the catalog is available. Use
    * the same validation for that response and for ordinary level changes. */
-  decodeDrawing(id: string, bytes: ArrayBuffer) {
-    return decodeAsset(drawingPath(id), async () => {
-      const svg = await parseMapSvg(bytes, this.catalog.drawings?.[id]);
-      if (svg.dataset.sheet !== id) throw Error("Unexpected sheet");
+  decodeDrawing(id: string, bytes: ArrayBuffer | string, signal?: AbortSignal) {
+    const url = typeof bytes === "string" ? zoneAsset(id + "-base.json") : drawingPath(id);
+    return decodeAsset(url, async () => {
+      const svg = await parseMapSvg(bytes, this.catalog.drawings?.[id], signal);
+      if (svg.dataset.sheet !== id || !svg.querySelector("#targets")) throw Error("Unexpected sheet");
       return svg;
     });
   }
 
-  private readonly readDrawing = async (id: string, options: RequestInit) =>
-    this.decodeDrawing(id, await downloadDrawing(id, options));
+  private async readDrawing({ id, key, plan }: Drawing, options: RequestInit) {
+    if (!plan) return this.decodeDrawing(id, await downloadDrawing(id, options));
+    // On first load there is no interactive drawing to keep responsive.
+    const signal = this.drawings.size ? options.signal! : undefined;
+    const svg = await fragments.drawing(id, plan, options, (source) => this.decodeDrawing(id, source, signal));
+    svg.dataset.window = key;
+    return svg;
+  }
 
   private readonly readService = async (id: string, options: RequestInit) => {
     const bytes = await downloadDrawing(id, options);
@@ -184,7 +204,7 @@ export class Sheet {
 const svgNS = "http://www.w3.org/2000/svg";
 
 function drawingPath(id: string) {
-  return "/zones/" + id + ".svg";
+  return zoneAsset(id + ".svg");
 }
 
 export function downloadDrawing(id: string, options: RequestInit) {
@@ -295,19 +315,41 @@ function moveSurface(svg: SVGSVGElement, level: number, cam: Camera, cx: number,
   const ratio = cam.scale / level;
   const x = cam.width / 2 + (box.x - cx) * ratio;
   const y = cam.height / 2 + (box.y - cy) * ratio;
-  svg.style.transform = `translate3d(${x}px,${y}px,0) scale(${(box.width * ratio) / cam.width})`;
+  svg.parentElement!.style.transform = `translate3d(${x}px,${y}px,0) scale(${(box.width * ratio) / cam.width})`;
+}
+
+/**
+ * The soft margin covers the whole region, even on a street-level sheet.
+ * Align its prepainted image to the native sheet once per settled camera.
+ * The crisp interior and hit targets stay in the SVG. Only viewer CSS hides
+ * the original effects, so a cloned export retains the vector originals.
+ */
+function placeMargin(layer: HTMLElement, svg: SVGSVGElement, native: Camera, cam: Camera, x: number, y: number) {
+  const ratio = cam.scale / native.scale;
+  const id = svg.dataset.sheet!;
+  const style = layer.style;
+  style.removeProperty("transform");
+  const margin = svg.querySelector("g[mask], rect[filter]");
+  layer.toggleAttribute("data-margin", !!margin);
+  if (!margin) return;
+  style.setProperty("--margin-light", `url("${zoneAsset(id + "-margin.webp")}")`);
+  style.setProperty("--margin-dark", `url("${zoneAsset(id + "-margin-dark.webp")}")`);
+  style.setProperty("--margin-x", cam.width / 2 - x * ratio + "px");
+  style.setProperty("--margin-y", cam.height / 2 - y * ratio + "px");
+  style.setProperty("--margin-width", native.width * ratio + "px");
+  style.setProperty("--margin-height", native.height * ratio + "px");
+  const prefix = layer.hasAttribute("data-original") ? "" : id + "-";
+  style.setProperty("--interior", `url(#${prefix}coverage)`);
 }
 
 /** Place the camera and filter the map before exposing it to the user. */
-function place(svg: SVGSVGElement, sheet: Sheet, cam: Camera, view: View, serviceId: string, moving = false) {
+function place(svg: SVGSVGElement, sheet: Sheet, cam: Camera, view: View, serviceId: string, layer?: HTMLElement) {
   const current = Number(svg.dataset.sheet!.slice(sheet.prefix.length));
-  const [cx, cy] = screen(sheet.dimensions(current), cam.center);
-  // Only promote the sheet during input. Retaining a separate layer when
-  // idle costs GPU memory and changes subpixel text antialiasing in Chromium.
-  svg.style.willChange = moving ? "transform" : "";
-  if (moving) moveSurface(svg, current, cam, cx, cy);
+  const native = sheet.dimensions(current);
+  const [cx, cy] = screen(native, cam.center);
+  if (!layer) moveSurface(svg, current, cam, cx, cy);
   else {
-    svg.style.removeProperty("transform");
+    placeMargin(layer, svg, native, cam, cx, cy);
     const width = (cam.width * current) / cam.scale,
       height = (cam.height * current) / cam.scale;
     const box = [cx - width / 2, cy - height / 2, width, height].join(" ");
@@ -352,10 +394,13 @@ function restore(svg: SVGSVGElement) {
 /** One full-size surface per prepared projection. Keep surfaces mounted
  * behind the opaque active map so a switch needs no SVG layout or paint. */
 export class Viewer {
+  private mounted?: Drawing;
+  private paintedScale = 0;
   private dragging = false;
+  private releasedAt = -Infinity;
   private settleTimer = 0;
   private settleFrame = 0;
-  private settle?: () => void;
+  private settle?: (exporting?: boolean) => void;
   private failure?: unknown;
   private pending?: { id: string; abort: AbortController; done: Promise<void> };
   private readonly layers = new Map<Sheet, HTMLElement>();
@@ -385,18 +430,18 @@ export class Viewer {
 
   /** A background fetch can finish after a new camera or projection wins. */
   async prepare(sheet: Sheet, cam: Camera, view: View) {
-    const id = sheet.drawingId(cam.scale);
+    const drawing = sheet.drawing(cam);
     const serviceId = sheet.serviceId(view);
     const ticket = Symbol();
     this.forecasts.set(sheet, ticket);
-    const { svg, service } = await sheet.artwork(id, serviceId);
+    const { svg, service } = await sheet.artwork(drawing, serviceId);
     if (this.forecasts.get(sheet) !== ticket || this.layers.get(sheet) === this.active) return;
     sheet.remember(svg, service);
     const layer = this.layerFor(sheet);
-    restore(svg);
-    place(svg, sheet, cam, view, serviceId);
-    park(svg);
     this.mount(layer, svg);
+    restore(svg);
+    place(svg, sheet, cam, view, serviceId, layer);
+    park(svg);
   }
 
   private layerFor(sheet: Sheet) {
@@ -448,7 +493,7 @@ export class Viewer {
   /** An export needs native coordinates even in the last frame of a pinch.
    * Background preparation must never force a gesture to settle early. */
   async ready(exporting = false) {
-    if (exporting) this.settle?.();
+    if (exporting) this.settle?.(true);
     await this.pending?.done;
     // A failed switch keeps the old sheet visible. It must never be saved
     // as the new projection or as a line whose overlay did not arrive.
@@ -468,25 +513,25 @@ export class Viewer {
 
   /** A pinch can continue as a drag. Only the last pointer releases the
    * camera. A failed download must still wait for an explicit retry. */
-  endDrag() {
+  endDrag(moved: boolean) {
     this.dragging = false;
+    if (moved) this.releasedAt = performance.now();
     if (this.settle && !this.failure) this.scheduleRedraw(this.settle);
   }
 
   /**
-   * Start counting idle time after the transformed map has had a frame to
-   * paint. On dense maps the first paint alone can exceed 130 ms. Allow two
-   * such frame intervals for the next wheel event, with a cap so a long stall
-   * cannot leave a stationary map blurry for seconds. Later fast frames bring
-   * the delay back down to 130 ms.
+   * Wait for the transformed surface to paint before timing idle input.
+   * Allow two measured frames for queued wheel events. A pointer can
+   * lift before its final move renders. Measure the re-grab interval
+   * from release so both event orders postpone the same expensive rebuild.
    */
   private scheduleRedraw(finish: () => void) {
     const start = performance.now();
     this.settleFrame = requestAnimationFrame(() => {
       const frameMs = performance.now() - start;
-      const idleMs = Math.max(130, Math.min(320, 2 * frameMs));
+      const idleMs = Math.max(64, Math.min(200, 2 * frameMs), this.releasedAt + 150 - start);
       this.settleTimer = window.setTimeout(() => {
-        this.settleFrame = requestAnimationFrame(finish);
+        this.settleFrame = requestAnimationFrame(() => finish());
       }, idleMs);
     });
   }
@@ -508,31 +553,47 @@ export class Viewer {
       this.loading.replaceChildren();
       this.failure = undefined;
     }
-    const id = sheet.drawingId(cam.scale);
     const serviceId = sheet.serviceId(view);
     // A foreground gesture takes ownership of this sheet, even if it
     // shares the pending network request with an older background camera.
     this.forecasts.delete(sheet);
-    const request = id + ":" + serviceId;
+
     const root = this.active.querySelector("svg");
     const sameMode = root?.dataset.sheet?.startsWith(sheet.prefix);
     // While zooming, the mounted sheet can differ from the requested one.
     // Transform the viewport using the mounted sheet's native pixel scale.
     if (sameMode) {
       this.layers.set(sheet, this.active);
-      place(root!, sheet, cam, view, serviceId, moving);
       if (moving) {
+        place(root!, sheet, cam, view, serviceId);
         this.pending?.abort.abort();
         this.pending = undefined;
-        this.settle = () => this.update(sheet, cam, view);
+        // A translation preserves native resolution. Leave it in place if
+        // the mounted window still covers the camera, avoiding a second
+        // paint on release. A zoom, missing overlay or export needs a
+        // native viewBox. Always compare against the last *painted* scale.
+        this.settle = (exporting) => {
+          if (
+            !exporting &&
+            cam.scale === this.paintedScale &&
+            !root!.hasAttribute("data-pending") &&
+            sheet.drawing(cam, this.mounted).key === this.mounted!.key
+          )
+            return;
+          this.update(sheet, cam, view);
+        };
         if (!this.dragging) this.scheduleRedraw(this.settle);
         return;
       }
     }
+    // While dragging, transform the existing SVG without enumerating cells.
+    // A new window at the same native scale can require different features.
+    const drawing = sheet.drawing(cam, this.mounted);
+    const request = drawing.key + ":" + serviceId;
     if (this.pending?.id === request) return;
     this.pending?.abort.abort();
     this.pending = undefined;
-    const cached = sheet.cached(id);
+    const cached = sheet.cached(drawing.key);
     const needService = serviceId && sheet.service?.id !== serviceId;
     this.loading.hidden = !!sameMode || !!cached;
     if (!this.loading.hidden) this.loading.textContent = "Loading map…";
@@ -540,25 +601,31 @@ export class Viewer {
     // A prepared surface is already laid out. Bring it to the front in
     // the click handler without replacing its SVG or rewriting paint URLs.
     const display = (svg: SVGSVGElement, service?: Sheet["service"]) => {
+      this.mounted = drawing;
+      this.paintedScale = cam.scale;
       sheet.remember(svg, service);
+      delete svg.dataset.pending;
       if (svg !== root) this.show(sheet, svg);
-      place(svg, sheet, cam, view, serviceId);
+      place(svg, sheet, cam, view, serviceId, this.active);
       this.loading.hidden = true;
     };
-    if (cached && !needService) {
-      if (cached !== root) display(cached);
-      return;
-    }
+    // Keep the previous native viewBox throughout a transfer. Relaying out
+    // a partial sheet at a distant camera would expose a blank map on error.
+    if (cached && !needService) return display(cached);
+    if (sameMode) root!.dataset.pending = "";
     const abort = new AbortController();
     const done = (async () => {
       try {
-        const { svg, service } = await sheet.artwork(id, serviceId, abort.signal);
+        const { svg, service } = await sheet.artwork(drawing, serviceId, abort.signal);
         // A background download may have finished after a newer selection.
         if (abort.signal.aborted) return;
         display(svg, service);
       } catch (e) {
         if (!abort.signal.aborted) {
           this.failure = e;
+          if (sameMode) {
+            this.active.style.removeProperty("transform");
+          }
           // Retrying from either the banner or the export dialog must fetch
           // the missing drawing before the viewer considers the map ready.
           this.settle = () => this.update(sheet, cam, view);

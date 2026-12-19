@@ -16,7 +16,13 @@ import { join } from "node:path";
 async function record(page, callbacks) {
   const scripts = await page.coverage.stopJSCoverage();
   const result = [];
-  const files = ["scripts/downloads.mjs", "scripts/inspect.mjs", "scripts/measure.mjs", ".generated/generate.js"];
+  const files = [
+    "scripts/downloads.mjs",
+    "scripts/inspect.mjs",
+    "scripts/measure.mjs",
+    "scripts/tiles.mjs",
+    ".generated/generate.js"
+  ];
   for (const file of files) {
     const url = new URL("../" + file, import.meta.url);
     const text = await readFile(url, "utf8");

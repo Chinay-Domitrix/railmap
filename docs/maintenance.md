@@ -285,6 +285,72 @@ The check reads raw counts alongside percentages so rounding cannot hide a miss.
 have no new coverage percentage. To check the latest analysis from its exact commit, run
 `GITHUB_SHA=$(git rev-parse HEAD) uv run --locked python tests/quality.py sonar`.
 
+## Benchmark map delivery
+
+The [delivery guide](delivery.md) describes the catalog, vector fragments, cache limits and release snapshots. Save a
+production build before changing the generator or viewer, then run the same driver against both directories. Keep other
+builds and browser sessions idle during timing runs.
+
+```sh
+pnpm build
+mkdir -p .local/baseline
+cp -a dist .local/baseline/
+# Build the revision under test after switching branches.
+pnpm build
+pnpm exec node tests/delivery.bench.mjs .local/baseline 5 all > .local/before.jsonl
+pnpm exec node tests/delivery.bench.mjs . 5 all > .local/after.jsonl
+pnpm exec node tests/delivery-report.mjs .local/before.jsonl .local/after.jsonl > .local/timings.json
+pnpm exec node tests/delivery-report.mjs --check-ceiling .local/after.jsonl > .local/ceiling.json
+pnpm test:artwork . .local/baseline
+```
+
+The first argument is the directory containing `dist/`. Use `live` with the private check credential to measure the
+deployed atlas. The third argument selects `desktop`, `mobile`, `cpu`, `constrained` or `all`. Each repetition opens a
+new browser context, revisits a warm map, then clears the browser cache for the detailed station link. During the first
+navigation the driver holds the speculative geographic fetch until the projection button is activated. It checks for a
+real SVG transfer on both cold switches and records destination bitmap paints separately. Frame samples include the full
+gesture. The settle interval starts at the last input. The summary keeps the slowest observation and reports each missed
+budget. For runs without network throttling every timed operation also has a one-second ceiling, including runs with a
+CPU or memory limit. The `--check-ceiling` option exits with an error on a breach and still writes the report. Use it on
+the candidate separately so a slower reference run cannot fail the check.
+
+To sample retained memory, repeat the measurements separately with `--retained` after the profile name, for example
+`pnpm exec node tests/delivery.bench.mjs . 3 desktop --retained > .local/heap.jsonl`. This asks Chromium to collect
+garbage before each heap reading. Compare the `heap` and `embedder` fields in these runs. Use the ordinary runs for
+latency because garbage collection changes the timing of subsequent operations.
+
+The artwork check compares each native sheet in both palettes with the complete drawing using the same Chromium and
+font. Omit the baseline path to compare with the same build's reference SVGs. Pass a comma-separated list of zone IDs as
+a third argument to narrow the run. Review the screenshots and pixel counts in `.local/stream/audit/`. The comparison
+records even one-step channel rounding and fails on larger color differences or more than one changed pixel per 100,000.
+Run this separately from the timing suite.
+
+### Compare releases on a private Worker
+
+Use a fresh name in the project's `chinay.workers.dev` account. The staging script creates a separate credential in
+`.local/stream/stage/.local/checks/` and limits the test client to the generated host. The preview contains only the two
+regions exercised by the benchmark. To compare versions, repeat the staging, deployment and measurement steps with the
+second build root and a new output file. Keep the Worker name and the viewport the same.
+
+```sh
+name=railmap-stream-bench-$(git rev-parse --short HEAD)
+stage=.local/stream/stage
+pnpm exec node tests/stage.mjs . "$name" viewer
+pnpm exec wrangler deploy --config "$stage/wrangler.json" --secrets-file "$stage/.local/checks/.dev.vars"
+pnpm exec node tests/delivery.bench.mjs stage 3 desktop > .local/preview.jsonl
+```
+
+The optional [storage benchmark](delivery.md#cloudflare-delivery-comparison) needs a new, private R2 bucket with that
+same name. Use a build with the partitioned New York atlas. Stage it with `storage` in place of `viewer`. Upload
+`$stage/public/sample/*.json` to the bucket using each filename as its key and `$stage/packed` as the key `packed`. Use
+`pnpm exec wrangler r2 object put "$name/$key" --file "$file" --remote` for each file. Deploy the generated
+configuration as above, then run `pnpm exec node tests/storage.bench.mjs > .local/storage.jsonl`. Round zero warms the
+three paths. Compare rounds one through ten.
+
+After testing, delete the temporary Worker using `pnpm exec wrangler delete --config "$stage/wrangler.json"`. If you ran
+the R2 comparison, remove the six test objects and the temporary bucket. Keep credentials out of the benchmark output
+and version control.
+
 ## Measure a cold zone switch
 
 Run `pnpm build` followed by `pnpm bench:cold`. Use `RAILMAP_LIVE=1 pnpm bench:cold` with the
@@ -306,7 +372,8 @@ Authenticate Wrangler with access to the Cloudflare account that owns the domain
 `pnpm exec wrangler deploy --dry-run`.
 
 With [uv installed](#python-setup), run `pnpm run deploy`. The command runs the locked versions of Ruff and ty, builds
-the maps, and runs Playwright. Wrangler publishes only after all checks pass.
+the maps, and runs Playwright. Wrangler publishes only after all checks pass. Keep the publishing checkout's
+`.local/releases/current` between releases so open tabs can finish loading the previous atlas.
 
 ### Check the deployed atlas
 
@@ -341,9 +408,11 @@ revoke access without a replacement, disable the `workers.dev` route for `railma
 
 Run `node tests/interaction.bench.mjs` after a production build. An optional first argument points to another built
 checkout. Compare runs on the same idle machine. The script opens both New York projections near Penn Station, reports
-the number of mounted map elements, and samples 48 frames each of dragging and wheel zoom plus ten station changes.
-During a continuous drag or wheel zoom, `viewBoxWrites` should stay at zero even when a frame exceeds 130 ms. The
-counter stops before the final redraw at native resolution. Separate station selections may trigger redraws. Station
+the number of mounted map elements, and samples 48 frames each of dragging, dragging twice and wheel zoom plus ten
+station changes. The `regrab` sample crosses the loaded margin, pauses for six frames and returns to the starting point.
+Check the maximum frame interval as well as the median. A single slow frame between drags can delay the next press.
+During continuous movement and a brief pause under 150 ms, `viewBoxWrites` and `replacements` should stay at zero. The
+counters stop before the final redraw at native resolution. Separate station selections may trigger redraws. Station
 samples end on the animation frame after the selected card title changes. Input is dispatched in the page, so these
 numbers exclude physical input and display latency.
 

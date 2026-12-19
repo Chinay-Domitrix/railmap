@@ -19,6 +19,30 @@ import { encodeJxl } from "../src/jxl.ts";
 import vite from "../vite.config.ts";
 import playwright from "../playwright.config.ts";
 
+test("rollouts retain the last published atlas and chunks across failed attempts", async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), "railmap-rollout-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const run = (action) => spawnSync(process.execPath, [resolve("scripts/release.mjs"), action], { cwd });
+  assert.notEqual(run("unrecognized").status, 0);
+  for (const version of ["one", "failed", "two", "three"]) {
+    const output = join(cwd, "dist");
+    await rm(output, { recursive: true, force: true });
+    for (const folder of ["assets", "atlas"]) {
+      await mkdir(join(output, folder), { recursive: true });
+      await writeFile(join(output, folder, version), version);
+    }
+    assert.equal(run("prepare").status, 0);
+    const expected = version === "one" ? ["one"] : [version === "three" ? "two" : "one", version].sort();
+    for (const folder of ["assets", "atlas"]) {
+      assert.deepEqual((await readdir(join(output, folder))).sort(), expected);
+    }
+    if (version !== "failed") {
+      assert.equal(run("published").status, 0);
+      assert.notEqual(run("published").status, 0);
+    }
+  }
+});
+
 /** Use the actual issuer in a disposable checkout. CI never reads a live credential. */
 async function checkCredential(t) {
   const cwd = await mkdtemp(join(tmpdir(), "railmap-checks-"));

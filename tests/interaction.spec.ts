@@ -150,11 +150,11 @@ test("two touch points zoom around the midpoint and release capture", async ({ p
   // the pinch while the browser still has the fingers down.
   await page.clock.runFor(350);
   expect(await sheet.getAttribute("viewBox")).toBe(original);
-  expect(await sheet.evaluate((svg) => svg.style.transform)).toContain("scale(");
+  expect(await page.locator("#map").evaluate((layer) => layer.style.transform)).toContain("scale(");
   await touch("touchEnd", []);
   await page.clock.runFor(250);
   await expect(sheet).not.toHaveAttribute("viewBox", original!);
-  expect(await sheet.evaluate((svg) => svg.style.transform)).toBe("");
+  expect(await page.locator("#map").evaluate((layer) => layer.style.transform)).toBe("");
   await expect.poll(() => scale(page)).toBeGreaterThan(before);
   await expect(page.locator("#viewport")).not.toHaveClass(/dragging/);
   await expect(page.locator("#detail")).toBeHidden();

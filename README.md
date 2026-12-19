@@ -78,7 +78,7 @@ after edits to rebuild the maps.
 
 Map corrections, new regions, and code contributions are welcome. The [contributing guide](CONTRIBUTING.md) covers bug
 reports, development, and testing. The [cartography guide](docs/cartography.md) explains how to edit an existing map or
-add a region.
+add a region. The [delivery guide](docs/delivery.md) covers how the viewer loads and caches detailed maps.
 
 ## Data and credits
 

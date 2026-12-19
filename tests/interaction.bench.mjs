@@ -26,19 +26,35 @@ async function sample(action) {
       new PointerEvent(type, { bubbles: true, clientX: x, clientY: 490, pointerId: 1, button: 0, pointerType: "mouse" })
     );
   }
-  const stations = [132, 4, 363, 269, 263, 157, 114, 152, 363, 132];
+  // These ten Midtown markers share a viewport in both projections. A
+  // distant station is searchable but need not have an offscreen hit target.
+  const stations = [132, 4, 484, 481, 479, 492, 496, 712, 711, 612];
   // A native camera change during a continuous gesture forces SVG layout.
   // Count only writes inside the sample, excluding the final sharp redraw.
   let viewBoxWrites = 0;
+  let replacements = 0;
   const observer = new MutationObserver((changes) => {
-    viewBoxWrites += changes.length;
+    for (const change of changes) {
+      if (change.type === "childList") replacements++;
+      else viewBoxWrites++;
+    }
   });
+  observer.observe(document.querySelector("#map"), { childList: true });
   observer.observe(document.querySelector("#map > svg"), { attributeFilter: ["viewBox"] });
   if (action === "pan") pointer("pointerdown", 710);
   const times = [];
   let then = await next();
   for (let i = 0; i < (action === "station" ? stations.length : 48); i++) {
     if (action === "pan") pointer("pointermove", 710 + Math.sin(i / 8) * 190);
+    if (action === "regrab") {
+      // Cross the original margin, lift for six frames, then drag back.
+      // Include the gap so a redraw blocking the next press is measurable.
+      if (i === 0) pointer("pointerdown", 600);
+      if (i <= 20) pointer("pointermove", 600 + i * 22);
+      if (i === 21) pointer("pointerup", 1040);
+      if (i === 27) pointer("pointerdown", 1040);
+      if (i > 27) pointer("pointermove", 1040 - (i - 27) * 22);
+    }
     if (action === "zoom")
       viewport.dispatchEvent(
         new WheelEvent("wheel", {
@@ -66,8 +82,9 @@ async function sample(action) {
     then = now;
   }
   if (action === "pan") pointer("pointerup", 710);
+  if (action === "regrab") pointer("pointerup", 600);
   observer.disconnect();
-  return { times: times.sort((a, b) => a - b), viewBoxWrites };
+  return { times: times.sort((a, b) => a - b), viewBoxWrites, replacements };
 }
 
 async function measure(mode) {
@@ -92,10 +109,16 @@ async function measure(mode) {
   await page.mouse.move(700, 490);
   console.log(mode, await page.locator("#viewport *").count(), "mounted elements");
   await cdp.send("Memory.simulatePressureNotification", { level: "moderate" });
-  for (const action of ["pan", "zoom", "station"]) {
-    const { times, viewBoxWrites } = await page.evaluate(sample, action);
+  for (const action of ["pan", "regrab", "zoom", "station"]) {
+    const { times, viewBoxWrites, replacements } = await page.evaluate(sample, action);
     const quantile = (p) => Math.round(times[Math.ceil(times.length * p) - 1]);
-    console.log(action, { medianMs: quantile(0.5), p95Ms: quantile(0.95), maxMs: quantile(1), viewBoxWrites });
+    console.log(action, {
+      medianMs: quantile(0.5),
+      p95Ms: quantile(0.95),
+      maxMs: quantile(1),
+      viewBoxWrites,
+      replacements
+    });
     await page.waitForTimeout(750);
   }
   await page.close();

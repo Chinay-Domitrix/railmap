@@ -6,6 +6,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
     <script>
       // The server never sees the URL fragment. Check it before the browser
@@ -55,6 +56,16 @@
         system.addEventListener("change", apply);
         root.addEventListener("appearancechange", apply);
         const { previewZone, previewView } = root.dataset;
+        // Start the selected catalog while the browser is parsing the
+        // inline preview. A cross-zone bookmark must skip this hint.
+        if (previewZone && (link.get("z") || previewZone) === previewZone) {
+          const hint = document.createElement("link");
+          hint.rel = "preload";
+          hint.as = "fetch";
+          hint.crossOrigin = "anonymous";
+          hint.href = "/atlas/" + root.dataset.revision + "/zones/" + previewZone + "-index.json";
+          document.head.append(hint);
+        }
         if (
           link.has("hour") ||
           (link.get("z") || previewZone) !== previewZone ||
@@ -65,11 +76,15 @@
           // Paint the header first. The map and its controls can then appear
           // together, even while the application bundle is still in flight.
           root.classList.add("preview-pending");
-          requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("preview-pending")));
+          const reveal = () => root.classList.remove("preview-pending");
+          // A phone opens on a closer sheet. Avoid laying out the desktop
+          // SVG twice while loading it, but retain a no-JS preview on a
+          // slow connection or when the application bundle is blocked.
+          if (matchMedia("(max-width:700px)").matches) setTimeout(reveal, 800);
+          else requestAnimationFrame(() => requestAnimationFrame(reveal));
         }
       }
     </script>
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta
       name="description"
       content="Explore North American passenger rail. Find stations, follow lines and download maps."

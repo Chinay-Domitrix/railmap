@@ -3,6 +3,7 @@
 
 /** Validate incomplete catalogs, bad deep links, and interrupted downloads. */
 import { readFile } from "node:fs/promises";
+import type { Request } from "@playwright/test";
 import { test, expect, type Page } from "./fixtures";
 
 async function visit(page: Page, hash = "") {
@@ -352,14 +353,19 @@ for (const [kind, body] of [
 }
 
 test("a queued zoom reversal survives a frame slower than the gesture timeout", async ({ page }) => {
+  // The browser discovers the CSS background after the sheet is mounted.
+  // Finish the initial load before counting requests caused by the gesture.
+  const margin = page.waitForResponse(/ny-schematic-1030-margin(-dark)?\.webp$/);
   await visit(page, "#s=1030&lon=0.8&lat=0.5");
+  const initial = await margin;
+  expect(initial.ok()).toBe(true);
   const map = page.locator("#map > svg");
   await expect(map).toHaveAttribute("data-sheet", "ny-schematic-1030");
   await expect(map.locator('rect[filter="url(#paperBlur)"]')).toBeAttached();
   await expect(map.locator("filter#paperBlur feGaussianBlur")).toBeAttached();
-  const requested: string[] = [];
+  const requested: Request[] = [];
   page.on("request", (request) => {
-    if (request.url().includes("ny-schematic-")) requested.push(request.url());
+    if (request.url().includes("ny-schematic-")) requested.push(request);
   });
   const start = Date.now();
   await page.clock.install({ time: start });
@@ -373,12 +379,18 @@ test("a queued zoom reversal survives a frame slower than the gesture timeout", 
   await page.clock.fastForward(132);
   await page.clock.runFor(160);
   expect(await map.getAttribute("viewBox")).toBe(original);
-  expect(await map.evaluate((svg) => svg.style.transform)).not.toBe("");
+  expect(await page.locator("#map").evaluate((layer) => layer.style.transform)).not.toBe("");
   await wheel(180);
   await page.clock.runFor(250);
-  expect(await map.evaluate((svg) => svg.style.transform)).toBe("");
+  expect(await page.locator("#map").evaluate((layer) => layer.style.transform)).toBe("");
   await expect(map).toHaveAttribute("data-sheet", "ny-schematic-1030");
-  expect(requested).toEqual([]);
+  // Vite may revalidate the current CSS image. No new level or image
+  // bytes should be downloaded when the camera returns to its start.
+  for (const request of requested) {
+    expect(request.url()).toBe(initial.url());
+    await (await request.response())!.finished();
+    expect((await request.sizes()).responseBodySize).toBe(0);
+  }
 });
 
 test("a completed response cannot paint a sheet after the user switches back", async ({ page }) => {
