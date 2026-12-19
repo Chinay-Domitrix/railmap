@@ -151,6 +151,8 @@ test("prepared mode and zone switches commit in the click and reuse the same sur
     await expect(page.locator("body")).toHaveAttribute("data-clicked", new RegExp("^" + expected + "-"));
     await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", new RegExp("^" + expected + "-"));
     await expect(page.locator('#viewport > [aria-hidden="true"]')).toHaveCount(3);
+    await expect(page.locator('#viewport > [aria-hidden="true"]').first()).toHaveCSS("contain", "strict");
+    await expect(page.locator("#map")).toHaveCSS("overflow", "visible");
     expect(
       await page.evaluate(() => {
         const ids = [...document.querySelectorAll("#viewport [id]")].map((el) => el.id);

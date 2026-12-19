@@ -309,6 +309,10 @@ main {
   transform-origin: 0 0;
 }
 #viewport > [aria-hidden] {
+  /* A parked projection never pans. Keep its offscreen artwork out of
+     the composited area while the foreground moves across it. */
+  contain: strict;
+  overflow: hidden;
   z-index: -2;
   will-change: opacity;
 }
