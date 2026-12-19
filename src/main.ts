@@ -8,6 +8,7 @@
  * should cause React to render that control again.
  */
 import "./style.css";
+import { applyHours, expandIndex, readHours } from "./catalog";
 import { AssetError, readAsset, showLoadError } from "./assets";
 import manifest from "../public/zones/index.json";
 import { Sheet, Viewer, lowMemory, nearestLevel, downloadDrawing, type Catalog } from "./viewer";
@@ -27,7 +28,7 @@ import {
   type ZoneData
 } from "./geo";
 
-import { clearPreview, landings, pressPreview, showPreview, type DiagramFrame } from "./preview";
+import { zoneAsset, clearPreview, landings, pressPreview, showPreview, type DiagramFrame } from "./preview";
 import type { Panel } from "./ui";
 const $ = (id: string) => document.getElementById(id)!;
 const map = $("viewport");
@@ -43,7 +44,7 @@ const cam: Camera = { center: [0, 0], scale: 1, width: map.clientWidth, height: 
 let view: View = { visible: new Set(), showNames: true };
 // Resolve links against the bundled registry. A URL fragment can select a
 // known zone, but cannot supply a catalog URL or a path to another resource.
-const zones = (manifest as Zone[]).map((zone) => ({ ...zone, catalog: "/zones/" + zone.id + "-index.json" }));
+const zones = (manifest as Zone[]).map((zone) => ({ ...zone, catalog: zoneAsset(zone.id + "-index.json") }));
 type RegisteredZone = (typeof zones)[number];
 let data: ZoneData, atlas: Sheet, geographic: Sheet, schematic: Sheet | undefined;
 let moving = false;
@@ -207,12 +208,12 @@ function switchView(mode: string) {
     reset();
     // The static sheet has every network and label. Never flash it over a
     // filtered map, station pin or service selection.
-    const id = atlas.drawingId(cam.scale);
+    const { id, key } = atlas.drawing(cam);
     const hint = landings[data.zone.id]?.[data.schematic ? "schematic" : "geographic"];
     if (
       view.hour === undefined &&
       hint &&
-      !atlas.cached(id) &&
+      !atlas.cached(key) &&
       view.showNames &&
       view.visible.size === data.networks.size
     ) {
@@ -559,7 +560,6 @@ map.addEventListener("pointermove", (e) => {
 function release(e: PointerEvent) {
   if (!touching.delete(e.pointerId)) return;
   if (!touching.size) {
-    viewer.endDrag();
     map.classList.remove("dragging");
     if (!moved && e.type === "pointerup") {
       if (hit?.st) station(+hit.st);
@@ -567,6 +567,10 @@ function release(e: PointerEvent) {
       else if (panel) closeDetail();
       else if (mobile()) toggleLayers(false);
     }
+    // Queue the new camera before settling the preceding gesture. Its render
+    // cancels the old frame, so rapid station taps never assemble a window
+    // that the next selection is about to discard.
+    viewer.endDrag();
   }
 }
 map.addEventListener("pointerup", release);
@@ -606,7 +610,8 @@ function readZone(zone: RegisteredZone) {
   return readAsset(
     zone.catalog,
     async (response) => {
-      const catalog: Catalog = await response.json();
+      const index = await response.json();
+      const catalog: Catalog = index.rail ? expandIndex(index) : index;
       return {
         geographic: new Sheet(zone, catalog, "geographic"),
         schematic: catalog.schematic ? new Sheet(zone, catalog, "schematic") : undefined
@@ -616,13 +621,22 @@ function readZone(zone: RegisteredZone) {
   );
 }
 
-function sheetsFor(zone: RegisteredZone) {
-  let pending = catalogs.get(zone);
+function validHour(hour?: number): hour is number {
+  return hour !== undefined && Number.isInteger(hour) && hour >= 0 && hour < 168;
+}
+
+async function sheetsFor(zone: RegisteredZone, hour = view.hour) {
+  let pending = readyZones.get(zone) ?? catalogs.get(zone);
   if (!pending) {
     pending = readZone(zone).finally(() => catalogs.delete(zone));
     catalogs.set(zone, pending);
   }
-  return pending;
+  const [region, schedule] = await Promise.all([
+    pending,
+    zone.timetable && validHour(hour) ? readHours(zone.id) : undefined
+  ]);
+  if (schedule) applyHours(region.geographic.catalog, schedule);
+  return region;
 }
 
 function defaultPanel() {
@@ -639,6 +653,9 @@ let preparation = 0;
 function schedulePreparation() {
   if (lowMemory) return;
   clearTimeout(preparation);
+  // A detailed camera already owns the largest portion of the working
+  // set. Do not fetch an offscreen window or sprite for a speculative view.
+  if (atlas.drawing(cam).plan) return;
   void viewer.ready().then(() => {
     clearTimeout(preparation);
     preparation = window.setTimeout(prepareAlternate, 40);
@@ -670,6 +687,7 @@ function retainVisited(zone: RegisteredZone, previous?: RegisteredZone) {
   for (const cached of readyZones.keys()) if (!keep.has(cached)) readyZones.delete(cached);
 }
 
+let hourRequest = 0;
 let navigation: { zone: RegisteredZone; controller: AbortController } | undefined;
 
 /** Keep the picker and mode buttons usable for a second choice. Search,
@@ -692,15 +710,16 @@ function destination(zone: RegisteredZone) {
   const camera = initialFrame(zone, diagram, defaultPanel());
   const mode: keyof ZoneSheets = diagram ? "schematic" : "geographic";
   const bounds = hints[mode]!;
-  const id = [zone.id, mode, nearestLevel(bounds.levels, camera.scale)].join("-");
-  return { id, bounds, camera, mode };
+  const level = nearestLevel(bounds.levels, camera.scale);
+  const id = [zone.id, mode, level].join("-");
+  return { id, bounds, camera, mode, tiled: bounds.tiled.includes(level) };
 }
 
 /** Start both transfers on activation. Defer SVG work until the click so a
  * canceled press cannot block input or replace the current map. */
-function requestZone(zone: RegisteredZone, id: string) {
+function requestZone(zone: RegisteredZone, { id, tiled }: NonNullable<ReturnType<typeof destination>>) {
   const controller = new AbortController();
-  const drawing = downloadDrawing(id, { signal: controller.signal, priority: "high" });
+  const drawing = tiled ? undefined : downloadDrawing(id, { signal: controller.signal, priority: "high" });
   const resources = Promise.all([sheetsFor(zone), drawing]);
   // A canceled press may never get a click. Handle early rejections, but
   // keep the original promise so a committed selection reports the cause.
@@ -720,7 +739,7 @@ function pressZone(zone: RegisteredZone) {
   if (readyZones.has(zone)) return;
   const target = destination(zone);
   if (target) {
-    pressedZone = requestZone(zone, target.id);
+    pressedZone = requestZone(zone, target);
     if (view.hour === undefined) pressPreview(target.id);
   }
 }
@@ -731,7 +750,7 @@ function takeRequest(zone: RegisteredZone) {
   const target = destination(zone);
   if (!target) return;
   if (pressedZone?.id !== target.id) cancelPress();
-  const request = pressedZone ?? requestZone(zone, target.id);
+  const request = pressedZone ?? requestZone(zone, target);
   pressedZone = undefined;
   return { ...request, target };
 }
@@ -742,7 +761,9 @@ async function loadDestination(zone: RegisteredZone, request: ReturnType<typeof 
   if (view.hour === undefined) showPreview(id, bounds, { ...cam, ...camera });
   const [region, bytes] = await request.resources;
   const sheet = region[mode]!;
-  const svg = await sheet.decodeDrawing(id, bytes);
+  const svg = bytes
+    ? await sheet.decodeDrawing(id, bytes)
+    : (await sheet.artwork(sheet.drawing({ ...cam, ...camera }), "", request.controller.signal)).svg;
   sheet.remember(svg);
   return region;
 }
@@ -793,8 +814,7 @@ function activate(zone: RegisteredZone, region: ZoneSheets, params?: URLSearchPa
   // A slot is relative to the destination's local week, never the device clock.
   const hour = params?.has("hour") ? Number(params.get("hour")) : view.hour;
   view = defaultView(geographic);
-  if (geographic.catalog.timetable && hour !== undefined && Number.isInteger(hour) && hour >= 0 && hour < 168)
-    view.hour = hour;
+  if (geographic.catalog.timetable && validHour(hour)) view.hour = hour;
   setMap(useGeographic ? "geographic" : "schematic");
   // A bookmarked view can mount its controls before its SVG arrives. Keep
   // the preview cached for a return trip, but never reveal it under those controls.
@@ -853,7 +873,30 @@ const controls = {
     };
   },
   ready: () => viewer.ready(true),
-  setHour(hour?: number) {
+  async setHour(hour?: number) {
+    const ticket = ++hourRequest;
+    const { catalog } = atlas;
+    if (hour !== undefined && !catalog.timetable) {
+      const loading = $("loading");
+      loading.hidden = false;
+      loading.textContent = "Loading service hours…";
+      try {
+        const hours = await readHours(data.zone.id);
+        if (ticket !== hourRequest) return;
+        applyHours(catalog, hours);
+        loading.hidden = true;
+      } catch (error) {
+        if (ticket === hourRequest)
+          showLoadError(
+            loading,
+            error,
+            "Could not load service hours",
+            "Try again.",
+            () => void controls.setHour(hour)
+          );
+        return;
+      }
+    }
     view.hour = hour;
     data = atlas.atHour(hour);
     // A corridor hit reflects the old timetable. A line that no longer runs
@@ -880,6 +923,8 @@ const controls = {
   reset,
   toggleLayers,
   resetMap() {
+    hourRequest++;
+    $("loading").hidden = true;
     view.hour = undefined;
     data = atlas.data;
     view.showNames = true;
@@ -897,6 +942,7 @@ const controls = {
     draw();
   },
   async zone(zone: RegisteredZone) {
+    hourRequest++;
     if (navigation) {
       navigation.controller.abort();
       setNavigation();
@@ -906,7 +952,9 @@ const controls = {
       $("loading").hidden = true;
       return reset();
     }
-    const region = readyZones.get(zone) ?? (await visit(zone));
+    const cached = readyZones.get(zone);
+    const needsHours = view.hour !== undefined && zone.timetable && !cached?.geographic.catalog.timetable;
+    const region = cached && !needsHours ? cached : await visit(zone);
     // A canceled or failed visit leaves the previous map and its controls in place.
     if (!region) return;
     activate(zone, region);
@@ -929,12 +977,13 @@ async function start() {
       const script = document.querySelector<HTMLLinkElement>("#controls-module")!;
       throw new AssetError(new URL(script.href).pathname, "Could not load the map controls", "Reload to retry.", cause);
     }),
-    sheetsFor(zone)
+    sheetsFor(zone, Number(p.get("hour") ?? NaN))
   ]);
   activate(zone, region, p);
   redrawUI = mountControls(controls, () => {
     viewer.active.dataset.ready = "true";
     document.documentElement.classList.remove("restoring");
+    void viewer.ready().then(() => document.documentElement.classList.remove("preview-pending"));
   });
 }
 start().catch((e) => {

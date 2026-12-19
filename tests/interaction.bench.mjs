@@ -26,7 +26,9 @@ async function sample(action) {
       new PointerEvent(type, { bubbles: true, clientX: x, clientY: 490, pointerId: 1, button: 0, pointerType: "mouse" })
     );
   }
-  const stations = [132, 4, 363, 269, 263, 157, 114, 152, 363, 132];
+  // These ten Midtown markers share a viewport in both projections. A
+  // distant station is searchable but need not have an offscreen hit target.
+  const stations = [132, 4, 484, 481, 479, 492, 496, 712, 711, 612];
   // A native camera change during a continuous gesture forces SVG layout.
   // Count only writes inside the sample, excluding the final sharp redraw.
   let viewBoxWrites = 0;

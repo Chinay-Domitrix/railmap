@@ -192,7 +192,7 @@ test("Back retraces a station and line to the Hamilton–Trenton corridor", asyn
 test("a forged zone link cannot request a different catalog", async ({ page }) => {
   const catalogs: string[] = [];
   await page.route("**/*.json", async (route) => {
-    catalogs.push(new URL(route.request().url()).pathname);
+    catalogs.push(new URL(route.request().url()).pathname.replace(/^\/atlas\/[a-f0-9]{24}/, ""));
     await route.fulfill({ status: 503, body: "Unavailable" });
   });
   await page.goto("/#z=../../unknown");
@@ -218,12 +218,15 @@ test("a proxy denial identifies the requested file without exposing the block pa
   await expect(notice).toContainText("Access denied (HTTP 403)");
   await expect(notice).toContainText("network filter");
   await expect(notice).toContainText("administrator");
-  await expect(notice.locator("code")).toHaveText(new URL("/zones/ny-index.json", page.url()).href);
+  const locationOrigin = new URL(page.url()).origin;
+  await expect(notice.locator("code")).toHaveText(
+    new RegExp("^" + locationOrigin + "/atlas/[a-f0-9]{24}/zones/ny-index[.]json$")
+  );
   await expect(notice).not.toContainText("Private gateway details");
   await expect(notice.locator("a")).toHaveCount(0);
   await expect(notice).toBeInViewport({ ratio: 1 });
   expect(await notice.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await page.reload();
+  await notice.getByRole("button", { name: "Try again" }).click();
   await expect(page.locator("#map[data-ready]")).toBeVisible();
   await expect(notice).toBeHidden();
 });
@@ -235,6 +238,15 @@ test("a request rejected by the browser has no invented status or specific culpr
   await expect(notice).toContainText("No response received");
   await expect(notice).toContainText("/zones/ny-index.json");
   await expect(notice).not.toContainText(/HTTP |Cloudflare|Access denied/);
+
+  // A gateway can also return 204 on reload. Chromium then keeps the
+  // original document, which must still offer another attempt.
+  await page.route("**/map/ny/", (route) => route.fulfill({ status: 204 }), { times: 1 });
+  const response = page.waitForResponse("**/map/ny/", { timeout: 5000 });
+  const retry = notice.getByRole("button", { name: "Try again" });
+  await retry.click();
+  expect((await response).status()).toBe(204);
+  await expect(retry).toBeEnabled();
 });
 
 test("a valid catalog still loads when an intermediary strips the content type", async ({ page }) => {

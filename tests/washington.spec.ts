@@ -173,7 +173,7 @@ test("keyboard selection starts a cold map without a pointer press", async ({ pa
   await page.goto("/map/ny/#view=geographic");
   await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", /^ny-geographic-/);
   page.on("request", (request) => {
-    const path = new URL(request.url()).pathname;
+    const path = new URL(request.url()).pathname.replace(/^\/atlas\/[a-f0-9]{24}/, "");
     if (path.startsWith("/zones/dc-")) requests.push(path);
   });
   await page.locator("#zone").press("Enter");
@@ -265,7 +265,7 @@ test("a cold switch requests only the chosen city, without a catalog waterfall",
   const requests: string[] = [];
   const { wait, release } = holdRequest();
   await page.route("**/zones/dc-*", async (route) => {
-    const path = new URL(route.request().url()).pathname;
+    const path = new URL(route.request().url()).pathname.replace(/^\/atlas\/[a-f0-9]{24}/, "");
     requests.push(path);
     if (!path.endsWith(".webp")) await wait;
     await route.continue();
@@ -289,7 +289,7 @@ test("a cold switch requests only the chosen city, without a catalog waterfall",
   await page.keyboard.press("/");
   await expect(page.locator("#searchbox")).toHaveAttribute("data-open", "false");
   await expect(page.locator("#header .actions")).toHaveJSProperty("inert", true);
-  const path = (await preview.getAttribute("src"))!.slice(0, -5);
+  const path = (await preview.getAttribute("src"))!.replace(/^\/atlas\/[a-f0-9]{24}/, "").slice(0, -5);
   expect(path).toMatch(/^\/zones\/dc-schematic-\d+$/);
   await expect.poll(() => [...requests].sort()).toEqual(["/zones/dc-index.json", path + ".svg", path + ".webp"]);
   await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);

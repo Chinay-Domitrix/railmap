@@ -676,7 +676,7 @@ function ServiceHours({ ctrl }: Props) {
 
 /** Keep browsing and visibility independent. The name opens services and the eye toggles a layer. */
 function Networks({ ctrl }: Props) {
-  const { data, expanded, view } = ctrl.state;
+  const { expanded, view } = ctrl.state;
   return (
     <div className="card" id="panel">
       <button
@@ -690,63 +690,69 @@ function Networks({ ctrl }: Props) {
         <ChevronUp />
       </button>
       <div id="layerBody" hidden={!expanded}>
-        {data.zone.timetable && <ServiceHours ctrl={ctrl} />}
-        <div id="networks">
-          {data.rail.networks.map((n) => {
-            const on = view.visible.has(n.id);
-            const colors = swatches(data, n.id);
-            const background =
-              colors.length > 1
-                ? "linear-gradient(to right," +
-                  colors
-                    .map(
-                      (color, j) =>
-                        color + " " + (100 * j) / colors.length + "% " + (100 * (j + 1)) / colors.length + "%"
-                    )
-                    .join(",") +
-                  ")"
-                : undefined;
-            return (
-              <div key={n.id} className={"network" + (on ? "" : " off")}>
-                <button
-                  data-network={n.id}
-                  title={"Browse " + n.name + " lines"}
-                  onClick={() => ctrl.showNetwork(n.id)}
-                >
-                  <span className="track" style={{ ...cssColor(colors[0]), background }} />
-                  {n.name}
-                </button>
-                <button
-                  className="icon"
-                  aria-pressed={on}
-                  aria-label={(on ? "Hide " : "Show ") + n.name}
-                  title={(on ? "Hide " : "Show ") + n.name}
-                  onClick={() => ctrl.toggle(n.id)}
-                >
-                  {on ? <Eye /> : <EyeOff />}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-        <div className="switchrow">
-          <label htmlFor="labels">
-            <Type />
-            Station labels
-            <Switch.Root
-              nativeButton
-              render={<button type="button" />}
-              id="labels"
-              aria-label="Station labels"
-              checked={view.showNames}
-              onCheckedChange={ctrl.labels}
-            >
-              <Switch.Thumb />
-            </Switch.Root>
-          </label>
-        </div>
+        {expanded && <LayerControls ctrl={ctrl} />}
       </div>
     </div>
+  );
+}
+
+/** Phones start collapsed. Build the swatches, switches and hours dialog
+ * only when the panel opens. Their values live in the map controller. */
+function LayerControls({ ctrl }: Props) {
+  const { data, view } = ctrl.state;
+  return (
+    <>
+      {data.zone.timetable && <ServiceHours ctrl={ctrl} />}
+      <div id="networks">
+        {data.rail.networks.map((n) => {
+          const on = view.visible.has(n.id);
+          const colors = swatches(data, n.id);
+          const background =
+            colors.length > 1
+              ? "linear-gradient(to right," +
+                colors
+                  .map(
+                    (color, j) => color + " " + (100 * j) / colors.length + "% " + (100 * (j + 1)) / colors.length + "%"
+                  )
+                  .join(",") +
+                ")"
+              : undefined;
+          return (
+            <div key={n.id} className={"network" + (on ? "" : " off")}>
+              <button data-network={n.id} title={"Browse " + n.name + " lines"} onClick={() => ctrl.showNetwork(n.id)}>
+                <span className="track" style={{ ...cssColor(colors[0]), background }} />
+                {n.name}
+              </button>
+              <button
+                className="icon"
+                aria-pressed={on}
+                aria-label={(on ? "Hide " : "Show ") + n.name}
+                title={(on ? "Hide " : "Show ") + n.name}
+                onClick={() => ctrl.toggle(n.id)}
+              >
+                {on ? <Eye /> : <EyeOff />}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <div className="switchrow">
+        <label htmlFor="labels">
+          <Type />
+          Station labels
+          <Switch.Root
+            nativeButton
+            render={<button type="button" />}
+            id="labels"
+            aria-label="Station labels"
+            checked={view.showNames}
+            onCheckedChange={ctrl.labels}
+          >
+            <Switch.Thumb />
+          </Switch.Root>
+        </label>
+      </div>
+    </>
   );
 }
 

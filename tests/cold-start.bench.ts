@@ -23,7 +23,7 @@ for (const { id, from, name } of destinations) {
       test(`${name} · ${view} · ${viewport.width}px`, async ({ page }) => {
         const requests: string[] = [];
         page.on("request", (request) => {
-          const path = new URL(request.url()).pathname;
+          const path = new URL(request.url()).pathname.replace(/^\/atlas\/[a-f0-9]{24}/, "");
           if (path.startsWith("/zones/" + id + "-")) requests.push(path);
         });
         await page.setViewportSize(viewport);
@@ -68,7 +68,9 @@ for (const { id, from, name } of destinations) {
           // alternate projection immediately after showing this one.
           function responseEnd(extension: string) {
             const request = resources.find(
-              (entry) => new URL(entry.name).pathname.startsWith("/zones/" + id + "-") && entry.name.endsWith(extension)
+              (entry) =>
+                new URL(entry.name).pathname.replace(/^\/atlas\/[a-f0-9]{24}/, "").startsWith("/zones/" + id + "-") &&
+                entry.name.endsWith(extension)
             );
             return Math.round(request!.responseEnd - measure.startTime);
           }

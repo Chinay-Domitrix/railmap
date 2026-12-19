@@ -9,10 +9,17 @@ import { screen, type Camera, type XY } from "./geo";
 import type { Catalog } from "./viewer";
 
 export type DiagramFrame = Pick<Catalog["geographic"], "levels" | "fitting" | "focus">;
-type ImageBounds = { center: XY; size: XY; levels: number[] };
-type Landing = { geographic: ImageBounds; schematic?: ImageBounds & DiagramFrame };
+type ImageBounds = { center: XY; size: XY; levels: number[]; tiled: number[] };
+type Landing = { revision: string; geographic: ImageBounds; schematic?: ImageBounds & DiagramFrame };
 export const landings: Record<string, Landing> = JSON.parse(document.getElementById("landings")!.textContent!);
 const preview = document.getElementById("preview")!;
+
+/** The inline directory pins all subsequent reads to one regional build.
+ * An empty directory is also used by the standalone geographic viewer. */
+export function zoneAsset(file: string) {
+  const revision = landings[file.split("-")[0]]?.revision;
+  return (revision ? "/atlas/" + revision : "") + "/zones/" + file;
+}
 
 function requestImage(id: string) {
   const image = new Image();
@@ -23,7 +30,7 @@ function requestImage(id: string) {
   image.decoding = "async";
   image.onload = () => image.classList.add("loaded");
   const suffix = document.documentElement.dataset.theme === "dark" ? "-dark" : "";
-  image.src = "/zones/" + id + suffix + ".webp";
+  image.src = zoneAsset(id + suffix + ".webp");
   return image;
 }
 

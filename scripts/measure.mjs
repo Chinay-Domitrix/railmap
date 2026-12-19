@@ -3,6 +3,7 @@
 
 // Measure actual Inter glyphs and rotated labels once, off-screen at build
 // time. The client only needs four numbers per level to fit an entire sheet.
+import { Atlas } from "./atlas.mjs";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
@@ -97,6 +98,7 @@ try {
   await page.evaluate(() => document.fonts.load("600 13px Inter").then(() => true));
   for (const zone of await read("index.json")) {
     const name = zone.id + "-index.json";
+    const atlas = new Atlas(zone.id);
     const entry = (landings[zone.id] = {});
     const index = await read(name);
     index.drawings = {};
@@ -143,6 +145,7 @@ try {
         // Keep the fingerprints in the on-demand catalog. An exact match lets
         // the native sanitizer consume the compiled body without an XML round trip.
         index.drawings[id] = createHash("sha256").update(svg).digest("base64");
+        await atlas.drawing(page, mode, level, svg, meta);
         await savePreview(page, id, svg, meta, level, bounds);
         if (level === cardLevel) await saveCard(page, zone, mode, svg, meta, level, view);
         // Preserve text transforms and station symbols, discarding the
@@ -182,7 +185,12 @@ try {
           Math.max(world[3], ...ys)
         ];
       }
+      entry[mode].tiled = Object.keys(meta.tiles ?? {}).map(Number);
     }
+    await atlas.publish(index, entry);
+    // Reference sheets remain usable by older /zones/ clients and by the
+    // standalone viewer. Only the immutable index has spatial fragments.
+    for (const meta of [index.geographic, index.schematic]) if (meta) delete meta.tiles;
     await writeFile(folder + name, JSON.stringify(index));
   }
   // Store only camera hints in the HTML. The catalog remains
@@ -194,7 +202,9 @@ try {
     const html = await readFile(file, "utf8");
     await writeFile(
       file,
-      html.replace(/(<script id="landings"[^>]*>)[^<]*/, (_, start) => start + hints)
+      html
+        .replace("<html ", '<html data-revision="' + landings[id].revision + '" ')
+        .replace(/(<script id="landings"[^>]*>)[^<]*/, (_, start) => start + hints)
     );
   }
 } finally {

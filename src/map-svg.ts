@@ -126,10 +126,14 @@ async function matchesBuild(bytes: ArrayBuffer, expected?: string) {
 /** Parse just the root of a complete, matching sheet. For other inputs,
  * including service sprites, use the full XML parser to detect truncation
  * before the HTML parser can repair it. Never mount the received root. */
-export async function parseMapSvg(bytes: ArrayBuffer, expected?: string) {
+export async function parseMapSvg(bytes: ArrayBuffer | string, expected?: string) {
   const svg: Drawing = document.createElementNS(svgNS, "svg");
-  const source = new TextDecoder().decode(bytes);
-  const compiled = sanitizer && typeof svg.setHTML === "function" && (await matchesBuild(bytes, expected));
+  const source = typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes);
+  const compiled =
+    typeof bytes !== "string" &&
+    sanitizer &&
+    typeof svg.setHTML === "function" &&
+    (await matchesBuild(bytes, expected));
   const start = source.indexOf(">") + 1;
   const envelope = compiled ? source.slice(0, start) + "</svg>" : source;
   const root = new DOMParser().parseFromString(envelope, "image/svg+xml").documentElement;

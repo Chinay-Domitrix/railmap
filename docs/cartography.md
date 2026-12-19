@@ -307,9 +307,11 @@ and the selected catalog in parallel. The catalog includes station coordinates a
 a selection without loading the source polylines.
 
 The browser keeps the URL fragment local. Before the first paint, [the page](../index.html) compares `z` and `view` with
-the embedded zone and projection. Matching links show the preview on the next frame. For other links, the page hides the
-preview until the controls mount. The viewer detaches the old drawing before it requests the linked sheet, so a slow
-download cannot show a schematic under geographic controls or a map of another city.
+the embedded zone and projection. Matching links can show the overview before the controls load. A phone opens on a
+closer sheet and briefly defers the desktop overview. For other links, the page hides the preview until the controls
+mount. The viewer detaches the old drawing before it requests the linked sheet, so a slow download cannot show a
+schematic under geographic controls or a map of another city. The [delivery guide](delivery.md) explains how the
+compiler partitions a finished map and how the viewer restores layer order across cell boundaries.
 
 ### Full network
 
@@ -340,10 +342,10 @@ string size limit. libjxl encodes those pixels losslessly. The local cache key c
 
 ### Current view
 
-The [browser exporter](../src/export.ts) clones the visible SVG, including the selected service and optional key. It
-retains the detail level of the current zoom, embeds Inter, and removes hidden layers and click targets. Raster formats
-are encoded on demand. Only a current-view JPEG XL export loads the [Web Worker](../src/jxl.worker.ts) and the
-[same encoder](../vendor/libjxl/README.md) used for the posters.
+The [browser exporter](../src/export.ts) waits for the settled camera and all visible fragments before cloning the SVG,
+including the selected service and optional key. It retains the detail level of the current zoom, embeds Inter, and
+removes hidden layers and click targets. Raster formats are encoded on demand. Only a current-view JPEG XL export loads
+the [Web Worker](../src/jxl.worker.ts) and the [same encoder](../vendor/libjxl/README.md) used for the posters.
 
 ## Add a zone
 
