@@ -107,11 +107,12 @@ export class Sheet {
   }
 
   /** Match the geometric midpoints used by the camera's fit calculation. */
-  drawing(cam: Camera): Drawing {
+  drawing(cam: Camera, mounted?: Drawing): Drawing {
     const level = nearestLevel(this.projection.levels, cam.scale);
     const id = this.prefix + level;
     const grid = this.projection.tiles?.[level];
-    const plan = grid && visibleWindow(id, grid, this.dimensions(level), cam);
+    const current = mounted?.id === id ? mounted.plan : undefined;
+    const plan = grid && visibleWindow(id, grid, this.dimensions(level), cam, current);
     return { id, key: plan?.key ?? id, plan };
   }
 
@@ -168,10 +169,10 @@ export class Sheet {
 
   /** A press may start the transfer before the catalog is available. Use
    * the same validation for that response and for ordinary level changes. */
-  decodeDrawing(id: string, bytes: ArrayBuffer | string) {
+  decodeDrawing(id: string, bytes: ArrayBuffer | string, signal?: AbortSignal) {
     const url = typeof bytes === "string" ? zoneAsset(id + "-base.json") : drawingPath(id);
     return decodeAsset(url, async () => {
-      const svg = await parseMapSvg(bytes, this.catalog.drawings?.[id]);
+      const svg = await parseMapSvg(bytes, this.catalog.drawings?.[id], signal);
       if (svg.dataset.sheet !== id || !svg.querySelector("#targets")) throw Error("Unexpected sheet");
       return svg;
     });
@@ -179,7 +180,9 @@ export class Sheet {
 
   private async readDrawing({ id, key, plan }: Drawing, options: RequestInit) {
     if (!plan) return this.decodeDrawing(id, await downloadDrawing(id, options));
-    const svg = await fragments.drawing(id, plan, options, (source) => this.decodeDrawing(id, source));
+    // On first load there is no interactive drawing to keep responsive.
+    const signal = this.drawings.size ? options.signal! : undefined;
+    const svg = await fragments.drawing(id, plan, options, (source) => this.decodeDrawing(id, source, signal));
     svg.dataset.window = key;
     return svg;
   }
@@ -319,9 +322,6 @@ function moveSurface(svg: SVGSVGElement, level: number, cam: Camera, cx: number,
 function place(svg: SVGSVGElement, sheet: Sheet, cam: Camera, view: View, serviceId: string, moving = false) {
   const current = Number(svg.dataset.sheet!.slice(sheet.prefix.length));
   const [cx, cy] = screen(sheet.dimensions(current), cam.center);
-  // Only promote the sheet during input. Retaining a separate layer when
-  // idle costs GPU memory and changes subpixel text antialiasing in Chromium.
-  svg.style.willChange = moving ? "transform" : "";
   if (moving) moveSurface(svg, current, cam, cx, cy);
   else {
     svg.style.removeProperty("transform");
@@ -369,7 +369,9 @@ function restore(svg: SVGSVGElement) {
 /** One full-size surface per prepared projection. Keep surfaces mounted
  * behind the opaque active map so a switch needs no SVG layout or paint. */
 export class Viewer {
+  private mounted?: Drawing;
   private dragging = false;
+  private releasedAt = -Infinity;
   private settleTimer = 0;
   private settleFrame = 0;
   private settle?: () => void;
@@ -485,21 +487,23 @@ export class Viewer {
 
   /** A pinch can continue as a drag. Only the last pointer releases the
    * camera. A failed download must still wait for an explicit retry. */
-  endDrag() {
+  endDrag(moved: boolean) {
     this.dragging = false;
-    if (this.settle && !this.failure) this.settleFrame = requestAnimationFrame(this.settle);
+    if (moved) this.releasedAt = performance.now();
+    if (this.settle && !this.failure) this.scheduleRedraw(this.settle);
   }
 
   /**
    * Wait for the transformed surface to paint before timing idle input.
-   * Allow two measured frames for queued wheel events. The upper bound
-   * prevents a slow frame from delaying the request for detail indefinitely.
+   * Allow two measured frames for queued wheel events. A pointer can
+   * lift before its final move renders. Measure the re-grab interval
+   * from release so both event orders postpone the same expensive rebuild.
    */
   private scheduleRedraw(finish: () => void) {
     const start = performance.now();
     this.settleFrame = requestAnimationFrame(() => {
       const frameMs = performance.now() - start;
-      const idleMs = Math.max(64, Math.min(200, 2 * frameMs));
+      const idleMs = Math.max(64, Math.min(200, 2 * frameMs), this.releasedAt + 150 - start);
       this.settleTimer = window.setTimeout(() => {
         this.settleFrame = requestAnimationFrame(finish);
       }, idleMs);
@@ -545,7 +549,7 @@ export class Viewer {
     }
     // While dragging, transform the existing SVG without enumerating cells.
     // A new window at the same native scale can require different features.
-    const drawing = sheet.drawing(cam);
+    const drawing = sheet.drawing(cam, this.mounted);
     const request = drawing.key + ":" + serviceId;
     if (this.pending?.id === request) return;
     this.pending?.abort.abort();
@@ -558,6 +562,7 @@ export class Viewer {
     // A prepared surface is already laid out. Bring it to the front in
     // the click handler without replacing its SVG or rewriting paint URLs.
     const display = (svg: SVGSVGElement, service?: Sheet["service"]) => {
+      this.mounted = drawing;
       sheet.remember(svg, service);
       delete svg.dataset.pending;
       if (svg !== root) this.show(sheet, svg);
@@ -580,7 +585,6 @@ export class Viewer {
           this.failure = e;
           if (sameMode) {
             root!.style.removeProperty("transform");
-            root!.style.removeProperty("will-change");
           }
           // Retrying from either the banner or the export dialog must fetch
           // the missing drawing before the viewer considers the map ready.

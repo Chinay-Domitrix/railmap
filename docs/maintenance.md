@@ -408,9 +408,11 @@ revoke access without a replacement, disable the `workers.dev` route for `railma
 
 Run `node tests/interaction.bench.mjs` after a production build. An optional first argument points to another built
 checkout. Compare runs on the same idle machine. The script opens both New York projections near Penn Station, reports
-the number of mounted map elements, and samples 48 frames each of dragging and wheel zoom plus ten station changes.
-During a continuous drag or wheel zoom, `viewBoxWrites` should stay at zero even when a frame exceeds 130 ms. The
-counter stops before the final redraw at native resolution. Separate station selections may trigger redraws. Station
+the number of mounted map elements, and samples 48 frames each of dragging, dragging twice and wheel zoom plus ten
+station changes. The `regrab` sample crosses the loaded margin, pauses for six frames and returns to the starting point.
+Check the maximum frame interval as well as the median. A single slow frame between drags can delay the next press.
+During continuous movement and a brief pause under 150 ms, `viewBoxWrites` and `replacements` should stay at zero. The
+counters stop before the final redraw at native resolution. Separate station selections may trigger redraws. Station
 samples end on the animation frame after the selected card title changes. Input is dispatched in the page, so these
 numbers exclude physical input and display latency.
 

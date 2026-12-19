@@ -74,15 +74,19 @@ including holes. This avoids artificial clip edges in the water.
 
 ## Movement, failures and exports
 
-The browser transforms the painted surface as the pointer moves. After input settles it chooses the nearest native scale
-and adds 192 CSS pixels on each side before converting to grid coordinates. The drawing key includes the level, visible
-buckets and cell IDs. A resize can reuse unfinished reads from the previous window. Obsolete requests are canceled once
-the replacement has claimed shared reads.
+The browser transforms the painted surface as the pointer moves. After input settles it chooses the nearest native
+scale. If the viewport still fits inside the loaded rectangle at that level, the viewer reuses the same SVG. Otherwise
+it adds 192 CSS pixels on each side before converting to grid coordinates. This margin stays anchored to the loaded
+drawing across successive short pans. The drawing key includes the level, visible buckets and cell IDs. A resize can
+reuse unfinished reads from the previous window. Obsolete requests are canceled once the replacement has claimed shared
+reads.
 
 The viewer checks status, challenge headers, unexpected HTML, file identity and record structure. It parses the
 assembled SVG as XML and sanitizes the graphics with the same element, attribute and value rules as complete sheets.
-Cached strings go through that pipeline again. Only a complete drawing can replace the active one. If decoding fails,
-the user can retry the same camera and selection.
+Cached strings go through that pipeline again. When replacing a window, the viewer returns control to the browser
+between parsing, sanitizing, checking paint attributes and mounting the result. A new gesture can cancel obsolete work
+while retaining the downloaded fragments. Only a complete drawing can replace the active one. If decoding fails, the
+user can retry the same camera and selection.
 
 A least-recently-used cache holds at most 5 MB of decoded response bytes, or 1.5 MB on the low-memory path. These are
 accounting limits for the cached data. JavaScript objects, browser HTTP cache entries and rendered surfaces have

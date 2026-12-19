@@ -8,19 +8,92 @@ const midtown = "/map/ny/#view=geographic&lon=-73.977056&lat=40.752998&s=11800";
 const settled = '#map[data-ready] > svg[data-sheet="ny-geographic-11800"][data-window]:not([data-pending])';
 const cells = /\/ny-geographic-11800-\d+\.json$/;
 
-async function pan(page: Page, dx: number) {
-  await page.evaluate((dx) => {
-    const target = document.querySelector("#viewport")!;
-    for (const [type, x] of [
-      ["pointerdown", 700],
-      ["pointermove", 700 + dx],
-      ["pointerup", 700 + dx]
-    ] as const)
-      target.dispatchEvent(
-        new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX: x, clientY: 400 })
-      );
-  }, dx);
+async function pan(page: Page, dx: number, dy = 0) {
+  await page.evaluate(
+    ({ dx, dy }) => {
+      const target = document.querySelector("#viewport")!;
+      for (const [type, x, y] of [
+        ["pointerdown", 700, 400],
+        ["pointermove", 700 + dx, 400 + dy],
+        ["pointerup", 700 + dx, 400 + dy]
+      ] as const)
+        target.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX: x, clientY: y })
+        );
+    },
+    { dx, dy }
+  );
 }
+
+test("a quick re-grab skips the intermediate window and settles within the original margin", async ({ page }) => {
+  await page.goto(midtown);
+  const map = page.locator(settled);
+  const original = await map.elementHandle();
+  const box = await map.getAttribute("viewBox");
+  const start = Date.now();
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(start + 1000);
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (cells.test(request.url())) requests.push(request.url());
+  });
+
+  // The whole first drag fits between animation frames. A second drag
+  // returns inside the margin before the intermediate view is needed.
+  await pan(page, 2100);
+  await page.clock.runFor(128);
+  expect(await original.getAttribute("viewBox")).toBe(box);
+  expect(await original.getAttribute("data-pending")).toBeNull();
+  await pan(page, -1950);
+  await page.clock.runFor(300);
+  expect(await original.evaluate((svg) => svg === document.querySelector("#map > svg"))).toBe(true);
+  expect(await map.getAttribute("viewBox")).not.toBe(box);
+  expect(await map.evaluate((svg) => svg.style.transform)).toBe("");
+  expect(requests).toEqual([]);
+});
+
+for (const [dx, dy] of [
+  [150, 0],
+  [-150, 0],
+  [0, 150],
+  [0, -150]
+]) {
+  test(`small pans accumulate against the same loaded bounds (${dx}, ${dy})`, async ({ page }) => {
+    await page.goto(midtown);
+    const map = page.locator(settled);
+    const initial = await map.getAttribute("data-window");
+    const box = await map.getAttribute("viewBox");
+    await pan(page, dx, dy);
+    await expect(map).not.toHaveAttribute("viewBox", box!);
+    await expect(map).toHaveAttribute("data-window", initial!);
+    await pan(page, dx, dy);
+    await expect(map).not.toHaveAttribute("data-window", initial!);
+  });
+}
+
+test("a new projection can interrupt a window after XML parsing and before it replaces the map", async ({ page }) => {
+  await page.goto(midtown);
+  await expect(page.locator(settled)).toBeVisible();
+  await page.evaluate(() => {
+    const current = document.querySelector("#map > svg");
+    const parse = DOMParser.prototype.parseFromString;
+    DOMParser.prototype.parseFromString = function (source, type) {
+      const doc = parse.call(this, source, type);
+      if (doc.documentElement.getAttribute("data-sheet") === "ny-geographic-11800") {
+        DOMParser.prototype.parseFromString = parse;
+        setTimeout(() => {
+          document.body.dataset.interrupted = String(current === document.querySelector("#map > svg"));
+          document.querySelector<HTMLButtonElement>("#schematic")!.click();
+        }, 0);
+      }
+      return doc;
+    };
+  });
+  await pan(page, 2400);
+  await expect(page.locator("#map > svg")).toHaveAttribute("data-sheet", /^ny-schematic-/);
+  await expect(page.locator("body")).toHaveAttribute("data-interrupted", "true");
+  await expect(page.locator("#loading")).toBeHidden();
+});
 
 test("detailed cameras request sparse cells and a warm pan restores the same drawing", async ({ page }) => {
   const paths: string[] = [];

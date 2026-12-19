@@ -8,7 +8,14 @@ import { readAsset } from "./assets";
 import { zoneAsset } from "./preview";
 
 export type Grid = { size: number; columns: number; occupancy: string };
-export type WindowPlan = { key: string; cells: number[]; bounds: Box };
+export type WindowPlan = {
+  key: string;
+  cells: number[];
+  /** Feature buckets used to assemble this drawing. */
+  bounds: Box;
+  /** Guaranteed coverage in native pixels, before rounding to cells or buckets. */
+  coverage: Box;
+};
 type Records = Record<number, string>;
 type Groups = Record<string, Records>;
 type Part = { bytes: number; records: Records | Groups };
@@ -33,15 +40,33 @@ function validPart(name: string, data: { name: string; records: Records | Groups
   );
 }
 
-/** Quantize the overscan to the compiler's smaller feature buckets. The key
- * stays stable on small pans and changes on a resize or a cell crossing. */
-export function visibleWindow(id: string, grid: Grid, native: Camera, camera: Camera): WindowPlan {
+/**
+ * Spend the existing margin before building another SVG. Two nearby cameras
+ * can have different rounded bucket keys while the first drawing still
+ * covers the entire second viewport. Keep the original coverage until we
+ * actually assemble a new window, so successive pans cannot drift past it.
+ */
+export function visibleWindow(
+  id: string,
+  grid: Grid,
+  native: Camera,
+  camera: Camera,
+  current?: WindowPlan
+): WindowPlan {
   const [x, y] = screen(native, camera.center);
   const ratio = native.scale / camera.scale;
-  const dx = (camera.width / 2 + 192) * ratio,
-    dy = (camera.height / 2 + 192) * ratio;
+  const halfWidth = (camera.width / 2) * ratio;
+  const halfHeight = (camera.height / 2) * ratio;
+  if (current) {
+    const [left, top, right, bottom] = current.coverage;
+    if (x - halfWidth >= left && y - halfHeight >= top && x + halfWidth <= right && y + halfHeight <= bottom)
+      return current;
+  }
+  const dx = halfWidth + 192 * ratio;
+  const dy = halfHeight + 192 * ratio;
   const { size, columns, occupancy } = grid;
-  const bounds = [x - dx, y - dy, x + dx, y + dy].map((n) => Math.floor(n / 256)) as Box;
+  const coverage: Box = [x - dx, y - dy, x + dx, y + dy];
+  const bounds = coverage.map((n) => Math.floor(n / 256)) as Box;
   const cells = [];
   for (
     let j = Math.max(0, Math.floor((y - dy) / size));
@@ -57,7 +82,7 @@ export function visibleWindow(id: string, grid: Grid, native: Camera, camera: Ca
       if (occupancy[index] === "1") cells.push(index);
     }
   }
-  return { key: id + "@" + bounds.join(",") + "@" + cells.join(","), cells, bounds };
+  return { key: id + "@" + bounds.join(",") + "@" + cells.join(","), cells, bounds, coverage };
 }
 
 /** Overlapping cells repeat whole features. Numeric property enumeration
@@ -152,6 +177,8 @@ export class Fragments {
     try {
       return await decode(assemble(base as Records, tiles as Groups[], plan.bounds));
     } catch (error) {
+      // Canceling an obsolete parse says nothing about the cached records.
+      signal?.throwIfAborted();
       // A syntactically valid JSON response can contain truncated SVG. Do
       // not reuse any suspect fragments on the user's next attempt.
       for (const name of names) this.forget(name);

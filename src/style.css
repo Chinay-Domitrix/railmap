@@ -291,17 +291,21 @@ main {
   inset: 0;
   cursor: grabbing;
 }
-/* Each projection owns a composited viewport. The opaque active layer
-   covers the others without discarding their SVG layout or hit targets. */
+/* Keep one compositing hint per projection. A parked map is stationary.
+   On the active map, promote the SVG itself so starting a pan doesn't
+   move the drawing to a new layer and rasterize the coastline again. */
 #viewport > div {
   position: absolute;
   inset: 0;
   contain: strict;
   background: var(--paper-edge);
-  will-change: opacity;
 }
 #viewport > [aria-hidden] {
   z-index: -1;
+  will-change: opacity;
+}
+#map > svg {
+  will-change: transform;
 }
 #viewport > div > svg {
   transform-origin: 0 0;

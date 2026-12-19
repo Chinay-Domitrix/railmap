@@ -123,10 +123,18 @@ async function matchesBuild(bytes: ArrayBuffer, expected?: string) {
   return btoa(String.fromCharCode(...new Uint8Array(digest))) === expected;
 }
 
+/** A dense replacement can take several frames to parse and validate.
+ * Return to the event loop between phases so input can supersede this
+ * window. Keep the detached drawing private until all checks have passed. */
+async function allowInput(signal: AbortSignal) {
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  signal.throwIfAborted();
+}
+
 /** Parse just the root of a complete, matching sheet. For other inputs,
  * including service sprites, use the full XML parser to detect truncation
  * before the HTML parser can repair it. Never mount the received root. */
-export async function parseMapSvg(bytes: ArrayBuffer | string, expected?: string) {
+export async function parseMapSvg(bytes: ArrayBuffer | string, expected?: string, signal?: AbortSignal) {
   const svg: Drawing = document.createElementNS(svgNS, "svg");
   const source = typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes);
   const compiled =
@@ -138,6 +146,7 @@ export async function parseMapSvg(bytes: ArrayBuffer | string, expected?: string
   const envelope = compiled ? source.slice(0, start) + "</svg>" : source;
   const root = new DOMParser().parseFromString(envelope, "image/svg+xml").documentElement;
   if (!(root instanceof SVGSVGElement)) throw Error("Missing SVG drawing");
+  if (signal) await allowInput(signal);
   let graphics: SVGSVGElement | DocumentFragment | null = svg;
   if (sanitizer && typeof svg.setHTML === "function") {
     svg.setHTML(compiled ? source.slice(start, -"</svg>".length) : root.innerHTML, { sanitizer });
@@ -146,6 +155,7 @@ export async function parseMapSvg(bytes: ArrayBuffer | string, expected?: string
   }
   if (!graphics?.firstElementChild) throw Error("Empty SVG drawing");
   if (graphics !== svg) svg.append(graphics);
+  if (signal) await allowInput(signal);
   for (const [name, allowed] of allowedValues) {
     for (const node of svg.querySelectorAll(`[${name}]`)) {
       if (!allowed.test(node.getAttribute(name)!)) node.removeAttribute(name);
@@ -156,5 +166,6 @@ export async function parseMapSvg(bytes: ArrayBuffer | string, expected?: string
     const value = root.getAttribute(name);
     if (value !== null) svg.setAttribute(name, value);
   }
+  if (signal) await allowInput(signal);
   return svg;
 }

@@ -123,8 +123,11 @@ test("an out-of-range time opens the complete map", async ({ page }) => {
 
 test("memory-limited gestures reuse the painted sheet then restore native resolution", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, "deviceMemory", { value: 2 }));
-  await page.goto("/map/ny/#s=3600&lon=-74&lat=-44");
+  await page.goto("/map/ny/#view=schematic&s=3600&lon=0.805&lat=0.551");
   const map = page.locator("#map[data-ready] > svg");
+  // The controls can be ready while the embedded overview is still
+  // being replaced. Send the wheel event to the requested Midtown sheet.
+  await expect(map).toHaveAttribute("data-sheet", "ny-schematic-4400");
   await expect(map).toBeVisible();
   // Capture inside the first frame. Waiting at the Playwright boundary could
   // let the settle timer run before the assertion on a busy CI host.
@@ -140,7 +143,9 @@ test("memory-limited gestures reuse the painted sheet then restore native resolu
   expect(initial.after).toEqual(initial.before);
   await expect.poll(() => map.evaluate((svg) => svg.style.transform)).toBe("");
   await expect(map).not.toHaveAttribute("viewBox", initial.before!);
-  await expect(map).toHaveCSS("will-change", "auto");
+  // The active SVG replaces the wrapper as the sole promoted surface.
+  await expect(map).toHaveCSS("will-change", "transform");
+  await expect(page.locator("#map")).toHaveCSS("will-change", "auto");
   await page.locator("#geographic").click();
   await expect(map).toHaveAttribute("data-sheet", /^ny-geographic-/);
   await expect(page.locator("#viewport > div")).toHaveCount(1);

@@ -570,7 +570,7 @@ function release(e: PointerEvent) {
     // Queue the new camera before settling the preceding gesture. Its render
     // cancels the old frame, so rapid station taps never assemble a window
     // that the next selection is about to discard.
-    viewer.endDrag();
+    viewer.endDrag(moved);
   }
 }
 map.addEventListener("pointerup", release);
