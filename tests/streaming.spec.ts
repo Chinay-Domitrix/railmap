@@ -47,8 +47,9 @@ test("a quick re-grab skips the intermediate window and settles within the origi
   await pan(page, -1950);
   await page.clock.runFor(300);
   expect(await original.evaluate((svg) => svg === document.querySelector("#map > svg"))).toBe(true);
-  expect(await map.getAttribute("viewBox")).not.toBe(box);
-  expect(await map.evaluate((svg) => svg.style.transform)).toBe("");
+  expect(await map.getAttribute("viewBox")).toBe(box);
+  const offset = await page.locator("#map").evaluate((layer) => new DOMMatrix(layer.style.transform).e);
+  expect(offset).toBeCloseTo(150, 1);
   expect(requests).toEqual([]);
 });
 
@@ -64,12 +65,40 @@ for (const [dx, dy] of [
     const initial = await map.getAttribute("data-window");
     const box = await map.getAttribute("viewBox");
     await pan(page, dx, dy);
-    await expect(map).not.toHaveAttribute("viewBox", box!);
+    await expect
+      .poll(() =>
+        page.locator("#map").evaluate((layer) => {
+          const { e, f } = new DOMMatrix(layer.style.transform);
+          return [e, f];
+        })
+      )
+      .toEqual([expect.closeTo(dx, 1), expect.closeTo(dy, 1)]);
+    await expect(map).toHaveAttribute("viewBox", box!);
     await expect(map).toHaveAttribute("data-window", initial!);
     await pan(page, dx, dy);
     await expect(map).not.toHaveAttribute("data-window", initial!);
   });
 }
+
+test("an export commits a retained pan and keeps the vector margin", async ({ page }) => {
+  await page.goto(midtown);
+  const map = page.locator(settled);
+  const box = await map.getAttribute("viewBox");
+  await pan(page, 90);
+  await expect.poll(() => page.locator("#map").evaluate((node) => node.style.transform)).toContain("translate3d");
+  await page.locator("#export").click();
+  await page.getByText("Current view", { exact: true }).click();
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download SVG" }).click();
+  const svg = await readFile(await (await downloaded).path(), "utf8");
+  const camera = await map.getAttribute("viewBox");
+  expect(camera).not.toBe(box);
+  expect(Number(camera!.split(" ")[0])).toBeCloseTo(Number(box!.split(" ")[0]) - 90, 1);
+  expect(svg).toContain('viewBox="' + camera + '"');
+  expect(svg).toContain('mask="url(#surround)"');
+  expect(svg).toContain("<feGaussianBlur");
+  expect(svg).not.toContain("-margin.webp");
+});
 
 test("a new projection can interrupt a window after XML parsing and before it replaces the map", async ({ page }) => {
   await page.goto(midtown);

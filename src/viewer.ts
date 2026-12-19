@@ -23,10 +23,10 @@ import { zoneAsset } from "./preview";
 import { parseMapSvg } from "./map-svg";
 import { decodeAsset, readAsset, showLoadError } from "./assets";
 
-// Chromium exposes an approximate RAM tier, not current free space. On
-// smaller devices keep only the active level and avoid speculative artwork.
-// Other browsers still benefit from the bounded cache and gesture path.
-export const lowMemory = "deviceMemory" in navigator && Number(navigator.deviceMemory) <= 4;
+// Use a single surface on small devices. Painting a second projection behind
+// the first can block the first drag on touch browsers without a RAM hint.
+export const lowMemory =
+  ("deviceMemory" in navigator && Number(navigator.deviceMemory) <= 4) || matchMedia("(pointer: coarse)").matches;
 
 /**
  * One projection of the compiled atlas. levels is ascending in pixels per
@@ -315,16 +315,41 @@ function moveSurface(svg: SVGSVGElement, level: number, cam: Camera, cx: number,
   const ratio = cam.scale / level;
   const x = cam.width / 2 + (box.x - cx) * ratio;
   const y = cam.height / 2 + (box.y - cy) * ratio;
-  svg.style.transform = `translate3d(${x}px,${y}px,0) scale(${(box.width * ratio) / cam.width})`;
+  svg.parentElement!.style.transform = `translate3d(${x}px,${y}px,0) scale(${(box.width * ratio) / cam.width})`;
+}
+
+/**
+ * The soft margin covers the whole region, even on a street-level sheet.
+ * Align its prepainted image to the native sheet once per settled camera.
+ * The crisp interior and hit targets stay in the SVG. Only viewer CSS hides
+ * the original effects, so a cloned export retains the vector originals.
+ */
+function placeMargin(layer: HTMLElement, svg: SVGSVGElement, native: Camera, cam: Camera, x: number, y: number) {
+  const ratio = cam.scale / native.scale;
+  const id = svg.dataset.sheet!;
+  const style = layer.style;
+  style.removeProperty("transform");
+  const margin = svg.querySelector("g[mask], rect[filter]");
+  layer.toggleAttribute("data-margin", !!margin);
+  if (!margin) return;
+  style.setProperty("--margin-light", `url("${zoneAsset(id + "-margin.webp")}")`);
+  style.setProperty("--margin-dark", `url("${zoneAsset(id + "-margin-dark.webp")}")`);
+  style.setProperty("--margin-x", cam.width / 2 - x * ratio + "px");
+  style.setProperty("--margin-y", cam.height / 2 - y * ratio + "px");
+  style.setProperty("--margin-width", native.width * ratio + "px");
+  style.setProperty("--margin-height", native.height * ratio + "px");
+  const prefix = layer.hasAttribute("data-original") ? "" : id + "-";
+  style.setProperty("--interior", `url(#${prefix}coverage)`);
 }
 
 /** Place the camera and filter the map before exposing it to the user. */
-function place(svg: SVGSVGElement, sheet: Sheet, cam: Camera, view: View, serviceId: string, moving = false) {
+function place(svg: SVGSVGElement, sheet: Sheet, cam: Camera, view: View, serviceId: string, layer?: HTMLElement) {
   const current = Number(svg.dataset.sheet!.slice(sheet.prefix.length));
-  const [cx, cy] = screen(sheet.dimensions(current), cam.center);
-  if (moving) moveSurface(svg, current, cam, cx, cy);
+  const native = sheet.dimensions(current);
+  const [cx, cy] = screen(native, cam.center);
+  if (!layer) moveSurface(svg, current, cam, cx, cy);
   else {
-    svg.style.removeProperty("transform");
+    placeMargin(layer, svg, native, cam, cx, cy);
     const width = (cam.width * current) / cam.scale,
       height = (cam.height * current) / cam.scale;
     const box = [cx - width / 2, cy - height / 2, width, height].join(" ");
@@ -370,11 +395,12 @@ function restore(svg: SVGSVGElement) {
  * behind the opaque active map so a switch needs no SVG layout or paint. */
 export class Viewer {
   private mounted?: Drawing;
+  private paintedScale = 0;
   private dragging = false;
   private releasedAt = -Infinity;
   private settleTimer = 0;
   private settleFrame = 0;
-  private settle?: () => void;
+  private settle?: (exporting?: boolean) => void;
   private failure?: unknown;
   private pending?: { id: string; abort: AbortController; done: Promise<void> };
   private readonly layers = new Map<Sheet, HTMLElement>();
@@ -412,10 +438,10 @@ export class Viewer {
     if (this.forecasts.get(sheet) !== ticket || this.layers.get(sheet) === this.active) return;
     sheet.remember(svg, service);
     const layer = this.layerFor(sheet);
-    restore(svg);
-    place(svg, sheet, cam, view, serviceId);
-    park(svg);
     this.mount(layer, svg);
+    restore(svg);
+    place(svg, sheet, cam, view, serviceId, layer);
+    park(svg);
   }
 
   private layerFor(sheet: Sheet) {
@@ -467,7 +493,7 @@ export class Viewer {
   /** An export needs native coordinates even in the last frame of a pinch.
    * Background preparation must never force a gesture to settle early. */
   async ready(exporting = false) {
-    if (exporting) this.settle?.();
+    if (exporting) this.settle?.(true);
     await this.pending?.done;
     // A failed switch keeps the old sheet visible. It must never be saved
     // as the new projection or as a line whose overlay did not arrive.
@@ -505,7 +531,7 @@ export class Viewer {
       const frameMs = performance.now() - start;
       const idleMs = Math.max(64, Math.min(200, 2 * frameMs), this.releasedAt + 150 - start);
       this.settleTimer = window.setTimeout(() => {
-        this.settleFrame = requestAnimationFrame(finish);
+        this.settleFrame = requestAnimationFrame(() => finish());
       }, idleMs);
     });
   }
@@ -539,10 +565,23 @@ export class Viewer {
     if (sameMode) {
       this.layers.set(sheet, this.active);
       if (moving) {
-        place(root!, sheet, cam, view, serviceId, true);
+        place(root!, sheet, cam, view, serviceId);
         this.pending?.abort.abort();
         this.pending = undefined;
-        this.settle = () => this.update(sheet, cam, view);
+        // A translation preserves native resolution. Leave it in place if
+        // the mounted window still covers the camera, avoiding a second
+        // paint on release. A zoom, missing overlay or export needs a
+        // native viewBox. Always compare against the last *painted* scale.
+        this.settle = (exporting) => {
+          if (
+            !exporting &&
+            cam.scale === this.paintedScale &&
+            !root!.hasAttribute("data-pending") &&
+            sheet.drawing(cam, this.mounted).key === this.mounted!.key
+          )
+            return;
+          this.update(sheet, cam, view);
+        };
         if (!this.dragging) this.scheduleRedraw(this.settle);
         return;
       }
@@ -563,10 +602,11 @@ export class Viewer {
     // the click handler without replacing its SVG or rewriting paint URLs.
     const display = (svg: SVGSVGElement, service?: Sheet["service"]) => {
       this.mounted = drawing;
+      this.paintedScale = cam.scale;
       sheet.remember(svg, service);
       delete svg.dataset.pending;
       if (svg !== root) this.show(sheet, svg);
-      place(svg, sheet, cam, view, serviceId);
+      place(svg, sheet, cam, view, serviceId, this.active);
       this.loading.hidden = true;
     };
     // Keep the previous native viewBox throughout a transfer. Relaying out
@@ -584,7 +624,7 @@ export class Viewer {
         if (!abort.signal.aborted) {
           this.failure = e;
           if (sameMode) {
-            root!.style.removeProperty("transform");
+            this.active.style.removeProperty("transform");
           }
           // Retrying from either the banner or the export dialog must fetch
           // the missing drawing before the viewer considers the map ready.

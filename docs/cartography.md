@@ -205,16 +205,17 @@ and check that each name is easy to associate with the right marker.
 
 ## SVG and viewer contract
 
-During a drag, zoom or station jump the [viewer](../src/viewer.ts) translates and scales the mounted sheet relative to
-its last settled `viewBox`. The viewport clips the result. The active SVG keeps the transform compositing hint between
-gestures so that starting a drag can reuse the painted map. An inactive projection keeps its hint on the wrapper. A drag
-or pinch stays active until the last pointer is released or canceled, even when touch events arrive slowly.
+During a gesture the [viewer](../src/viewer.ts) translates and scales the HTML layer that holds the map. The viewport
+clips the result. The active layer keeps its transform compositing hint between gestures so a new drag can reuse the
+painted map. Each move uses the last native `viewBox` as its origin. A pinch stays active until the last pointer is
+released or canceled, even when touch events arrive slowly.
 
 After release, or after the last wheel or keyboard input, the viewer starts its idle timer on the next animation frame.
 The delay is twice the measured frame time, bounded to 64–200 ms. A drag or pinch reserves at least 150 ms from release
-for another press. Further movement cancels the redraw. When the camera settles, the viewer updates the `viewBox`,
-clears the transform and renders at native resolution. Current-view exports flush this step before cloning the SVG.
-Moving a pin alone leaves the service and label filters untouched.
+for another press. Further movement cancels the redraw. A pan within the loaded window can retain its translation at
+native resolution. Zooming or leaving that window updates the `viewBox` and clears the transform. Current-view exports
+always commit the camera to the SVG before cloning it. Moving a pin alone leaves the service and label filters
+untouched.
 
 The viewer chooses the closest sheet by scale ratio. It switches sheets at the geometric mean of adjacent scales. Check
 both sides of a transition when changing the levels or label priorities.
@@ -245,9 +246,9 @@ After a view opens, the viewer prepares the other projection of the current zone
 click during preparation shares the download. An unfiltered mode switch can show a preview while the drawing loads.
 Filtered maps, station pins and highlighted services skip the preview because it would show the wrong selection.
 
-On devices that report at most 4 GiB through `navigator.deviceMemory`, the viewer skips speculative preparation, keeps
-one native scale and releases the old projection on a switch. This browser hint describes a hardware tier. It does not
-measure free memory.
+When the primary pointer is coarse or `navigator.deviceMemory` reports at most 4 GiB, the viewer skips speculative
+preparation, keeps one native scale and releases the old projection on a switch. This avoids painting a second map
+behind the visible sheet while a touch gesture starts.
 
 Otherwise each projection keeps two native scales and one service sprite. Only one scale per projection is mounted. The
 opaque foreground map covers the prepared maps, so the browser can reuse their layout and painted layers. SVG fragment

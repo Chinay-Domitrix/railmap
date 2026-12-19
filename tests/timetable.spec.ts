@@ -137,15 +137,15 @@ test("memory-limited gestures reuse the painted sheet then restore native resolu
       new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 20, clientX: 700, clientY: 400 })
     );
     await new Promise(requestAnimationFrame);
-    return { before, after: svg.getAttribute("viewBox"), transform: svg.style.transform };
+    return { before, after: svg.getAttribute("viewBox"), transform: svg.parentElement!.style.transform };
   });
   expect(initial.transform).toContain("translate3d");
   expect(initial.after).toEqual(initial.before);
-  await expect.poll(() => map.evaluate((svg) => svg.style.transform)).toBe("");
+  await expect.poll(() => page.locator("#map").evaluate((layer) => layer.style.transform)).toBe("");
   await expect(map).not.toHaveAttribute("viewBox", initial.before!);
-  // The active SVG replaces the wrapper as the sole promoted surface.
-  await expect(map).toHaveCSS("will-change", "transform");
-  await expect(page.locator("#map")).toHaveCSS("will-change", "auto");
+  // Promote only the wrapper so a drag never has to promote the SVG.
+  await expect(map).toHaveCSS("will-change", "auto");
+  await expect(page.locator("#map")).toHaveCSS("will-change", "transform");
   await page.locator("#geographic").click();
   await expect(map).toHaveAttribute("data-sheet", /^ny-geographic-/);
   await expect(page.locator("#viewport > div")).toHaveCount(1);

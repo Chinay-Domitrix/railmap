@@ -96,7 +96,7 @@ test("reversing a zoom cancels an in-flight drawing without a retry banner", asy
   await page.evaluate(() => new Promise(requestAnimationFrame));
   release();
   await canceled;
-  await expect.poll(() => sheet.evaluate((svg) => svg.style.transform)).toBe("");
+  await expect.poll(() => page.locator("#map").evaluate((layer) => layer.style.transform)).toBe("");
   await expect(sheet).toHaveAttribute("data-sheet", "ny-schematic-1030");
   await expect(page.locator("#loading")).toBeHidden();
 });

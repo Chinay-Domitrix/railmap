@@ -210,7 +210,7 @@ test("switching with a pin keeps the selected station and skips the unfiltered p
   const station = await detail.innerText();
   const images: string[] = [];
   page.on("request", (request) => {
-    if (request.url().endsWith(".webp")) images.push(request.url());
+    if (/\d+(-dark)?\.webp$/.test(request.url())) images.push(request.url());
   });
   await page.locator("#geographic").click();
   await expect(page.locator('#map > svg[data-sheet^="ny-geographic-"] #pin')).toBeAttached();

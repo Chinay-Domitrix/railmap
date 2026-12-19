@@ -291,24 +291,58 @@ main {
   inset: 0;
   cursor: grabbing;
 }
-/* Keep one compositing hint per projection. A parked map is stationary.
-   On the active map, promote the SVG itself so starting a pan doesn't
-   move the drawing to a new layer and rasterize the coastline again. */
+/* The viewport clips the moving HTML surface. Clipping at the initial
+   camera instead would reveal blank strips on a long drag. Keep an opaque
+   sheet between parked layers and the foreground even at the map edges. */
+#viewport::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--paper-edge);
+}
 #viewport > div {
   position: absolute;
   inset: 0;
-  contain: strict;
+  contain: layout style size;
   background: var(--paper-edge);
+  transform-origin: 0 0;
 }
 #viewport > [aria-hidden] {
-  z-index: -1;
+  z-index: -2;
   will-change: opacity;
 }
-#map > svg {
+#map {
   will-change: transform;
+  transform: translateZ(0);
+}
+/* Only the soft paper edge is a bitmap. A missing optional margin leaves
+   the normal paper color behind the clipped vector coastline. */
+#viewport > [data-margin]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: var(--margin-x);
+  top: var(--margin-y);
+  width: var(--margin-width);
+  height: var(--margin-height);
+  background: var(--margin-light) center / 100% 100% no-repeat;
+}
+:root[data-theme="dark"] #viewport > [data-margin]::before {
+  background-image: var(--margin-dark);
+}
+#viewport > [data-margin] > svg > rect,
+#viewport > [data-margin] > svg > g:first-child > rect:first-child,
+#viewport > [data-margin] g[mask]:has(> g[filter]) {
+  display: none;
+}
+/* Close-ups have just one copy of the coastline. Reuse the compiler's
+   exact zone boundary instead of evaluating a sheet-sized luminance mask. */
+#viewport > [data-margin] g[mask] {
+  mask: none;
+  clip-path: var(--interior);
 }
 #viewport > div > svg {
-  transform-origin: 0 0;
   display: block;
   overflow: visible;
 }

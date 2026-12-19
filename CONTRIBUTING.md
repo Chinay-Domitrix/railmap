@@ -41,6 +41,18 @@ To test a running preview instead, use `RAILMAP_URL=http://localhost:4173 pnpm t
 changes to the drawing, run `pnpm inspect:maps` and [review the screenshots](docs/cartography.md#inspecting-a-build) in
 both views.
 
+For changes to panning, zooming or hit testing, run the browser checks against the same build.
+
+```sh
+pnpm exec playwright install chromium firefox webkit
+pnpm run test:engines
+```
+
+Chromium and Firefox exercise desktop mouse capture and wheel zoom. WebKit uses the iPhone 16 Pro viewport and pixel
+density. Playwright simulates the touch drag with pointer events and sends a touchscreen tap to the zoom button. The
+reported frame intervals depend on the host. Confirm scrolling and touch responsiveness on physical devices. Set
+`RAILMAP_URL` to check a running preview or add `--project=desktop-gecko` to run just Firefox.
+
 For Python changes, [set up uv](docs/maintenance.md#python-setup) and run `pnpm run check:python`. This runs Ruff and ty
 with the versions in [uv.lock](uv.lock). Commit dependency changes in [pyproject.toml](pyproject.toml) together with the
 updated lockfile.

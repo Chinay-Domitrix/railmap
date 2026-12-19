@@ -119,7 +119,7 @@ function instrument() {
       return (
         svg &&
         !document.documentElement.matches(".restoring,.preview-pending") &&
-        !svg.style.transform &&
+        !svg.parentElement.style.transform &&
         !svg.hasAttribute("data-pending") &&
         document.querySelector(selector) &&
         (action !== "pan" || svg.getAttribute("viewBox") !== before)

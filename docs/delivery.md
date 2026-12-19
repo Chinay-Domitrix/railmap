@@ -74,6 +74,12 @@ including holes. This avoids artificial clip edges in the water.
 
 ## Movement, failures and exports
 
+At build time, `scripts/measure.mjs` renders the soft outer margin of each applicable sheet in both palettes. The
+browser loads the matching `-margin.webp` or `-margin-dark.webp` and positions it behind the SVG in sheet coordinates.
+This bounds the cost of the blur independently of the device pixel ratio. A missing image leaves the neutral paper color
+visible. The sharp coastline, state borders, lines, labels and hit targets stay in the SVG. Only the live viewer
+substitutes the prepainted margin. Downloaded SVGs keep their original filters and masks.
+
 The browser transforms the painted surface as the pointer moves. After input settles it chooses the nearest native
 scale. If the viewport still fits inside the loaded rectangle at that level, the viewer reuses the same SVG. Otherwise
 it adds 192 CSS pixels on each side before converting to grid coordinates. This margin stays anchored to the loaded
