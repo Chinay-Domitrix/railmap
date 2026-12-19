@@ -3,7 +3,7 @@
 
 /** Exercise the production zone selector, independent of the synthetic coverage fixture. */
 import { readFileSync } from "node:fs";
-import { test, expect, type Page } from "./fixtures";
+import { test, expect, mapURL, type Page } from "./fixtures";
 import type { Rail } from "../src/geo";
 
 const rail: Rail = JSON.parse(readFileSync("public/zones/dc-rail.json", "utf8"));
@@ -48,7 +48,7 @@ test("switch regions, search by airport code and retain the selection in both DC
   await page.getByRole("menuitem", { name: "DMV & Baltimore" }).click();
   const map = page.locator("#map > svg");
   await expect(map).toHaveAttribute("data-sheet", /^dc-schematic-/);
-  await expect(page).toHaveURL(/z=dc/);
+  await expect(page).toHaveURL(mapURL("dc", "schematic"));
   await expect(page).toHaveTitle("Railmap — DMV & Baltimore");
   await page.keyboard.press("/");
   await page.getByRole("combobox").fill("IAD");
@@ -72,13 +72,13 @@ test("switch regions, search by airport code and retain the selection in both DC
 
 test("switching regions on mobile keeps the active mode in both directions", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/map/ny/#z=ny&view=geographic");
+  await page.goto("/map/ny/#view=geographic");
   const map = page.locator("#map[data-ready] > svg");
   await expect(map).toHaveAttribute("data-sheet", /^ny-geographic-/);
   await page.locator("#zone").click();
   await page.getByRole("menuitem", { name: "DMV & Baltimore" }).click();
   await expect(map).toHaveAttribute("data-sheet", /^dc-geographic-/);
-  await expect(page).toHaveURL(/z=dc&.*view=geographic/);
+  await expect(page).toHaveURL(mapURL("dc", "geographic"));
 
   await page.locator("#schematic").click();
   await expect(map).toHaveAttribute("data-sheet", /^dc-schematic-/);
@@ -86,12 +86,12 @@ test("switching regions on mobile keeps the active mode in both directions", asy
   await page.getByRole("menuitem", { name: "Tri-State Area" }).click();
   await expect(map).toHaveAttribute("data-sheet", /^ny-schematic-/);
   await expect(page.locator("#schematic")).toHaveAttribute("aria-pressed", "true");
-  await expect(page).toHaveURL(/z=ny&.*view=schematic/);
+  await expect(page).toHaveURL(mapURL("ny", "schematic"));
 });
 
 test("Mobile service bookmarks distinguish the Auto Train terminal from the VRE stop", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/map/dc/#z=dc&line=amtrak-77");
+  await page.goto("/map/dc/#line=amtrak-77");
   await expect(page.locator("#detail")).toContainText("Amtrak · 1 station");
   await expect(page.locator("#detail ol button")).toHaveText(["Lorton Auto Train"]);
   await expect(page.locator('#selection[data-service="amtrak-77"] g[data-st]')).toHaveCount(1);

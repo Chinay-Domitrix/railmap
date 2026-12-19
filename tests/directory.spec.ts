@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // See NOTICE.md in the repository root for the section 7(d) non-endorsement term.
 
-import { test, expect } from "./fixtures";
+import { test, expect, mapURL } from "./fixtures";
 import registry from "../public/zones/index.json" with { type: "json" };
 
 const regions = [...registry].sort((a, b) => b.averageDailyRidership - a.averageDailyRidership);
@@ -115,7 +115,7 @@ test("both styles have usable previews and open the selected region with the rig
     }
     await page.getByRole("link", { name: /Boston/ }).click();
     await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", new RegExp("^bos-" + mode));
-    await expect(page).toHaveURL(new RegExp("/map/bos/#z=bos&.*view=" + mode));
+    await expect(page).toHaveURL(mapURL("bos", mode));
     await page.getByRole("link", { name: "Railmap home" }).click();
     await expect(page.getByRole("radio", { name: style })).toBeChecked();
   }
@@ -165,6 +165,13 @@ test("when storage is blocked, the directory still supports theme changes and na
   await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", /^chi-schematic/);
 });
 
+test("a legacy region-only bookmark redirects straight to the map path", async ({ page }) => {
+  // Inspect the redirect before the viewer writes the default camera.
+  await page.route("**/assets/index-*.js", (route) => route.abort());
+  await page.goto("/?from=bookmark#z=dc");
+  await expect(page).toHaveURL("/map/dc/?from=bookmark");
+});
+
 test("legacy station and region links resolve on first load and on a fragment change", async ({ page }) => {
   await page.goto("/#station=4");
   await expect(page.locator("#detail h2")).toHaveText("Grand Central");
@@ -173,7 +180,10 @@ test("legacy station and region links resolve on first load and on a fragment ch
     location.hash = "z=dc&view=geographic&hour=8";
   });
   await expect(page.locator("#map[data-ready] > svg")).toHaveAttribute("data-sheet", /^dc-geographic/);
-  await expect(page).toHaveURL(/\/map\/dc\/\?from=bookmark#z=dc&.*view=geographic&hour=8/);
+  await expect(page).toHaveURL(mapURL("dc", "geographic"));
+  const url = new URL(page.url());
+  expect(url.search).toBe("?from=bookmark");
+  expect(new URLSearchParams(url.hash.slice(1)).get("hour")).toBe("8");
 });
 
 test("region links and the matching static sheet work with JavaScript disabled", async ({ browser, baseURL }) => {

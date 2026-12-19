@@ -293,7 +293,11 @@ controls.
 The [directory](../scripts/directory.tsx) at `/` links to `/map/<id>/` for each region. The build reads station and
 network counts from the same catalogs as the viewer. Each card links to a working map even without the
 [directory script](../src/directory.ts). The script filters the existing links and selects previews for the chosen
-projection and appearance. Older root links with map fragments redirect to the matching region.
+projection and appearance.
+
+Map links identify the region in the path and store the view in the fragment, as in `/map/dc/#view=geographic`. Older
+bookmarks can specify a region with `#z=dc` on the directory or a map page. That value takes precedence over the path.
+Opening the bookmark moves the region into the path and replaces the current history entry.
 
 Use the local name for each region in the [zone index](../public/zones/index.json). When that name leaves the city
 unclear, set `anchorCity` to show it alongside the name in the directory and map picker. Both labels are searchable.
