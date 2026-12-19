@@ -175,12 +175,15 @@ async function contacts(page: Page, ...events: Contact[]) {
   }, events);
 }
 
-test("a pan takes over the animated zoom at the last painted scale", async ({ page }) => {
+test("a late first frame still zooms gradually and a pan takes over at the painted scale", async ({ page }) => {
   await openMap(page);
   await pauseAfterLoad(page);
   await contacts(page, ["down", 150, 300], ["up", 150, 300], ["down", 150, 300], ["up", 150, 300]);
-  await page.clock.runFor(64);
+  // Deliver just one frame after a long stall, as when painting a large SVG.
+  await page.clock.fastForward(180);
   const ratio = await magnification(page);
+  expect(ratio).toBeGreaterThan(1);
+  expect(ratio).toBeLessThan(1.1);
   await contacts(page, ["down", 180, 300], ["move", 180, 340], ["up", 180, 340]);
   await page.clock.runFor(400);
   expect(scale(page)).toBeCloseTo(1600 * ratio, 0);
