@@ -8,6 +8,14 @@ import { pathToFileURL } from "node:url";
 
 export { expect, type Page } from "@playwright/test";
 
+/** Match a saved view without depending on the order of fragment parameters. */
+export function mapURL(region: string, view: string) {
+  return (url: URL) => {
+    const params = new URLSearchParams(url.hash.slice(1));
+    return url.pathname === `/map/${region}/` && !params.has("z") && params.get("view") === view;
+  };
+}
+
 /**
  * Collect Chromium's V8 ranges for the local browser bundle. Node records
  * the same format for the map compiler. Each test has its own file so retries

@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { test, expect } from "./fixtures";
 
 test("the zone picker lists the busiest rail networks first and keeps the active zone in place", async ({ page }) => {
-  await page.goto("/map/cle/#z=cle");
+  await page.goto("/map/cle/");
   await expect(page.locator("#zone")).toContainText("Greater Cleveland");
   await page.locator("#zone").click();
   await expect(page.getByRole("menuitem")).toHaveText([
@@ -31,7 +31,7 @@ test("the zone picker lists the busiest rail networks first and keeps the active
 
 test("a short viewport can reach the last metro and carry the local hour between time zones", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 540 });
-  await page.goto("/map/chi/#z=chi&view=geographic&hour=8");
+  await page.goto("/map/chi/#view=geographic&hour=8");
   const sheet = page.locator("#map[data-ready] > svg");
   await expect(sheet).toHaveAttribute("data-sheet", /^chi-geographic-/);
   await page.locator("#zone").click();
@@ -60,7 +60,7 @@ test("a short viewport can reach the last metro and carry the local hour between
 });
 
 test("a West Coast service bookmark opens in either projection with the same branch and stops", async ({ page }) => {
-  await page.goto("/map/la/#z=la&line=arrow-redlands");
+  await page.goto("/map/la/#line=arrow-redlands");
   const selection = (mode: string) =>
     page.locator('#map[data-ready] > svg[data-sheet^="la-' + mode + '-"] #selection[data-service="arrow-redlands"]');
   await expect(selection("schematic")).toBeVisible();
@@ -75,7 +75,7 @@ test("a West Coast service bookmark opens in either projection with the same bra
 });
 
 test("Cuba keeps the projection and credit, and clears the previous region's weekly filter", async ({ page }) => {
-  await page.goto("/map/do/#z=do&view=geographic&hour=8");
+  await page.goto("/map/do/#view=geographic&hour=8");
   const sheet = page.locator("#map[data-ready] > svg");
   await expect(sheet).toHaveAttribute("data-sheet", /^do-geographic-/);
   await page.locator("#zone").click();
