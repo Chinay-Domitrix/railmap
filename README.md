@@ -35,6 +35,8 @@ The project aims to map passenger rail across North America. The 14 regions curr
 - Choose a map on the home page, or search by region, city, or network. Select **Geographic** to follow the tracks on a
   geographic map.
 - On a map, press `/` to search for a station or line. Select the Railmap logo to return to the directory.
+- Double-tap to zoom in at that point. To zoom with one finger, hold the second tap and drag down to zoom in or up to
+  zoom out.
 - To clear filters and restore the starting view, open the region menu and choose **Reset map and filters**.
 - Select a station to see connections or a stretch of track to see which trains use it. Open a line to see its stops in
   order. **Back** returns to the station or track you selected.

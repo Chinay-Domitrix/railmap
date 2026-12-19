@@ -184,6 +184,7 @@ function position(center: XY, scale: number, gesture = false) {
 
 /** Activate a projection and its bounds together. Geographic-only zones have no schematic sheet. */
 function setMap(mode: string) {
+  cancelTap();
   atlas = mode === "schematic" && schematic ? schematic : geographic;
   data = atlas.atHour(view.hour);
   overview = networkFrame();
@@ -485,6 +486,31 @@ function local(e: MouseEvent): XY {
 }
 const touching = new Map<number, XY>();
 
+// CSS pixels keep the gesture independent of display density. A fresh
+// pointer ID is normal on the second tap, so match by time and proximity.
+const tapWindowMs = 270;
+const tapRadius = 28;
+const pixelsPerDoubling = 140;
+let pendingTap: { point: XY; timer: number } | undefined;
+let secondTap = false;
+let touchInput = false;
+let pressedAt = 0;
+
+/** A tap on a control or a change of view supersedes a pending selection. */
+function cancelTap() {
+  clearTimeout(pendingTap?.timer);
+  pendingTap = undefined;
+}
+document.addEventListener(
+  "pointerdown",
+  (event) => {
+    if (!map.contains(event.target as Node)) cancelTap();
+  },
+  true
+);
+document.addEventListener("keydown", cancelTap, true);
+window.addEventListener("blur", cancelTap);
+
 /** Sample the active drag point or the midpoint and separation of the first two touches. */
 function gesture() {
   const [a, b] = [...touching.values()];
@@ -501,11 +527,40 @@ let moved = false,
 function target(e: MouseEvent) {
   return (e.target as Element).closest<SVGElement>("[data-st],[data-route]")?.dataset;
 }
+
+function selectAt(point: XY, target?: DOMStringMap) {
+  if (target?.st) station(+target.st);
+  else if (target?.route) inspectTrack(target.route, point);
+  else if (panel) closeDetail();
+  else if (mobile()) toggleLayers(false);
+}
+
+/** Wait for a second touch before opening a card, which would move the
+ * camera away from the tapped point. Mouse clicks and holds are unambiguous. */
+function finishTap(e: PointerEvent) {
+  if (secondTap) return zoom(2, down);
+  if (!touchInput || e.timeStamp - pressedAt > tapWindowMs) return selectAt(down, hit);
+  const point = down;
+  const tapped = hit;
+  pendingTap = {
+    point,
+    timer: window.setTimeout(() => {
+      pendingTap = undefined;
+      selectAt(point, tapped);
+    }, tapWindowMs)
+  };
+}
+
 map.addEventListener("pointerdown", (e) => {
   if (e.button !== 0 || !data) return;
   const point = local(e);
+  const first = pendingTap?.point;
+  cancelTap();
+  touchInput = e.pointerType === "touch";
+  secondTap = touchInput && !!first && Math.hypot(first[0] - point[0], first[1] - point[1]) <= tapRadius;
   if (!touching.size) {
     viewer.beginDrag();
+    pressedAt = e.timeStamp;
     moved = false;
     down = point;
     // Pointer capture retargets later events to the map. Preserve the
@@ -537,8 +592,17 @@ map.addEventListener("pointermove", (e) => {
     }
     return;
   }
-  if (!moved && Math.hypot(p[0] - down[0], p[1] - down[1]) < 4) return;
+  if (!moved && Math.hypot(p[0] - down[0], p[1] - down[1]) < (touchInput ? 7 : 4)) return;
   moved = true;
+  if (secondTap) {
+    // Keep the second contact fixed on the map. Incremental distances
+    // reverse immediately at either zoom limit. Update the live point so
+    // a second finger can take over with a pinch without a jump.
+    const dy = p[1] - touching.get(e.pointerId)![1];
+    touching.set(e.pointerId, p);
+    zoom(2 ** (dy / pixelsPerDoubling), down);
+    return;
+  }
   // Apply the pinch ratio at the old midpoint first. Translate by the
   // midpoint movement at the new scale to combine pan and pinch in one frame.
   const prev = gesture();
@@ -560,12 +624,7 @@ function release(e: PointerEvent) {
   if (!touching.delete(e.pointerId)) return;
   if (!touching.size) {
     map.classList.remove("dragging");
-    if (!moved && e.type === "pointerup") {
-      if (hit?.st) station(+hit.st);
-      else if (hit?.route) inspectTrack(hit.route, down);
-      else if (panel) closeDetail();
-      else if (mobile()) toggleLayers(false);
-    }
+    if (!moved && e.type === "pointerup") finishTap(e);
     // Queue the new camera before settling the preceding gesture. Its render
     // cancels the old frame, so rapid station taps never assemble a window
     // that the next selection is about to discard.
@@ -579,12 +638,14 @@ map.addEventListener("pointerleave", () => {
   $("tooltip").hidden = true;
 });
 map.addEventListener("dblclick", (e) => {
-  if (!target(e)) zoom(2, local(e));
+  // Some browsers also synthesize a mouse double-click after two taps.
+  if (!touchInput && !target(e)) zoom(2, local(e));
 });
 map.addEventListener(
   "wheel",
   (e) => {
     e.preventDefault();
+    cancelTap();
     if (!data) return;
     const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? cam.height : 1);
     zoom(Math.exp(-Math.min(240, Math.max(-240, pixels)) * (e.ctrlKey ? 0.009 : 0.0025)), local(e));
