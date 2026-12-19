@@ -284,6 +284,12 @@ main {
   /* Match the margin of both SVG projections and current-view exports. */
   background: var(--paper-edge);
 }
+.tap-area {
+  position: absolute;
+  z-index: 3;
+  border-radius: 50%;
+  touch-action: none;
+}
 /* Cursor changes need no full-viewport paint on touch down and release. */
 @media (hover: hover) {
   #viewport.dragging::after {

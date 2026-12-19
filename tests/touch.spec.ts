@@ -14,6 +14,18 @@ async function openMap(page: Page, url = diagram) {
   await expect(page.locator("#map[data-ready] > svg:not([data-pending])")).toBeVisible();
 }
 
+/** Advance the application one frame at a time, independently of CI load. */
+async function pauseAfterLoad(page: Page) {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+}
+
+/** Measure the animation on the painted surface. URL updates are debounced. */
+function magnification(page: Page) {
+  return page.locator("#map").evaluate((layer) => new DOMMatrix(getComputedStyle(layer).transform).a);
+}
+
 /** The marker origin includes the transforms applied while a sheet is moving. */
 function grandCentral(page: Page) {
   return page.locator('#map g[data-st="4"]').evaluate((marker: SVGGElement) => {
@@ -28,9 +40,23 @@ for (const [mode, url, expected] of [
 ] as const) {
   test(mode + " double-tap zooms once over a station and a single tap still selects it", async ({ page }) => {
     await openMap(page, url);
+    await pauseAfterLoad(page);
+    const initial = scale(page);
     const { x, y } = await grandCentral(page);
     await page.touchscreen.tap(x, y);
+    await page.clock.runFor(16);
+    await expect(page.locator("#detail h2")).toHaveText("Grand Central");
+    expect(scale(page)).toBe(initial);
     await page.touchscreen.tap(x, y);
+    await page.clock.runFor(64);
+    const midway = await magnification(page);
+    expect(midway).toBeGreaterThan(1);
+    expect(midway).toBeLessThan(2);
+    await page.clock.runFor(64);
+    expect(await magnification(page)).toBeGreaterThan(midway);
+    await page.clock.runFor(120);
+    // Let the replacement artwork load on the browser's own frame clock.
+    await page.clock.resume();
     await expect.poll(() => scale(page)).toBe(expected);
     await expect(page.locator("#detail")).toBeHidden();
     await expect(page.locator("#map > svg:not([data-pending])")).toBeVisible();
@@ -38,8 +64,96 @@ for (const [mode, url, expected] of [
     expect(Math.hypot(point.x - x, point.y - y)).toBeLessThan(3);
     await page.touchscreen.tap(point.x, point.y);
     await expect(page.locator("#detail h2")).toHaveText("Grand Central");
+    await expect.poll(() => camera(page).get("station")).toBe("4");
   });
 }
+
+test("a card covering the tap still allows a reduced-motion double-tap and respects maximum zoom", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openMap(page, diagram.replace("0.551", "0.40"));
+  await pauseAfterLoad(page);
+  const { x, y } = await grandCentral(page);
+  await page.touchscreen.tap(x, y);
+  await page.clock.runFor(16);
+  const card = await page.locator("#detail").boundingBox();
+  expect(y).toBeGreaterThan(card!.y);
+  expect(y).toBeLessThan(card!.y + card!.height);
+  await page.touchscreen.tap(x, y);
+  await page.clock.runFor(16);
+  expect(await magnification(page)).toBeCloseTo(2);
+  await expect(page.locator("#detail")).toBeHidden();
+  await page.clock.runFor(350);
+  for (let n = 0; n < 2; n++) {
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+    await page.clock.runFor(350);
+    expect(scale(page)).toBe(3300);
+  }
+});
+
+/** Choose a real touch target, excluding marker hit areas and overlaid controls. */
+function trackPoint(page: Page, selector: string) {
+  return page.locator("#map #targets " + selector).evaluateAll((tracks) => {
+    for (const track of tracks as SVGPathElement[]) {
+      for (let d = 0; d < track.getTotalLength(); d += 2) {
+        const p = track.getPointAtLength(d).matrixTransform(track.getScreenCTM()!);
+        const x = Math.round(p.x),
+          y = Math.round(p.y);
+        // Native touch events round coordinates differently across engines.
+        // Stay clear of station hit areas on both sides of the sampled pixel.
+        const onTrack = (dx: number, dy: number) =>
+          document.elementFromPoint(x + dx, y + dy)?.closest("[data-route]") === track;
+        if (onTrack(0, 0) && onTrack(-2, 0) && onTrack(2, 0) && onTrack(0, -2) && onTrack(0, 2)) return { x, y };
+      }
+    }
+    throw new Error("No exposed track in the viewport");
+  });
+}
+
+test("a line opens on the first frame and fits only after the double-tap window", async ({ page }) => {
+  await openMap(page, "/map/ny/#networks=sir");
+  await pauseAfterLoad(page);
+  const initial = scale(page);
+  const { x, y } = await trackPoint(page, '[data-route="subway-SI"]');
+  await page.touchscreen.tap(x, y);
+  await page.clock.runFor(16);
+  await expect(page.locator("#detail")).toContainText("Tottenville");
+  expect(scale(page)).toBe(initial);
+  await page.clock.runFor(400);
+  expect(scale(page)).toBeGreaterThan(initial);
+});
+
+test("a double-tap on shared track preserves the station card and its Back history", async ({ page }) => {
+  await openMap(page, diagram + "&station=611");
+  await pauseAfterLoad(page);
+  const title = page.locator("#detail h2");
+  await expect(title).toHaveText("Grand Central-42 St");
+  const station = await grandCentral(page);
+  await page.touchscreen.tap(station.x, station.y);
+  await page.clock.runFor(16);
+  await expect(title).toHaveText("Grand Central");
+  const { x, y } = await trackPoint(page, "[data-corridor]");
+  await page.touchscreen.tap(x, y);
+  await page.clock.runFor(16);
+  await expect(title).toHaveText("Lines here");
+  await page.touchscreen.tap(x, y);
+  await page.clock.runFor(64);
+  await expect(title).toHaveText("Grand Central");
+  expect(camera(page).get("station")).toBe("4");
+  await page.clock.runFor(350);
+  expect(scale(page)).toBe(3200);
+  const back = await page.getByRole("button", { name: "Back", exact: true }).boundingBox();
+  await page.touchscreen.tap(back!.x + back!.width / 2, back!.y + back!.height / 2);
+  await page.clock.runFor(16);
+  await expect(title).toHaveText("Grand Central-42 St");
+  expect(scale(page)).toBe(1600);
+  // A single tap on a corridor leaves the current camera in place.
+  const track = await trackPoint(page, "[data-corridor]");
+  await page.touchscreen.tap(track.x, track.y);
+  await page.clock.runFor(400);
+  await expect(title).toHaveText("Lines here");
+  expect(scale(page)).toBe(1600);
+});
 
 type Contact = [type: "down" | "move" | "up" | "cancel", x: number, y: number, id?: number];
 
@@ -60,6 +174,18 @@ async function contacts(page: Page, ...events: Contact[]) {
     }
   }, events);
 }
+
+test("a pan takes over the animated zoom at the last painted scale", async ({ page }) => {
+  await openMap(page);
+  await pauseAfterLoad(page);
+  await contacts(page, ["down", 150, 300], ["up", 150, 300], ["down", 150, 300], ["up", 150, 300]);
+  await page.clock.runFor(64);
+  const ratio = await magnification(page);
+  await contacts(page, ["down", 180, 300], ["move", 180, 340], ["up", 180, 340]);
+  await page.clock.runFor(400);
+  expect(scale(page)).toBeCloseTo(1600 * ratio, 0);
+  expect(scale(page)).toBeLessThan(3200);
+});
 
 test("separate touches and long presses leave the next drag free to pan", async ({ page }) => {
   await openMap(page);
@@ -101,5 +227,16 @@ test("a pinch takes over from one-finger zoom and a cancelled contact cannot arm
   const start = camera(page).get("lat");
   await contacts(page, ["down", 150, 160], ["move", 150, 300], ["up", 150, 300]);
   await expect.poll(() => camera(page).get("lat")).not.toBe(start);
+  expect(scale(page)).toBe(1600);
+});
+
+test("a blank tap dismisses the open card only after the second-tap window", async ({ page }) => {
+  await openMap(page, diagram + "&station=4");
+  await pauseAfterLoad(page);
+  await contacts(page, ["down", 130, 280], ["up", 130, 280]);
+  await page.clock.runFor(160);
+  await expect(page.locator("#detail h2")).toHaveText("Grand Central");
+  await page.clock.runFor(160);
+  await expect(page.locator("#detail")).toBeHidden();
   expect(scale(page)).toBe(1600);
 });
