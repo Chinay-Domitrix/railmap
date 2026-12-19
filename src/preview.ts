@@ -21,6 +21,25 @@ export function zoneAsset(file: string) {
   return (revision ? "/atlas/" + revision : "") + "/zones/" + file;
 }
 
+function imagePath(id: string) {
+  const suffix = document.documentElement.dataset.theme === "dark" ? "-dark" : "";
+  return zoneAsset(id + suffix + ".webp");
+}
+
+// Reuse one hint across windows and regions. A late CSS background can cause
+// WebKit to repaint the complete SVG layer during the first drag. Preload the
+// active palette alongside the vectors without delaying them or the controls.
+const margin = document.createElement("link");
+margin.rel = "preload";
+margin.as = "image";
+margin.fetchPriority = "low";
+export function preloadMargin(id: string) {
+  const path = imagePath(id + "-margin");
+  if (margin.getAttribute("href") === path) return;
+  margin.href = path;
+  if (!margin.isConnected) document.head.append(margin);
+}
+
 function requestImage(id: string) {
   const image = new Image();
   image.setAttribute("elementtiming", "destination");
@@ -29,8 +48,7 @@ function requestImage(id: string) {
   image.fetchPriority = "low";
   image.decoding = "async";
   image.onload = () => image.classList.add("loaded");
-  const suffix = document.documentElement.dataset.theme === "dark" ? "-dark" : "";
-  image.src = zoneAsset(id + suffix + ".webp");
+  image.src = imagePath(id);
   return image;
 }
 

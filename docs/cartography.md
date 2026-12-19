@@ -210,6 +210,11 @@ clips the result. The active layer keeps its transform compositing hint between 
 painted map. Each move uses the last native `viewBox` as its origin. A pinch stays active until the last pointer is
 released or canceled, even when touch events arrive slowly.
 
+Geographic sheets start a low-priority preload for the current theme's margin alongside the drawing. If the CSS
+background arrives after the first paint, WebKit can repaint the whole moving layer during the first drag. The preload
+hint is shared across windows at the same level. The SVG can still appear if the image is slow or missing. The compass
+uses an outlined arrow and a text shadow so panning beneath it requires no CSS filter.
+
 After release, or after the last wheel or keyboard input, the viewer starts its idle timer on the next animation frame.
 The delay is twice the measured frame time, bounded to 64–200 ms. A drag or pinch reserves at least 150 ms from release
 for another press. Further movement cancels the redraw. A pan within the loaded window can retain its translation at

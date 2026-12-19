@@ -19,7 +19,7 @@ import {
 } from "./geo";
 import { scheduled, type Timetable } from "./timetable";
 import { Fragments, visibleWindow, type Grid, type WindowPlan } from "./fragments";
-import { zoneAsset } from "./preview";
+import { preloadMargin, zoneAsset } from "./preview";
 import { parseMapSvg } from "./map-svg";
 import { decodeAsset, readAsset, showLoadError } from "./assets";
 
@@ -179,6 +179,7 @@ export class Sheet {
   }
 
   private async readDrawing({ id, key, plan }: Drawing, options: RequestInit) {
+    if (!this.data.schematic) preloadMargin(id);
     if (!plan) return this.decodeDrawing(id, await downloadDrawing(id, options));
     // On first load there is no interactive drawing to keep responsive.
     const signal = this.drawings.size ? options.signal! : undefined;

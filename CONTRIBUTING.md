@@ -50,8 +50,9 @@ pnpm run test:engines
 
 Chromium and Firefox exercise desktop mouse capture and wheel zoom. WebKit uses the iPhone 16 Pro viewport and pixel
 density. Playwright simulates the touch drag with pointer events and sends a touchscreen tap to the zoom button. The
-reported frame intervals depend on the host. Confirm scrolling and touch responsiveness on physical devices. Set
-`RAILMAP_URL` to check a running preview or add `--project=desktop-gecko` to run just Firefox.
+WebKit report shows the first movement, the slowest movement across both drags, and the frame after each release. Frame
+intervals depend on the host. Confirm scrolling and touch responsiveness on physical devices. Set `RAILMAP_URL` to check
+a running preview or add `--project=desktop-gecko` to run just Firefox.
 
 For Python changes, [set up uv](docs/maintenance.md#python-setup) and run `pnpm run check:python`. This runs Ruff and ty
 with the versions in [uv.lock](uv.lock). Commit dependency changes in [pyproject.toml](pyproject.toml) together with the

@@ -129,17 +129,21 @@ function render() {
     lastUi = ui;
     redrawUI(panelState !== lastPanel);
     lastPanel = panelState;
+    $("scale").hidden = !!data.schematic;
+    $("north").hidden = !!data.schematic;
     schedulePreparation();
   }
-  $("scale").hidden = !!data.schematic;
-  $("north").hidden = !!data.schematic;
   if (!data.schematic) {
+    // Mercator scale changes with latitude. Leave the overlay alone when a
+    // pan keeps the same rounded length and distance.
     const scale = scaleBar(cam);
-    $("scale").style.width = scale.length + "px";
-    if ($("scale").textContent !== scale.label) $("scale").textContent = scale.label;
+    const bar = $("scale");
+    const width = scale.length + "px";
+    if (bar.style.width !== width) bar.style.width = width;
+    if (bar.textContent !== scale.label) bar.textContent = scale.label;
   }
 
-  $("tooltip").hidden = true;
+  hideTooltip();
   clearTimeout(saveTimer);
   if (changed || !location.hash) savePosition();
   else saveTimer = window.setTimeout(savePosition, 100);
@@ -516,7 +520,7 @@ map.addEventListener("pointerdown", (e) => {
   touching.set(e.pointerId, point);
   map.setPointerCapture(e.pointerId);
   map.classList.add("dragging");
-  $("tooltip").hidden = true;
+  hideTooltip();
 });
 map.addEventListener("pointermove", (e) => {
   const p = local(e);
@@ -576,9 +580,11 @@ function release(e: PointerEvent) {
 map.addEventListener("pointerup", release);
 map.addEventListener("pointercancel", release);
 map.addEventListener("lostpointercapture", release);
-map.addEventListener("pointerleave", () => {
-  $("tooltip").hidden = true;
-});
+function hideTooltip() {
+  const tooltip = $("tooltip");
+  if (!tooltip.hidden) tooltip.hidden = true;
+}
+map.addEventListener("pointerleave", hideTooltip);
 map.addEventListener("dblclick", (e) => {
   if (!target(e)) zoom(2, local(e));
 });

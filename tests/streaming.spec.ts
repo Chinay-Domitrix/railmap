@@ -8,6 +8,35 @@ const midtown = "/map/ny/#view=geographic&lon=-73.977056&lat=40.752998&s=11800";
 const settled = '#map[data-ready] > svg[data-sheet="ny-geographic-11800"][data-window]:not([data-pending])';
 const cells = /\/ny-geographic-11800-\d+\.json$/;
 
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the ${colorScheme} geographic margin starts before the detailed drawing is assembled`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    // Keep the browser cache enabled. Request interception would disable it
+    // and the CSS consumer could no longer reuse a completed preload.
+    await page.goto(midtown);
+    await expect(page.locator(settled)).toBeVisible();
+    const name = `ny-geographic-11800-margin${colorScheme === "dark" ? "-dark" : ""}.webp`;
+    await page.waitForFunction(
+      (file) => performance.getEntriesByType("resource").some((r) => r.name.endsWith(file)),
+      name
+    );
+    const { margins, baseEnd } = await page.evaluate(() => {
+      const entries = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
+      return {
+        margins: entries
+          .filter((r) => r.name.includes("ny-geographic-11800-margin"))
+          .map((r) => ({
+            file: r.name.split("/").pop(),
+            start: r.startTime
+          })),
+        baseEnd: entries.find((r) => r.name.endsWith("ny-geographic-11800-base.json"))!.responseEnd
+      };
+    });
+    expect(margins.map((request) => request.file)).toEqual([name]);
+    expect(margins[0].start).toBeLessThanOrEqual(baseEnd);
+  });
+}
+
 async function pan(page: Page, dx: number, dy = 0) {
   await page.evaluate(
     ({ dx, dy }) => {

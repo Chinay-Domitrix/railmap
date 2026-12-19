@@ -21,6 +21,16 @@ async function touchDrag(page: Page) {
     };
     const frame = () => new Promise<number>((resolve) => requestAnimationFrame(() => resolve(performance.now())));
     const intervals: number[] = [];
+    const releases: number[] = [];
+    // A horizontal drag leaves the scale bar and compass unchanged. Track
+    // DOM writes instead of relying on timing thresholds on shared runners.
+    const changed: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) changed.push((record.target as HTMLElement).id);
+    });
+    for (const id of ["north", "scale", "tooltip"]) {
+      observer.observe(document.getElementById(id)!, { attributes: true, childList: true });
+    }
     let x = 82;
     const fire = (type: string) =>
       viewport.dispatchEvent(
@@ -48,12 +58,15 @@ async function touchDrag(page: Page) {
           previous = now;
         }
         fire("pointerup");
-        previous = await frame();
+        const released = await frame();
+        releases.push(Math.round(released - previous));
+        previous = released;
       }
     } finally {
+      observer.disconnect();
       viewport.setPointerCapture = capture;
     }
-    return intervals.sort((a, b) => a - b);
+    return { intervals, releases, changed };
   });
 }
 
@@ -84,8 +97,18 @@ for (const [mode, position] of [
     const box = await sheet.getAttribute("viewBox");
     const start = await origin(page);
     if (isMobile) {
-      const gaps = await touchDrag(page);
-      console.log(mode, "touch frame gaps (ms)", { median: gaps[23], p95: gaps[45], max: gaps[47] });
+      const { intervals, releases, changed } = await touchDrag(page);
+      const gaps = [...intervals].sort((a, b) => a - b);
+      console.log(mode, "touch frame gaps (ms)", {
+        first: intervals[0],
+        median: gaps[23],
+        p95: gaps[45],
+        max: gaps[47],
+        slowestMove: intervals.indexOf(gaps[47]) + 1,
+        releases
+      });
+      expect(changed).toEqual([]);
+      await expect(page.locator("#north")).toHaveCSS("filter", "none");
     } else {
       await mouseDrag(page);
     }
